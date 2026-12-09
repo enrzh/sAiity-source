@@ -17,9 +17,10 @@ import Testing
         let suite = "PermissionStatusTests.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        #expect(!AppPermission.screenRecording.wasAsked(defaults: defaults))
+        let preferences = Preferences(defaults: defaults)
+        #expect(!AppPermission.screenRecording.wasAsked(in: preferences))
         defaults.set(true, forKey: "permissionAsked.screenRecording")
-        #expect(AppPermission.screenRecording.wasAsked(defaults: defaults))
-        #expect(!AppPermission.microphone.wasAsked(defaults: defaults))
+        #expect(AppPermission.screenRecording.wasAsked(in: preferences))
+        #expect(!AppPermission.microphone.wasAsked(in: preferences))
     }
 }

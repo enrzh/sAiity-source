@@ -286,6 +286,51 @@ final class Preferences: @unchecked Sendable {
         set { write(\.assetLoadFailures) { $0.set(newValue, forKey: Key.assetLoadFailures) } }
     }
 
+    /// Setup version last completed; nil when never.
+    var onboardingCompletedVersion: Int? {
+        get { read(\.onboardingCompletedVersion) { $0.object(forKey: Key.onboardingCompletedVersion) == nil ? nil : $0.integer(forKey: Key.onboardingCompletedVersion) } }
+        set { write(\.onboardingCompletedVersion) { $0.set(newValue, forKey: Key.onboardingCompletedVersion) } }
+    }
+
+    /// Setup version last closed without finishing; nil when never.
+    var onboardingDismissedVersion: Int? {
+        get { read(\.onboardingDismissedVersion) { $0.object(forKey: Key.onboardingDismissedVersion) == nil ? nil : $0.integer(forKey: Key.onboardingDismissedVersion) } }
+        set { write(\.onboardingDismissedVersion) { $0.set(newValue, forKey: Key.onboardingDismissedVersion) } }
+    }
+
+    /// Set while setup is under way, so it resumes after "Quit & Reopen".
+    var onboardingResumeStep: String? {
+        get { read(\.onboardingResumeStep) { $0.string(forKey: Key.onboardingResumeStep) } }
+        set { write(\.onboardingResumeStep) { $0.set(newValue, forKey: Key.onboardingResumeStep) } }
+    }
+
+    /// Whether the app has asked macOS for a permission before.
+    func permissionAsked(_ permission: AppPermission) -> Bool {
+        defaults.bool(forKey: Key.permissionAsked(permission))
+    }
+
+    func setPermissionAsked(_ permission: AppPermission) {
+        defaults.set(true, forKey: Key.permissionAsked(permission))
+    }
+
+    /// "Do not ask again" on the move-to-Applications offer.
+    var suppressMoveToApplications: Bool {
+        get { read(\.suppressMoveToApplications) { $0.bool(forKey: Key.suppressMoveToApplications) } }
+        set { write(\.suppressMoveToApplications) { $0.set(newValue, forKey: Key.suppressMoveToApplications) } }
+    }
+
+    /// The settings window's sidebar is shown. Defaults on.
+    var settingsSidebarVisible: Bool {
+        get { read(\.settingsSidebarVisible) { $0.object(forKey: Key.settingsSidebarVisible) as? Bool ?? true } }
+        set { write(\.settingsSidebarVisible) { $0.set(newValue, forKey: Key.settingsSidebarVisible) } }
+    }
+
+    /// Drops the retired speaker-labels switch so it cannot look like an
+    /// active hidden mode.
+    func removeRetiredSpeakerLabelsPreference() {
+        defaults.removeObject(forKey: Key.speakerLabelsEnabled)
+    }
+
     // MARK: - Helpers
 
     private func read<T>(_ keyPath: KeyPath<Preferences, T>, _ body: (UserDefaults) -> T) -> T {

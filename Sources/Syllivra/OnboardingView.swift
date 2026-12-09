@@ -16,7 +16,9 @@ final class OnboardingModel {
     var wantsAutoUpdates: Bool
 
     let state: AppState
+    /// Sparkle reads its own `SUEnableAutomaticChecks` key from here.
     @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private let preferences: Preferences
     @ObservationIgnored private let probe: @MainActor () async -> Bool
     @ObservationIgnored private let requestPermission: @MainActor () -> Void
     @ObservationIgnored private let isInstalled: @MainActor () -> Bool
@@ -33,6 +35,7 @@ final class OnboardingModel {
          startCaptions: @escaping @MainActor () -> Void = { CaptionSession.shared.startAfterSetup() }) {
         self.state = state
         self.defaults = defaults
+        self.preferences = Preferences(defaults: defaults)
         self.probe = probe
         self.requestPermission = requestPermission
         self.isInstalled = isInstalled ?? { !ASREngine.nemotron.needsDownload }
@@ -41,7 +44,7 @@ final class OnboardingModel {
         wantsAutoUpdates = defaults.bool(forKey: "SUEnableAutomaticChecks")
         // Any stored step, including the old wizard's, means setup was under
         // way, typically before macOS's "Quit & Reopen".
-        if defaults.string(forKey: Onboarding.resumeKey) != nil { phase = .working }
+        if preferences.onboardingResumeStep != nil { phase = .working }
     }
 
     /// The speech-model tier this Mac would run.
@@ -54,7 +57,7 @@ final class OnboardingModel {
     func begin() {
         // Sparkle reads this defaults key itself; no updater API needed.
         defaults.set(wantsAutoUpdates, forKey: "SUEnableAutomaticChecks")
-        defaults.set("working", forKey: Onboarding.resumeKey)
+        preferences.onboardingResumeStep = "working"
         phase = .working
         requestPermission()
         resume()
@@ -78,7 +81,7 @@ final class OnboardingModel {
         guard phase == .working, isInstalled() else { return }
         guard await probe(), phase == .working else { return }
         phase = .done
-        Onboarding.complete(in: defaults)
+        Onboarding.complete(in: preferences)
         startCaptions()
     }
 
@@ -248,7 +251,7 @@ final class OnboardingWindowController: NSObject, NSWindowDelegate {
     /// Only a close the user asked for; quitting (as macOS's "Quit & Reopen"
     /// does) leaves the resume marker so setup picks up after the relaunch.
     func windowShouldClose(_ sender: NSWindow) -> Bool {
-        UserDefaults.standard.removeObject(forKey: Onboarding.resumeKey)
+        Preferences.shared.onboardingResumeStep = nil
         return true
     }
 

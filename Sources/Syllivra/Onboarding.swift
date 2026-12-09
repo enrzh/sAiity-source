@@ -10,35 +10,31 @@ import ScreenCaptureKit
 enum Onboarding {
     static let currentVersion = 1
 
-    private static let completedKey = "onboardingCompletedVersion"
-    private static let dismissedKey = "onboardingDismissedVersion"
-    static let resumeKey = "onboardingResumeStep"
-
     /// Also true while a setup that was under way is waiting to resume, for
     /// example after macOS's "Quit & Reopen" for Screen Recording.
     static var needsRun: Bool {
         if TestHooks.forceOnboarding { return true }
-        let d = UserDefaults.standard
-        return d.integer(forKey: completedKey) < currentVersion
-            && (d.integer(forKey: dismissedKey) < currentVersion || d.string(forKey: resumeKey) != nil)
+        let p = Preferences.shared
+        return (p.onboardingCompletedVersion ?? 0) < currentVersion
+            && ((p.onboardingDismissedVersion ?? 0) < currentVersion || p.onboardingResumeStep != nil)
     }
 
-    static func complete(in defaults: UserDefaults = .standard) {
-        defaults.set(currentVersion, forKey: completedKey)
-        defaults.removeObject(forKey: resumeKey)
+    static func complete(in preferences: Preferences = .shared) {
+        preferences.onboardingCompletedVersion = currentVersion
+        preferences.onboardingResumeStep = nil
     }
 
     /// Closed without finishing. Distinct from completing: it must not nag on
     /// every launch, but it also should not claim the setup was done.
     static func dismiss() {
-        UserDefaults.standard.set(currentVersion, forKey: dismissedKey)
+        Preferences.shared.onboardingDismissedVersion = currentVersion
     }
 
     /// Re-run from Settings.
     static func reset() {
-        let d = UserDefaults.standard
-        d.removeObject(forKey: completedKey)
-        d.removeObject(forKey: dismissedKey)
+        let p = Preferences.shared
+        p.onboardingCompletedVersion = nil
+        p.onboardingDismissedVersion = nil
     }
 }
 
@@ -73,7 +69,7 @@ enum ScreenRecordingPermission {
         #if SYLLIVRA_TEST_HOOKS
         if let requestOverride { requestOverride(); return }
         #endif
-        UserDefaults.standard.set(true, forKey: AppPermission.screenRecording.askedKey)
+        Preferences.shared.setPermissionAsked(.screenRecording)
         CGRequestScreenCaptureAccess()
     }
 

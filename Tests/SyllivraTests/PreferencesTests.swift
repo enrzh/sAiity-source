@@ -157,6 +157,35 @@ import Testing
         }
     }
 
+    @Test("setup, permission, move and window state keep their keys")
+    func appStateStorage() {
+        withIsolatedPreferences { preferences in
+            let defaults = preferences.defaults
+            #expect(Onboarding.needsRun || TestHooks.forceOnboarding)
+            Onboarding.dismiss()
+            #expect(defaults.object(forKey: "onboardingDismissedVersion") as? Int == Onboarding.currentVersion)
+            preferences.onboardingResumeStep = "working"
+            #expect(defaults.string(forKey: "onboardingResumeStep") == "working")
+            Onboarding.complete()
+            #expect(defaults.object(forKey: "onboardingCompletedVersion") as? Int == Onboarding.currentVersion)
+            #expect(defaults.object(forKey: "onboardingResumeStep") == nil)
+            Onboarding.reset()
+            #expect(defaults.object(forKey: "onboardingCompletedVersion") == nil)
+            #expect(defaults.object(forKey: "onboardingDismissedVersion") == nil)
+
+            preferences.setPermissionAsked(.screenRecording)
+            #expect(defaults.bool(forKey: "permissionAsked.screenRecording"))
+            preferences.suppressMoveToApplications = true
+            #expect(defaults.bool(forKey: "suppressMoveToApplications"))
+            #expect(preferences.settingsSidebarVisible)
+            preferences.settingsSidebarVisible = false
+            #expect(defaults.object(forKey: "syllivra.settings.sidebarVisible") as? Bool == false)
+            defaults.set(true, forKey: "speakerLabelsEnabled")
+            preferences.removeRetiredSpeakerLabelsPreference()
+            #expect(defaults.object(forKey: "speakerLabelsEnabled") == nil)
+        }
+    }
+
     @Test("a test override never reaches the standard instance")
     func overrideIsTaskLocal() {
         withIsolatedPreferences { preferences in

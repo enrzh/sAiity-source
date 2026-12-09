@@ -151,7 +151,7 @@ final class AppState {
         // The old speaker-labels switch was replaced by "Identify speakers"
         // (captionIdentifySpeakers). Drop its stale preference so it cannot
         // look like an active hidden mode.
-        UserDefaults.standard.removeObject(forKey: "speakerLabelsEnabled")
+        preferences.removeRetiredSpeakerLabelsPreference()
         loadHealthObserver = NotificationCenter.default.addObserver(
             forName: LoadHealth.changed, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor [weak self] in self?.loadFailures = LoadHealth.all }
@@ -757,7 +757,7 @@ private final class SettingsToolbarTarget: NSObject, NSToolbarDelegate {
                  willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
         guard itemIdentifier == Self.sidebarIdentifier else { return nil }
         let item = NSToolbarItem(itemIdentifier: itemIdentifier)
-        let sidebarVisible = UserDefaults.standard.object(forKey: "syllivra.settings.sidebarVisible") as? Bool ?? true
+        let sidebarVisible = SettingsWindowController.state.preferences.settingsSidebarVisible
         let label = sidebarVisible ? String(localized: "Hide sidebar") : String(localized: "Show sidebar")
         item.label = label
         item.toolTip = label
@@ -925,7 +925,10 @@ enum SettingsPane: String, CaseIterable, Hashable, Identifiable {
 struct SettingsRootView: View {
     @Bindable var state: AppState
     @State private var selection: SettingsPane
-    @AppStorage("syllivra.settings.sidebarVisible") private var sidebarVisible = true
+    private var sidebarVisible: Bool {
+        get { state.preferences.settingsSidebarVisible }
+        nonmutating set { state.preferences.settingsSidebarVisible = newValue }
+    }
 
     private let sidebarWidth: CGFloat = 200
 

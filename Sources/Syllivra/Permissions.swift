@@ -61,11 +61,9 @@ enum AppPermission: String, CaseIterable, Identifiable, Sendable {
         granted ? .granted : (asked ? .off : .notAsked)
     }
 
-    func wasAsked(defaults: UserDefaults = .standard) -> Bool {
-        defaults.bool(forKey: askedKey)
+    func wasAsked(in preferences: Preferences = .shared) -> Bool {
+        preferences.permissionAsked(self)
     }
-
-    var askedKey: String { "permissionAsked.\(rawValue)" }
 
     /// Asks macOS, and from the second time on also opens the right list in
     /// System Settings.
@@ -77,7 +75,7 @@ enum AppPermission: String, CaseIterable, Identifiable, Sendable {
     /// prompt at most once and then stays silent, which is why later requests
     /// also open System Settings instead of appearing to do nothing.
     @MainActor
-    func request(defaults: UserDefaults = .standard) {
+    func request(in preferences: Preferences = .shared) {
         if self == .microphone {
             if status == .notAsked {
                 AVCaptureDevice.requestAccess(for: .audio) { _ in }
@@ -86,8 +84,8 @@ enum AppPermission: String, CaseIterable, Identifiable, Sendable {
             }
             return
         }
-        let askedBefore = wasAsked(defaults: defaults)
-        defaults.set(true, forKey: askedKey)
+        let askedBefore = wasAsked(in: preferences)
+        preferences.setPermissionAsked(self)
         let granted: Bool
         switch self {
         case .screenRecording:

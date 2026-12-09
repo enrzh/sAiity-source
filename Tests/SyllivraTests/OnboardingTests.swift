@@ -38,10 +38,10 @@ struct OnboardingTests {
     func resumeAfterRelaunch(_ stored: String) throws {
         let (defaults, suite) = try isolated()
         defer { defaults.removePersistentDomain(forName: suite) }
-        defaults.set(stored, forKey: Onboarding.resumeKey)
+        defaults.set(stored, forKey: "onboardingResumeStep")
         #expect(model(defaults, calls: Calls(), granted: { false }, installed: { false }).phase == .working)
         // Kept until setup completes, so a second Quit & Reopen still resumes.
-        #expect(defaults.string(forKey: Onboarding.resumeKey) != nil)
+        #expect(defaults.string(forKey: "onboardingResumeStep") != nil)
     }
 
     @Test("rerunning setup preserves the existing automatic-update choice")
@@ -66,7 +66,7 @@ struct OnboardingTests {
         #expect(m.phase == .working)
         #expect(calls.requests == 1)
         #expect(defaults.bool(forKey: "SUEnableAutomaticChecks"))
-        #expect(defaults.string(forKey: Onboarding.resumeKey) != nil)
+        #expect(defaults.string(forKey: "onboardingResumeStep") != nil)
         for _ in 0..<50 where calls.downloads == 0 { await Task.yield() }
         #expect(calls.downloads == 1)
         #expect(calls.starts == 0)
@@ -94,6 +94,6 @@ struct OnboardingTests {
         #expect(m.phase == .done)
         #expect(calls.starts == 1)
         #expect(defaults.integer(forKey: "onboardingCompletedVersion") == Onboarding.currentVersion)
-        #expect(defaults.string(forKey: Onboarding.resumeKey) == nil)
+        #expect(defaults.string(forKey: "onboardingResumeStep") == nil)
     }
 }

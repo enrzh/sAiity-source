@@ -11,10 +11,8 @@ import AppKit
 /// app running from a read-only image at all. One copy fixes all of it.
 @MainActor
 enum MoveToApplications {
-    private static let suppressKey = "suppressMoveToApplications"
-
     static func offerIfNeeded() {
-        guard !UserDefaults.standard.bool(forKey: suppressKey) else { return }
+        guard !Preferences.shared.suppressMoveToApplications else { return }
         let path = Bundle.main.bundlePath
         guard let source = badLocation(of: path) else { return }
 
@@ -34,7 +32,7 @@ enum MoveToApplications {
         defer { ForegroundActivation.end() }
         let response = a.runModal()
         if a.suppressionButton?.state == .on {
-            UserDefaults.standard.set(true, forKey: suppressKey)
+            Preferences.shared.suppressMoveToApplications = true
         }
         guard response == .alertFirstButtonReturn else { return }
         performMove(from: path)
