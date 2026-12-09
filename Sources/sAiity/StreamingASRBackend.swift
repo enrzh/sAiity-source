@@ -55,11 +55,16 @@ struct StreamingASRMetrics: Sendable {
 /// and `pump` is under its own lock so two callers cannot both think they own it.
 ///
 /// What is enforced here: at most one pump exists, and it has fully left the
-/// engine before `stop()` calls `finishSession()`. What is *not* enforced here:
-/// a caller invoking `start()` and `stop()` concurrently on the same instance
-/// would still overlap a new pump with the teardown. AppDelegate prevents that
-/// with its session state machine and a single-flight restart chain; if this
-/// type ever gains another caller, that has to be enforced rather than assumed.
+/// engine before `stop()` calls `finishSession()`. The type also serialises its
+/// own lifecycle: `start`, `stop` and `release` may be called concurrently from
+/// any number of callers, and each runs only after the previous one has
+/// returned (`lifecycleTail`). Property tests showed what happened when this
+/// relied on the caller instead — `stop()` hanging forever, two `process()`
+/// calls overlapping, `finishSession`/`reset` running inside a `process` — and
+/// an overlap is exactly the crash this type exists to prevent. AppDelegate's
+/// session state machine still orders them; it is no longer load-bearing.
+/// `feed`, `flushPending` and `drain` stay outside the chain and run
+/// concurrently with everything, as before.
 final class StreamingASRBackend: TranscriptionBackend, @unchecked Sendable {
     let name: String
     private let engine: any FluidStreamingEngine
@@ -67,6 +72,35 @@ final class StreamingASRBackend: TranscriptionBackend, @unchecked Sendable {
     private var format: AVAudioFormat?
     private var emit: (@Sendable (TranscriptChunk) -> Void)?
     private var sessionStarted = false
+
+    /// The lifecycle chain: the last `start`/`stop`/`release` issued. Each new
+    /// call links behind it under `lifecycleLock` and runs only once it has
+    /// finished, so lifecycle bodies never overlap and run in call order.
+    ///
+    /// Every link is an unstructured task: cancelling a caller neither skips
+    /// nor interrupts its body (a half-run stop is what corrupts the engine),
+    /// and the chain cannot be left blocked by a cancelled waiter, because the
+    /// next link waits on the body's task, not on the caller. A body never
+    /// waits for another link — `release` calls the stop body directly — and
+    /// nothing a body waits on (the pump, the engine) can wait for the chain:
+    /// `onChunk`, the partial callback and the failure handler are synchronous,
+    /// so a `stop()` issued from one of them is a new link that queues behind
+    /// the running one instead of deadlocking on it.
+    private let lifecycleLock = NSLock()
+    private var lifecycleTail: Task<Void, Never>?
+
+    private func serializedLifecycle(_ body: @escaping @Sendable () async -> Void) async {
+        let link = lifecycleLock.withLock { () -> Task<Void, Never> in
+            let previous = lifecycleTail
+            let link = Task {
+                await previous?.value
+                await body()
+            }
+            lifecycleTail = link
+            return link
+        }
+        await link.value
+    }
 
     private let commitLock = NSLock()
     private var reconciler = CaptionTranscriptReconciler()
@@ -109,6 +143,11 @@ final class StreamingASRBackend: TranscriptionBackend, @unchecked Sendable {
     /// `lastFinalEnd` and writing the new end must be one step, or two finals
     /// landing close together can both read the same previous end and emit
     /// overlapping cues.
+    ///
+    /// Callers hold `commitLock`, the lock the text was committed under. Taken
+    /// after releasing it, a final committed second could be stamped first and
+    /// cue times would run against the text. Lock order: `commitLock` →
+    /// `timingLock` → `pendingLock`; nothing takes them in reverse.
     private func stampedFinal(_ text: String) -> TranscriptChunk {
         let range = timingLock.withLock { () -> (start: Double, end: Double) in
             let wallNow = Date().timeIntervalSince(sessionStart)
@@ -221,10 +260,13 @@ final class StreamingASRBackend: TranscriptionBackend, @unchecked Sendable {
 
     private func stopPumpAndClearPending() async {
         await stopPump(drainPending: true)
-        logAndResetPerformance()
         // Not `keepingCapacity`: a stopped session should not retain its
         // high-water audio allocation while the loaded model remains cached.
         let waiters = pendingLock.withLock { () -> [AsyncStream<Void>.Continuation] in
+            // Normally empty: the pump drained the tail. Audio is left only
+            // when no pump ran (fed to a backend that was never started).
+            // It was admitted, so it is counted, not silently discarded.
+            droppedPendingSamples += pending.count + processing.count
             pending.removeAll(keepingCapacity: false)
             processing = []
             overflowing = false
@@ -235,7 +277,19 @@ final class StreamingASRBackend: TranscriptionBackend, @unchecked Sendable {
             pendingDrainContinuations.removeAll()
             return waiters
         }
+        logAndResetPerformance()
         for continuation in waiters { continuation.finish() }
+    }
+
+    /// Count admitted audio that will never reach the engine as dropped, and
+    /// discard it. Only valid once `stopPump` has returned: admission is closed
+    /// and no pump holds `processing`.
+    private func discardUnprocessedAudio() {
+        pendingLock.withLock {
+            droppedPendingSamples += pending.count + processing.count
+            pending.removeAll(keepingCapacity: true)
+            processing.removeAll(keepingCapacity: true)
+        }
     }
 
     init(name: String,
@@ -283,6 +337,10 @@ final class StreamingASRBackend: TranscriptionBackend, @unchecked Sendable {
     }
 
     func start(onChunk: @escaping @Sendable (TranscriptChunk) -> Void) async throws {
+        await serializedLifecycle { [self] in await startSession(onChunk: onChunk) }
+    }
+
+    private func startSession(onChunk: @escaping @Sendable (TranscriptChunk) -> Void) async {
         // Reclaim a pump left over from an earlier start before creating
         // another. Assigning over the property was not enough: an unreferenced
         // Task keeps running, so a second start — an engine switch racing a
@@ -290,6 +348,9 @@ final class StreamingASRBackend: TranscriptionBackend, @unchecked Sendable {
         // exactly the overlap this type exists to prevent, and it is how the
         // buffer-offset trap documented above was reached in the field.
         await stopPump()
+        // A restart cancels the pump with a backlog queued, and a backend that
+        // was never started still admits audio; either way it is dropped.
+        discardUnprocessedAudio()
         logAndResetPerformance()
         // Reset the streaming state while retaining the loaded weights. This
         // covers both the first start and a start after an interrupted session.
@@ -327,13 +388,14 @@ final class StreamingASRBackend: TranscriptionBackend, @unchecked Sendable {
 
         await engine.setPartial { [weak self] text in
             guard let self else { return }
-            let output = self.commitLock.withLock {
-                self.reconciler.update(cumulativeText: text)
+            let (finalChunk, volatileText) = self.commitLock.withLock { () -> (TranscriptChunk?, String?) in
+                let output = self.reconciler.update(cumulativeText: text)
+                return (output.finalText.map(self.stampedFinal), output.volatileText)
             }
-            if let finalText = output.finalText {
-                onChunk(self.stampedFinal(finalText))
+            if let finalChunk {
+                onChunk(finalChunk)
             }
-            if let volatileText = output.volatileText {
+            if let volatileText {
                 onChunk(TranscriptChunk(text: volatileText, isFinal: false))
             }
         }
@@ -486,7 +548,9 @@ final class StreamingASRBackend: TranscriptionBackend, @unchecked Sendable {
         let realTimeFactor = metrics.1 / max(audioSeconds, 0.001)
         let peakBacklogSeconds = Double(metrics.3) / engine.sampleRate
         let droppedAudioSeconds = Double(metrics.4) / engine.sampleRate
-        onPerformance?(realTimeFactor, peakBacklogSeconds)
+        // No batch, no measurement: the ratio is 0 / 0.001 = 0, which the
+        // adaptive tier policy would read as an infinitely fast engine.
+        if metrics.2 > 0 { onPerformance?(realTimeFactor, peakBacklogSeconds) }
         onMetrics?(StreamingASRMetrics(realTimeFactor: realTimeFactor,
                                        peakBacklogSeconds: peakBacklogSeconds,
                                        droppedAudioSeconds: droppedAudioSeconds,
@@ -508,8 +572,10 @@ final class StreamingASRBackend: TranscriptionBackend, @unchecked Sendable {
         // unavailable from an async context and becomes a hard error under the
         // Swift 6 language mode. Scoping it also makes it impossible to acquire
         // the lock and then suspend while holding it.
-        let (output, emit) = commitLock.withLock { (reconciler.flush(), self.emit) }
-        if let text = output.finalText { emit?(stampedFinal(text)) }
+        let (finalChunk, emit) = commitLock.withLock {
+            (reconciler.flush().finalText.map(stampedFinal), self.emit)
+        }
+        if let finalChunk { emit?(finalChunk) }
     }
 
     /// Capture and ASR use different sample rates. AppDelegate converts the
@@ -544,6 +610,10 @@ final class StreamingASRBackend: TranscriptionBackend, @unchecked Sendable {
     }
 
     func stop() async {
+        await serializedLifecycle { [self] in await stopSession() }
+    }
+
+    private func stopSession() async {
         // Waits for the pump to actually leave the engine. Calling finish()
         // while a process() is still suspended re-enters the actor and corrupts
         // its buffer offset exactly the way concurrent feeds did — verified, it
@@ -554,8 +624,10 @@ final class StreamingASRBackend: TranscriptionBackend, @unchecked Sendable {
             // finish() returns the WHOLE session transcript; emit only what has
             // not already been committed, or the last line is duplicated.
             if let full = await engine.finishSession() {
-                let output = commitLock.withLock { reconciler.flush(cumulativeText: full) }
-                if let text = output.finalText { emit?(stampedFinal(text)) }
+                let finalChunk = commitLock.withLock {
+                    reconciler.flush(cumulativeText: full).finalText.map(stampedFinal)
+                }
+                if let finalChunk { emit?(finalChunk) }
             }
         }
         await engine.reset()
@@ -564,9 +636,13 @@ final class StreamingASRBackend: TranscriptionBackend, @unchecked Sendable {
     }
 
     func release() async {
-        await stop()
-        await engine.teardown()
-        format = nil
+        // One link, not two: calling the public stop() from inside a link
+        // would wait on the chain it is part of.
+        await serializedLifecycle { [self] in
+            await stopSession()
+            await engine.teardown()
+            format = nil
+        }
     }
 
     func detectedLanguage() async -> String? { await engine.detectedLanguage() }

@@ -540,49 +540,118 @@ struct StreamingASRBackendPropertyTests {
         }
     }
 
-    /// Contract violations, documented rather than required: concurrent
-    /// `start`/`start` and `start`/`stop` on one instance. Opt-in because the
-    /// outcomes include hangs and two pumps sharing `processing` (a memory race
-    /// that could trap). Every wait is bounded; hung calls are counted and leaked.
-    @Test("B16 (contract VIOLATION, documentation) concurrent start/stop",
-          .enabled(if: ProcessInfo.processInfo.environment["SAIITY_CONTRACT_VIOLATIONS"] == "1"))
-    func contractViolationsAreDocumented() async throws {
-        let outcomes = PSBox<[String: Int]>([:])
-        await PSAsyncProperty.check("B16.violation", iterations: PSAsyncProperty.scaled(60), maxSize: 6) { random, size in
+    /// No caller contract: `start`/`stop`/`release` are issued concurrently from
+    /// many tasks, racing `feed` (several threads), `flushPending` and `drain`.
+    /// The type serialises its own lifecycle, so the single-flight invariants
+    /// hold anyway and every call returns. Before that serialisation these
+    /// schedules hung `stop()` forever, overlapped two `process()` calls and ran
+    /// `finishSession`/`reset` during a `process`.
+    ///
+    /// Conservation: which racing feeds were admitted (a session was open) is
+    /// not observable from outside, so over the racing phase the check is
+    /// processed + counted-dropped ≤ fed, exactly once, per-feeder order, and the
+    /// metrics agree with the engine. A final session started from quiescence
+    /// is then held to exact conservation, with the same concurrent callers.
+    @Test("B16 concurrent start/stop/release from many callers: one process, none after the last stop, every call returns")
+    func lifecycleIsSerialised() async throws {
+        await PSAsyncProperty.check("B16.serialised", iterations: PSAsyncProperty.scaled(120), maxSize: 10) { random, size in
             let engine = PSEngine(sampleRate: Self.rate, seed: random.next(), maxYields: 6, sleepProbability: 0.3)
-            let backend = try await psMakeBackend(engine)
-            try await backend.start { _ in }
-            let feeding = PSThreads([{
-                for index in 0..<40 {
-                    backend.feed(psBuffer((0..<50).map { psSample(feeder: 0, sequence: index * 50 + $0) }, rate: Self.rate))
-                    usleep(100)
-                }
-            }])
-            var racers: [PSTracked] = []
-            for _ in 0..<(1 + size) {
-                if random.bool(0.5) {
-                    racers.append(PSTracked { try? await backend.start { _ in } })
-                } else {
-                    racers.append(PSTracked { await backend.stop() })
+            let metrics = PSMetricsLog()
+            let backend = try await psMakeBackend(engine, metrics: metrics)
+            if random.bool(0.7) { try await backend.start { _ in } }
+            metrics.removeAll()
+
+            var fed = 0
+            var jobs: [@Sendable () -> Void] = []
+            for feeder in 0..<random.int(in: 1...3) {
+                let count = random.int(in: 0...(size * 600))
+                fed += count
+                let plan = psFeedPlan(&random, feeder: feeder, firstSequence: 0, count: count, maxBuffer: 120)
+                let jitterSeed = random.next()
+                jobs.append {
+                    var jitter = SeededRandom(seed: jitterSeed)
+                    for samples in plan {
+                        backend.feed(psBuffer(samples, rate: Self.rate))
+                        psSpin(&jitter, maxMicroseconds: 120)
+                    }
                 }
             }
+            let feeding = PSThreads(jobs)
+
+            var calls: [(op: String, task: PSTracked)] = []
+            for _ in 0..<(2 + size) {
+                let delay = random.int(in: 0...1_500)
+                let op: String
+                let body: @Sendable () async -> Void
+                switch random.int(in: 0...9) {
+                case 0...2: op = "start"; body = { try? await backend.start { _ in } }
+                case 3...4: op = "stop"; body = { await backend.stop() }
+                case 5: op = "release"; body = { await backend.release() }
+                case 6...7: op = "flush"; body = { await backend.flushPending() }
+                default:
+                    let target = random.int(in: 0...max(1, fed))
+                    op = "drain(\(target))"; body = { await backend.drain(toAudioSample: target) }
+                }
+                calls.append((op, PSTracked {
+                    if delay > 0 { try? await Task.sleep(for: .microseconds(delay)) }
+                    await body()
+                }))
+            }
+            let schedule = calls.map(\.op)
             await feeding.wait()
-            var hung = 0
-            for racer in racers where !(await racer.finishes(within: .seconds(1))) { hung += 1 }
-            let finalStop = PSTracked { await backend.stop() }
-            let stopped = await finalStop.finishes(within: .seconds(1))
-            let report = engine.report
-            outcomes.mutate { counts in
-                counts["schedules", default: 0] += 1
-                if hung > 0 { counts["a racing start/stop never returned", default: 0] += 1 }
-                if !stopped { counts["final stop never returned", default: 0] += 1 }
-                if report.maxInFlight > 1 { counts["process overlap", default: 0] += 1 }
-                if report.finishOverlap > 0 { counts["finishSession during process", default: 0] += 1 }
-                if report.resetOverlap > 0 { counts["reset during process", default: 0] += 1 }
-                if report.maxPumpsPerEpoch > 1 { counts["two pumps in one epoch", default: 0] += 1 }
+            for call in calls where !call.op.hasPrefix("drain") {
+                let returned = await call.task.finishes(within: .seconds(5))
+                try require(returned, "\(call.op) never returned; schedule \(schedule)")
             }
+
+            // The last stop: issued after every racing lifecycle call returned.
+            let finalStop = PSTracked { await backend.stop() }
+            let stopped = await finalStop.finishes(within: .seconds(5))
+            try require(stopped, "final stop() never returned; schedule \(schedule)")
+            engine.markStopped()
+            for call in calls where call.op.hasPrefix("drain") {
+                let returned = await call.task.finishes(within: .seconds(5))
+                try require(returned, "\(call.op) never returned after the final stop; schedule \(schedule)")
+            }
+            backend.feed(psBuffer([psSample(feeder: 3, sequence: 0)], rate: Self.rate))
+            try await Task.sleep(for: .milliseconds(2))
+            let report = engine.report
+            try report.checkSafety("schedule \(schedule)")
+            try require(report.entered.count == report.completed.count,
+                        "a process() entered but never completed; schedule \(schedule)")
+            let processed = report.completedSamples
+            try psCheckOrderAndUniqueness(processed, "schedule \(schedule)")
+            let sessions = metrics.values
+            let metricProcessed = sessions.reduce(0) { $0 + $1.processedAudioSamples }
+            let metricDropped = sessions.reduce(0) { $0 + Int(($1.droppedAudioSeconds * Self.rate).rounded()) }
+            try require(metricProcessed == processed.count,
+                        "metrics processed \(metricProcessed) != engine \(processed.count); schedule \(schedule)")
+            try require(processed.count + metricDropped <= fed,
+                        "processed \(processed.count) + dropped \(metricDropped) > fed \(fed): counted twice; schedule \(schedule)")
+
+            // One more session from quiescence, still racing flush and drain:
+            // every admitted sample is processed or counted as dropped.
+            engine.reopen()
+            metrics.removeAll()
+            let before = engine.report.completedSamples.count
+            try await backend.start { _ in }
+            let count = random.int(in: 1...(size * 500))
+            let plan = psFeedPlan(&random, feeder: 2, firstSequence: 1 << 19, count: count, maxBuffer: 200)
+            let side = [PSTracked { await backend.flushPending() },
+                        PSTracked { await backend.drain(toAudioSample: count / 2) }]
+            await psRunThreads([{ for samples in plan { backend.feed(psBuffer(samples, rate: Self.rate)) } }])
+            await backend.stop()
+            for task in side {
+                let returned = await task.finishes(within: .seconds(5))
+                try require(returned, "flush/drain in the final session never returned")
+            }
+            let final = metrics.values.last
+            let finalProcessed = engine.report.completedSamples.count - before
+            let finalDropped = Int(((final?.droppedAudioSeconds ?? 0) * Self.rate).rounded())
+            try require(finalProcessed + finalDropped == count,
+                        "final session: processed \(finalProcessed) + dropped \(finalDropped) != fed \(count)")
+            try engine.report.checkSafety("final session")
         }
-        print("B16 contract-violation outcomes: \(outcomes.value.sorted { $0.key < $1.key })")
     }
 
     // MARK: B15
