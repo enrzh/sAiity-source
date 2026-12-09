@@ -146,12 +146,14 @@ struct SnapshotRenderTests {
 
     private func settingsShot(_ pane: SettingsPane, _ mode: Snapshot.Mode, name: String,
                               sessions: Bool = false, advanced: Bool = false,
-                              height: CGFloat? = nil) throws {
+                              height: CGFloat? = nil,
+                              configure: (AppState) -> Void = { _ in }) throws {
         try withTemporaryLibrary { library in
             try withIsolatedPreferences { preferences in
                 Snapshot.prepare()
                 let state = fakeState(preferences)
                 state.sessions = sessions ? try fakeSessions(in: library) : []
+                configure(state)
                 let root = SettingsRootView(state: state, initialPane: pane, captionsShowsAdvanced: advanced)
                     .frame(minWidth: 760, minHeight: 480)
                     .background(VibrantBackground())
@@ -177,6 +179,38 @@ struct SnapshotRenderTests {
         try settingsShot(.captions, mode, name: "settings-captions-advanced", advanced: true, height: 1700)
         try settingsShot(.library, mode, name: "settings-models")
         try settingsShot(.transcripts, mode, name: "settings-transcripts-empty")
+    }
+
+    @Test("Settings states: preview looks with translation, last problem, model states",
+          arguments: Snapshot.Mode.allCases)
+    func settingsStates(_ mode: Snapshot.Mode) throws {
+        for preset in [BubbleStylePreset.solid, .liquidGlass] {
+            try settingsShot(.captions, mode, name: "settings-captions-\(preset.rawValue)-translation") { state in
+                state.style = preset.applying(to: state.style)
+                state.translateTo = "de"
+            }
+        }
+        let history = RuntimeHistory(defaults: InMemoryDefaults())
+        history.recordFailure(operation: "captions.asr",
+                              reason: "Syllivra needs permission to hear your Mac. Allow it under Screen & System Audio Recording.")
+        try Diagnostics.$scopedHistory.withValue(history) {
+            try settingsShot(.setup, mode, name: "settings-general-last-problem", height: 1500)
+        }
+        try settingsShot(.library, mode, name: "settings-models-states") { state in
+            let assets = ModelRegistry.assets()
+            state.assets = assets.enumerated().map { index, asset in
+                switch index {
+                case 0: AssetStatus(asset: asset, isInstalled: true, isPartial: false,
+                                    bytesOnDisk: asset.advertisedBytes ?? 0)
+                case 1: AssetStatus(asset: asset, isInstalled: false, isPartial: true,
+                                    bytesOnDisk: (asset.advertisedBytes ?? 0) / 3)
+                default: AssetStatus(asset: asset, isInstalled: true, isPartial: false,
+                                     bytesOnDisk: asset.advertisedBytes ?? 0)
+                }
+            }
+            state.loadFailures = [assets[0].id: "Synthetic damaged model"]
+            state.orphans = [OrphanedModelFiles(name: "whisper-large-v3", bytes: 1_500_000_000)]
+        }
     }
 
     @Test("transcripts list with three sessions", arguments: Snapshot.Mode.allCases)

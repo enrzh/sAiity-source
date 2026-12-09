@@ -39,11 +39,13 @@ struct AssetControl: View {
             // Present on disk but refused to load. Without this row the
             // failure loops forever: every Start repeats the error while this
             // page keeps saying "installed" with only a generic Delete.
+            // One action. The row's subtitle already says "Needs downloading
+            // again"; deleting without fetching stays in the button's menu.
             HStack(spacing: 6) {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .foregroundStyle(.orange)
                     .help(reason)
-                Text("Needs downloading again").font(.caption).foregroundStyle(.orange)
+                    .accessibilityLabel(Text(verbatim: reason))
                 Button("Re-download") {
                     Task { await state.redownload(status.asset) }
                 }
@@ -51,28 +53,30 @@ struct AssetControl: View {
                 .controlSize(.small)
                 .disabled(state.activeDownload != nil)
                 .help("Delete the damaged files and fetch \(status.asset.title) again.")
-                Button("Delete", role: .destructive) {
-                    Task { await state.delete(status.asset) }
+                .contextMenu {
+                    Button("Delete", role: .destructive) {
+                        Task { await state.delete(status.asset) }
+                    }
                 }
-                .controlSize(.small)
             }
         } else if status.isPartial, status.asset.install != nil {
             // A cancelled transfer is useful state, not a dead end. The
             // downloader keeps its validator and completed bytes, so make the
             // next action continue rather than forcing the user to throw away
             // a multi-gigabyte file and start over.
-            HStack(spacing: 6) {
-                Button("Resume") {
-                    Task { await state.download(status.asset) }
-                }
-                .buttonStyle(.bordered)
-                .controlSize(prominent ? .regular : .small)
-                .disabled(state.activeDownload != nil)
-                .help("Continue downloading \(status.asset.title) from the saved partial file.")
+            // One action; removing the partial file stays in the button's
+            // menu and under Unfinished downloads.
+            Button("Resume") {
+                Task { await state.download(status.asset) }
+            }
+            .buttonStyle(.bordered)
+            .controlSize(prominent ? .regular : .small)
+            .disabled(state.activeDownload != nil)
+            .help("Continue downloading \(status.asset.title) from the saved partial file.")
+            .contextMenu {
                 Button("Remove", role: .destructive) {
                     Task { await state.delete(status.asset) }
                 }
-                .controlSize(.small)
             }
         } else if status.isInstalled {
             Button("Delete", role: .destructive) {
