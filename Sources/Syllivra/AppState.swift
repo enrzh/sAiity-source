@@ -93,6 +93,8 @@ final class AppState {
 
     @ObservationIgnored private var targetObserver: NSObjectProtocol?
     @ObservationIgnored private var transcriptObserver: NSObjectProtocol?
+    /// The transcript library this state lists, fixed when it is created.
+    @ObservationIgnored let libraryDirectory = TranscriptStore.sessionsDir
 
     init(preferences: Preferences = .shared) {
         // Before `preferences`, while the init accessor still applies: a
@@ -121,9 +123,11 @@ final class AppState {
             }
         }
         transcriptObserver = NotificationCenter.default.addObserver(
-            forName: .syllivraTranscriptLibraryChanged, object: nil, queue: .main) { [weak self] _ in
+            forName: .syllivraTranscriptLibraryChanged, object: nil, queue: .main) { [weak self] note in
+            let changed = note.userInfo?[TranscriptStore.libraryUserInfoKey] as? URL
             Task { @MainActor [weak self] in
-                await self?.refreshLibraryAsync(force: true)
+                guard let self, changed == nil || changed == self.libraryDirectory else { return }
+                await self.refreshLibraryAsync(force: true)
             }
         }
     }
@@ -254,7 +258,7 @@ final class AppState {
         libraryRefreshGeneration &+= 1
         let generation = libraryRefreshGeneration
         isLibraryLoading = true
-        let library = TranscriptStore.sessionsDir
+        let library = libraryDirectory
         let task = Task.detached(priority: .userInitiated) {
             TranscriptStore.list(in: library)
         }

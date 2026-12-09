@@ -24,7 +24,10 @@ extension SavedTranscriptOperationTests {
     /// The quit path reads preferences; a private suite keeps a test from
     /// changing the developer's own settings.
     private func snapshottingPreferences(_ work: () async -> Void) async {
-        await withIsolatedPreferences { _ in await work() }
+        await withIsolatedPreferences { _ in
+            do { try await TranscriptTestLibrary.withTemporaryDirectory { _ in await work() } }
+            catch { Issue.record(error) }
+        }
     }
 
     @Test("quitting closes the sentence that was still being assembled",
@@ -91,6 +94,7 @@ extension SavedTranscriptOperationTests {
     @Test("the quit drain is bounded and does not wait when nothing is owed",
           .timeLimit(.minutes(1)))
     func drainReturnsWhenNothingIsPending() async {
+        await snapshottingPreferences {
         let app = CaptionPipeline()
         let started = ContinuousClock.now
         await app.drainTranscriptWrites(within: .seconds(5))
@@ -99,6 +103,7 @@ extension SavedTranscriptOperationTests {
         #expect(app.recorder.pendingWrites == 0)
         #expect(elapsed < .seconds(1),
                 "the drain waited for a deadline it had no reason to wait for")
+        }
     }
 
     @Test("a quit is held open until the transcript is flushed")

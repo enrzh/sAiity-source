@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import Observation
 
 @testable import Syllivra
 
@@ -243,6 +244,35 @@ extension SavedTranscriptOperationTests {
             #expect(!CaptionSession.shared.isRunning)
             #expect(!CaptionSession.shared.isStopping)
         }
+    }
+
+    /// The session's state is a forwarding view of the attached pipeline, so
+    /// SwiftUI only stays current if observation is forwarded too. Kept free of
+    /// awaits so no other test can attach a pipeline in between.
+    @Test("observers of the shared session see the attached pipeline's state, and only its")
+    func sessionStateChangesAreObservable() {
+        final class Flag: @unchecked Sendable { var fired = false }
+        func observe(_ change: () -> Void) -> Bool {
+            let flag = Flag()
+            withObservationTracking { _ = CaptionSession.shared.isRunning }
+                onChange: { flag.fired = true }
+            change()
+            return flag.fired
+        }
+        let attached = CaptionPipeline()
+        let other = CaptionPipeline()
+        #expect(observe { CaptionSession.shared.attach(attached) },
+                "attaching a pipeline did not invalidate observers")
+        defer { attached.setCaptionStateForTests(.idle) }
+        #expect(observe { attached.setCaptionStateForTests(.running) },
+                "the attached pipeline's state change was not observable")
+        #expect(CaptionSession.shared.isRunning)
+        #expect(!observe { other.setCaptionStateForTests(.running) },
+                "an unattached pipeline's state change reached the session")
+        #expect(CaptionSession.shared.isRunning)
+        other.setCaptionStateForTests(.idle)
+        #expect(observe { attached.setCaptionStateForTests(.idle) })
+        #expect(!CaptionSession.shared.isRunning)
     }
 
     @Test("cancelling a run releases the model and leaves the transcript alone",

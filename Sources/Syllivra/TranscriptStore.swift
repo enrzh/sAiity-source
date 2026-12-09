@@ -228,6 +228,15 @@ actor TranscriptStore {
     /// decodes while checking cancellation, within one task tree.
     @TaskLocal static var decodedLineObserver: (@Sendable (Int) -> Void)?
 
+    /// Announce that the sessions in `sessionsDir` changed. The library rides
+    /// along, so an observer that lists a different one can ignore it.
+    nonisolated static func postLibraryChanged() {
+        NotificationCenter.default.post(name: .syllivraTranscriptLibraryChanged, object: nil,
+                                        userInfo: [libraryUserInfoKey: sessionsDir])
+    }
+
+    nonisolated static let libraryUserInfoKey = "library"
+
     static var sessionsDir: URL {
         if let scopedSessionsDir { return scopedSessionsDir }
         return root.appendingPathComponent("Sessions", isDirectory: true)
@@ -352,7 +361,7 @@ actor TranscriptStore {
         } else {
             try Self.appendLine(data, to: file)
         }
-        NotificationCenter.default.post(name: .syllivraTranscriptLibraryChanged, object: nil)
+        TranscriptStore.postLibraryChanged()
     }
 
     /// Append one finished line to a closed session's file. A file whose last
@@ -683,7 +692,7 @@ actor TranscriptStore {
         // Use the private staging permissions rather than inheriting the old file's mode.
         _ = try FileManager.default.replaceItemAt(metadata, withItemAt: staging, options: .usingNewMetadataOnly)
         Self.listCache.remove(session.id)
-        NotificationCenter.default.post(name: .syllivraTranscriptLibraryChanged, object: nil)
+        TranscriptStore.postLibraryChanged()
     }
 
     /// Compare and replace without suspending, in the same actor turn as app
@@ -750,6 +759,6 @@ actor TranscriptStore {
 enum SessionCatalog {
     /// Call after anything that adds, removes or closes a session.
     static func invalidate() {
-        NotificationCenter.default.post(name: .syllivraTranscriptLibraryChanged, object: nil)
+        TranscriptStore.postLibraryChanged()
     }
 }
