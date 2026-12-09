@@ -109,7 +109,7 @@ struct CaptionProcessingTests {
     @Test("Mixed script boundaries stay readable without duplicating punctuation")
     func mixedScriptJoining() {
         #expect(CaptionTextMerger.join(["Hallo", "world", "你好", "世界"]) == "Hallo world 你好世界")
-        #expect(CaptionTextMerger.join(["hello world", "world again"]) == "hello world again")
+        #expect(CaptionTextMerger.join(["hello world", "world again"]) == "hello world world again")
         #expect(CaptionTextMerger.join(["你好", "can you"]) == "你好 can you")
     }
 

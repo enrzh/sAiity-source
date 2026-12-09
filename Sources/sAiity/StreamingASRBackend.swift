@@ -73,9 +73,10 @@ final class StreamingASRBackend: TranscriptionBackend, @unchecked Sendable {
 
     /// Where to break an unpunctuated run, or nil to keep waiting.
     ///
-    /// Always cuts at a space: splitting mid-word gives the translator a
-    /// fragment that is not a word in any language, and it will happily invent
-    /// something from it.
+    /// Cuts at a clause mark or a space when there is one: splitting mid-word
+    /// gives the translator a fragment that is not a word in any language, and
+    /// it will happily invent something from it. Spaceless scripts, and a run
+    /// over the volatile maximum, are cut between characters.
     static func rollingCommitPoint(_ text: String, since: Date) -> String.Index? {
         CaptionTranscriptReconciler.rollingCommitPoint(text, since: since)
     }

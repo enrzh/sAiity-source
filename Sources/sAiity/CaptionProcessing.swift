@@ -1,10 +1,9 @@
 import Foundation
 import NaturalLanguage
 
-/// Joins recogniser revisions and sentence clauses without inventing spacing
-/// for scripts that do not use it. The input is intentionally bounded by the
-/// live caption window, so a simple longest-overlap scan is predictable and
-/// easier to audit than a fuzzy matcher.
+/// Joins disjoint recogniser slices and sentence clauses without inventing
+/// spacing for scripts that do not use it. Nothing is ever deduplicated: the
+/// parts are adjacent, disjoint pieces of speech.
 enum CaptionTextMerger {
     /// Adjacent, disjoint speech must keep intentional repetition.
     static func concatenate(_ left: String, _ right: String) -> String {
@@ -14,41 +13,18 @@ enum CaptionTextMerger {
         guard let first = rhs.first else { return lhs }
         return lhs + separator(after: last, before: first) + rhs
     }
+
+    /// The left fold of `concatenate`, normalizing each part once.
     static func join(_ parts: [String]) -> String {
         var result = ""
-        result.reserveCapacity(parts.reduce(0) { $0 + $1.utf8.count })
+        result.reserveCapacity(parts.reduce(0) { $0 + $1.utf8.count + 1 })
         for part in parts {
-            result = join(result, part)
+            let rhs = normalize(part)
+            guard let first = rhs.first else { continue }
+            if let last = result.last { result += separator(after: last, before: first) }
+            result += rhs
         }
         return result
-    }
-
-    static func join(_ left: String, _ right: String) -> String {
-        let lhs = normalize(left)
-        let rhs = normalize(right)
-        guard !lhs.isEmpty else { return rhs }
-        guard !rhs.isEmpty else { return lhs }
-
-        // Substring comparison keeps the overlap scan on the native String
-        // representation. The old Character-array version allocated two full
-        // caption arrays and another pair for every candidate length, which is
-        // wasteful in the hot partial-caption path.
-        let maxOverlap = min(64, min(lhs.count, rhs.count))
-        var overlap = 0
-        if maxOverlap >= 2 {
-            for length in stride(from: maxOverlap, through: 2, by: -1)
-                where lhs.suffix(length) == rhs.prefix(length) {
-                overlap = length
-                break
-            }
-        }
-
-        let suffix = rhs.dropFirst(overlap)
-        guard !suffix.isEmpty else { return lhs }
-        guard let last = lhs.last, let first = suffix.first else {
-            return lhs + String(suffix)
-        }
-        return lhs + separator(after: last, before: first) + String(suffix)
     }
 
     private static func normalize(_ value: String) -> String {
@@ -66,11 +42,16 @@ enum CaptionTextMerger {
         return " "
     }
 
-    private static func isSpaceless(_ character: Character) -> Bool {
+    /// Scripts written without spaces between words: Thai, Lao, Myanmar,
+    /// Khmer, CJK (with extension planes), kana and full-width forms. The one
+    /// table for joining and for the reconciler's rolling cut.
+    static func isSpaceless(_ character: Character) -> Bool {
         guard let scalar = character.unicodeScalars.first else { return false }
         switch scalar.value {
-        case 0x3000...0x30FF, 0x3400...0x4DBF, 0x4E00...0x9FFF,
-             0x20000...0x323AF, 0x0E00...0x0E7F, 0xFF00...0xFFEF:
+        case 0x0E00...0x0E7F, 0x0E80...0x0EFF, 0x1000...0x109F, 0xA9E0...0xA9FF, 0xAA60...0xAA7F,
+             0x1780...0x17FF, 0x19E0...0x19FF,
+             0x3000...0x30FF, 0x3400...0x4DBF, 0x4E00...0x9FFF, 0xF900...0xFAFF,
+             0x20000...0x323AF, 0xFF00...0xFFEF:
             return true
         default:
             return false
@@ -432,12 +413,15 @@ enum CaptionLanguageSpanDetector {
 /// It uses the processed audio clock and only estimates the start of a cue;
 /// it never claims sub-word precision the recogniser did not provide.
 enum CaptionTiming {
+    /// Total: any input, including NaN, infinities and negative clocks, gives
+    /// finite `0 ≤ start ≤ end`.
     static func range(for text: String,
                       audioEnd: Double,
                       previousEnd: Double) -> (start: Double, end: Double) {
-        let end = max(0, audioEnd.isFinite ? audioEnd : previousEnd)
+        let previous = previousEnd.isFinite ? max(0, previousEnd) : 0
+        let end = audioEnd.isFinite ? max(0, audioEnd) : previous
         let spokenFor = min(Double(text.count) / 14.0 + 0.4, 12.0)
-        let start = min(max(previousEnd, end - spokenFor), end)
+        let start = min(max(previous, end - spokenFor), end)
         return (start, end)
     }
 }
@@ -467,9 +451,14 @@ enum CaptionEndpointPolicy {
     }
 }
 
+
 /// Reconciles a cumulative ASR callback into an immutable prefix plus a
 /// revisable volatile tail. A shorter or incompatible callback is ignored as a
 /// stale engine revision instead of resetting the complete committed prefix.
+///
+/// State is kept as UTF-8 offsets into the last accepted callback, so a
+/// callback costs time in proportion to its uncommitted text; the only work
+/// over the whole transcript is one byte comparison of the committed prefix.
 struct CaptionTranscriptReconciler {
     struct Configuration: Sendable {
         var maximumVolatileAge: TimeInterval = 3.5
@@ -485,9 +474,33 @@ struct CaptionTranscriptReconciler {
         static let none = Output(finalText: nil, volatileText: nil)
     }
 
+    /// Words after which "." does not end a sentence, lowercased and without
+    /// their final dot (en, de, fr, es; Japanese needs none). Words that are a
+    /// complete utterance on their own ("No.", "So.", "etc.") must not be here.
+    static let nonTerminalAbbreviations: Set<String> = [
+        "mr", "mrs", "ms", "dr", "prof", "st", "vs", "approx",
+        "z", "d", "u", "bzw", "ca", "nr", "hr", "evtl", "ggf", "inkl", "vgl", "sog",
+        "mme", "mlle", "env", "p",
+        "sr", "sra", "srta", "dra", "ud", "uds", "aprox",
+    ]
+    /// German dotted ordinals before a month: "am 3. Mai".
+    private static let germanMonths: Set<String> = [
+        "januar", "jänner", "februar", "märz", "april", "mai", "juni", "juli", "august",
+        "september", "oktober", "november", "dezember",
+    ]
+
     var configuration: Configuration
-    private(set) var committedText = ""
-    private(set) var lastSeenText = ""
+    /// The committed prefix of `lastSeenText`. Built on demand: O(transcript).
+    var committedText: String { Self.slice(seen, from: seenStart, to: seenStart + committedCount) }
+    /// The last accepted callback, trimmed. Built on demand: O(transcript).
+    var lastSeenText: String { Self.slice(seen, from: seenStart, to: seenStart + seenCount) }
+
+    /// The last accepted callback, untrimmed; its trimmed span and committed
+    /// prefix as UTF-8 offsets and lengths.
+    private var seen = ""
+    private var seenStart = 0
+    private var seenCount = 0
+    private var committedCount = 0
 
     private var lastCommitAt: Date
     private var repeatedPartials = 0
@@ -498,78 +511,85 @@ struct CaptionTranscriptReconciler {
     }
 
     mutating func reset(now: Date = Date()) {
-        committedText = ""
-        lastSeenText = ""
+        seen = ""
+        seenStart = 0
+        seenCount = 0
+        committedCount = 0
         lastCommitAt = now
         repeatedPartials = 0
     }
 
     mutating func update(cumulativeText: String, now: Date = Date()) -> Output {
-        let text = cumulativeText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return .none }
-        guard accepts(text) else { return .none }
+        var text = cumulativeText
+        text.makeContiguousUTF8()
+        let span = Self.trimmedSpan(text)
+        guard span.count > 0 else { return .none }
+        guard accepts(text, span) else { return .none }
 
-        if text == lastSeenText {
+        let pendingStart = span.start + committedCount
+        if span.count == seenCount,
+           Self.bytesEqual(text, pendingStart, seen, seenStart + committedCount, count: span.count - committedCount) {
             repeatedPartials += 1
         } else {
             repeatedPartials = 1
         }
-        lastSeenText = text
+        seen = text
+        seenStart = span.start
+        seenCount = span.count
 
-        let pending = text.hasPrefix(committedText)
-            ? String(text.dropFirst(committedText.count))
-            : (committedText.isEmpty ? text : "")
+        let pending = Self.slice(text, from: pendingStart, to: span.start + span.count)
         guard !pending.isEmpty else { return .none }
 
-        let sentenceRange = pending.range(of: "(?:[.!?](?:\\s|$))|[。！？…]",
-                                          options: [.regularExpression, .backwards])
+        let sentenceEnd = Self.lastSentenceEnd(in: pending)
         let age = now.timeIntervalSince(lastCommitAt)
         let decision = CaptionEndpointPolicy.decide(
             text: pending,
             age: age,
             repeatedPartials: repeatedPartials,
-            hasSentenceTerminator: sentenceRange != nil,
+            hasSentenceTerminator: sentenceEnd != nil,
             maximumAge: configuration.maximumVolatileAge,
             minimumCharacters: configuration.minimumRollingCharacters,
             maximumCharacters: configuration.maximumVolatileCharacters)
 
-        let finalRaw: String
-        if let sentenceRange {
-            finalRaw = String(pending[..<sentenceRange.upperBound])
+        let cut: String.Index
+        if let sentenceEnd {
+            cut = sentenceEnd
         } else if decision == .finalize,
-                  let cut = Self.rollingCommitPoint(pending,
-                                                    since: lastCommitAt,
-                                                    now: now,
-                                                    configuration: configuration,
-                                                    force: true) {
-            finalRaw = String(pending[..<cut])
+                  let rolling = Self.rollingCommitPoint(pending,
+                                                        since: lastCommitAt,
+                                                        now: now,
+                                                        configuration: configuration,
+                                                        force: true) {
+            cut = rolling
         } else {
             return Output(finalText: nil,
                           volatileText: pending.trimmingCharacters(in: .whitespacesAndNewlines))
         }
 
-        committedText += finalRaw
+        committedCount += pending.utf8.distance(from: pending.startIndex, to: cut)
         lastCommitAt = now
         repeatedPartials = 0
-        let finalText = finalRaw.trimmingCharacters(in: .whitespacesAndNewlines)
-        let tail = String(pending.dropFirst(finalRaw.count))
-            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let finalText = pending[..<cut].trimmingCharacters(in: .whitespacesAndNewlines)
+        let tail = pending[cut...].trimmingCharacters(in: .whitespacesAndNewlines)
         return Output(finalText: finalText.isEmpty ? nil : finalText,
                       volatileText: tail.isEmpty ? nil : tail)
     }
 
     mutating func flush(cumulativeText: String? = nil) -> Output {
         if let cumulativeText {
-            let text = cumulativeText.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !text.isEmpty, accepts(text) {
-                lastSeenText = text
+            var text = cumulativeText
+            text.makeContiguousUTF8()
+            let span = Self.trimmedSpan(text)
+            if span.count > 0, accepts(text, span) {
+                seen = text
+                seenStart = span.start
+                seenCount = span.count
             }
         }
-        guard !lastSeenText.isEmpty else { return .none }
-        guard lastSeenText.hasPrefix(committedText) else { return .none }
-        let rest = String(lastSeenText.dropFirst(committedText.count))
+        guard seenCount > 0 else { return .none }
+        let rest = Self.slice(seen, from: seenStart + committedCount, to: seenStart + seenCount)
             .trimmingCharacters(in: .whitespacesAndNewlines)
-        committedText = lastSeenText
+        committedCount = seenCount
         repeatedPartials = 0
         lastCommitAt = Date()
         return rest.isEmpty ? .none : Output(finalText: rest, volatileText: nil)
@@ -580,48 +600,157 @@ struct CaptionTranscriptReconciler {
                                    now: Date = Date(),
                                    configuration: Configuration = Configuration(),
                                    force: Bool = false) -> String.Index? {
-        guard text.count >= configuration.minimumRollingCharacters else { return nil }
+        let count = text.count
+        guard count >= configuration.minimumRollingCharacters else { return nil }
         let overdue = now.timeIntervalSince(since) >= configuration.maximumVolatileAge
-        guard force || overdue || text.count >= configuration.maximumVolatileCharacters else { return nil }
+        let overLong = count >= configuration.maximumVolatileCharacters
+        guard force || overdue || overLong else { return nil }
 
         let keep = min(configuration.volatileTailCharacters,
-                       max(1, text.count / 4))
+                       max(1, count / 4))
         let keepBack = text.index(text.endIndex, offsetBy: -keep)
         let head = text[..<keepBack]
         guard !head.isEmpty else { return nil }
-        if let boundary = head.lastIndex(where: { "、，,;；:：…".contains($0) }) {
+        // Over the maximum, a cut must also bring the tail back under it.
+        let earliest = overLong
+            ? text.index(text.startIndex, offsetBy: min(count - keep, max(1, count - configuration.maximumVolatileCharacters + 1)))
+            : text.index(after: text.startIndex)
+        if let boundary = head.lastIndex(where: { "、，,;；:：…".contains($0) }),
+           text.index(after: boundary) >= earliest {
             return text.index(after: boundary)
         }
-        if let space = head.lastIndex(of: " ") {
-            return text.index(after: space)
+        var searchEnd = head.endIndex
+        while let space = head[..<searchEnd].lastIndex(of: " ") {
+            let cut = text.index(after: space)
+            guard cut >= earliest else { break }
+            searchEnd = space
+            // "Dr. ", "U.S. ", "am 3. ": a real sentence end was already
+            // finalized, so a dot here is one a final must not end on.
+            let word = head[..<space].last(where: { $0 != " " })
+            if word != "." { return cut }
         }
-        // CJK, Japanese and Thai do not require a Latin word boundary.
-        if head.contains(where: { isSpaceless($0) }) {
-            return keepBack
+        // CJK, Japanese, Thai, Lao, Khmer and Burmese do not require a Latin
+        // word boundary, and an unbroken run over the maximum is cut anyway.
+        if overLong || head.contains(where: { CaptionTextMerger.isSpaceless($0) }) {
+            var cut = keepBack
+            while text[text.index(before: cut)] == ".", text.index(before: cut) >= earliest {
+                cut = text.index(before: cut)
+            }
+            return cut
         }
         return nil
     }
 
-    private func accepts(_ text: String) -> Bool {
-        guard !committedText.isEmpty else { return true }
-        if text.hasPrefix(committedText) { return true }
-        // A shorter callback is a stale/reset revision. Refuse it rather than
-        // replaying the already-emitted prefix and duplicating captions.
-        if lastSeenText.hasPrefix(text) || committedText.hasPrefix(text) { return false }
-        // The engine may revise the most recent volatile words, but it may not
-        // rewrite a settled prefix. A non-prefix callback is therefore ignored
-        // until the engine emits a compatible cumulative revision again.
-        return false
+    /// The end of the last sentence in `text`: after 。！？…, or after .!? and
+    /// one following whitespace. A "." is not a sentence end after a known
+    /// abbreviation, initials or a German ordinal before a month; at the very
+    /// end of a partial it waits when the engine may still extend the token
+    /// ("2." → "2.5").
+    static func lastSentenceEnd(in text: String) -> String.Index? {
+        let indices = Array(text.indices)
+        let characters = indices.map { text[$0] }
+        var position = characters.count - 1
+        while position >= 0 {
+            let character = characters[position]
+            if "。！？…".contains(character) {
+                return position + 1 < indices.count ? indices[position + 1] : text.endIndex
+            }
+            if ".!?".contains(character) {
+                if position == characters.count - 1 {
+                    if character != "." || !isAmbiguousFinalDot(characters, at: position) { return text.endIndex }
+                } else if isWhitespace(characters[position + 1]),
+                          character != "." || !isNonTerminalDot(characters, at: position) {
+                    return position + 2 < indices.count ? indices[position + 2] : text.endIndex
+                }
+            }
+            position -= 1
+        }
+        return nil
     }
 
-    private static func isSpaceless(_ character: Character) -> Bool {
-        guard let scalar = character.unicodeScalars.first else { return false }
-        switch scalar.value {
-        case 0x3000...0x30FF, 0x3400...0x4DBF, 0x4E00...0x9FFF,
-             0x0E00...0x0E7F, 0xFF00...0xFFEF:
-            return true
-        default:
-            return false
+    private static func isWhitespace(_ character: Character) -> Bool {
+        character.unicodeScalars.first.map(CharacterSet.whitespacesAndNewlines.contains) ?? false
+    }
+
+    /// The word ending at `end` (exclusive), without opening punctuation or
+    /// trailing dots.
+    private static func word(_ characters: [Character], endingAt end: Int) -> String {
+        var start = end
+        while start > 0, !isWhitespace(characters[start - 1]) { start -= 1 }
+        var word = String(characters[start..<end])
+        while let first = word.first, "(\"'«„“‘¿¡[".contains(first) { word.removeFirst() }
+        while word.hasSuffix(".") { word.removeLast() }
+        return word
+    }
+
+    private static func isInitials(_ word: String) -> Bool {
+        let parts = word.split(separator: ".", omittingEmptySubsequences: false)
+        return !word.isEmpty && parts.allSatisfy { $0.count == 1 && $0.first!.isLetter }
+    }
+
+    private static func isAmbiguousFinalDot(_ characters: [Character], at position: Int) -> Bool {
+        guard position > 0 else { return false }
+        if characters[position - 1].isNumber { return true }
+        let word = word(characters, endingAt: position)
+        return nonTerminalAbbreviations.contains(word.lowercased()) || isInitials(word)
+    }
+
+    private static func isNonTerminalDot(_ characters: [Character], at position: Int) -> Bool {
+        let word = word(characters, endingAt: position)
+        guard !word.isEmpty else { return false }
+        if nonTerminalAbbreviations.contains(word.lowercased()) { return true }
+        if isInitials(word), word.count > 1 || word.first!.isUppercase { return true }
+        guard (1...3).contains(word.count), word.allSatisfy({ $0.isASCII && $0.isNumber }) else { return false }
+        var next = position + 1
+        while next < characters.count, isWhitespace(characters[next]) { next += 1 }
+        var nextEnd = next
+        while nextEnd < characters.count, characters[nextEnd].isLetter { nextEnd += 1 }
+        // "am 3. M" may still become "am 3. Mai": wait for the whole word.
+        if nextEnd == characters.count { return true }
+        let following = String(characters[next..<nextEnd])
+        return following.first?.isLowercase == true || germanMonths.contains(following.lowercased())
+    }
+
+    /// The engine may revise the most recent volatile words, but it may not
+    /// rewrite a settled prefix: a callback is accepted only if it begins with
+    /// exactly the committed bytes. A shorter callback is a stale/reset
+    /// revision; refusing it avoids replaying and duplicating captions.
+    private func accepts(_ text: String, _ span: (start: Int, count: Int)) -> Bool {
+        guard committedCount > 0 else { return true }
+        return span.count >= committedCount
+            && Self.bytesEqual(text, span.start, seen, seenStart, count: committedCount)
+    }
+
+    /// UTF-8 offset and length of `text` without surrounding whitespace.
+    private static func trimmedSpan(_ text: String) -> (start: Int, count: Int) {
+        let scalars = text.unicodeScalars
+        let space = CharacterSet.whitespacesAndNewlines
+        var lower = scalars.startIndex
+        while lower < scalars.endIndex, space.contains(scalars[lower]) { lower = scalars.index(after: lower) }
+        var upper = scalars.endIndex
+        while upper > lower, space.contains(scalars[scalars.index(before: upper)]) {
+            upper = scalars.index(before: upper)
         }
+        let utf8 = text.utf8
+        return (utf8.distance(from: utf8.startIndex, to: lower), utf8.distance(from: lower, to: upper))
+    }
+
+    private static func bytesEqual(_ a: String, _ aStart: Int, _ b: String, _ bStart: Int, count: Int) -> Bool {
+        guard count > 0 else { return true }
+        let fast = a.utf8.withContiguousStorageIfAvailable { left in
+            b.utf8.withContiguousStorageIfAvailable { right in
+                memcmp(left.baseAddress! + aStart, right.baseAddress! + bStart, count) == 0
+            }
+        }
+        if let fast, let equal = fast { return equal }
+        return a.utf8.dropFirst(aStart).prefix(count).elementsEqual(b.utf8.dropFirst(bStart).prefix(count))
+    }
+
+    /// Offsets are always Unicode-scalar boundaries, so the decode is exact.
+    private static func slice(_ text: String, from start: Int, to end: Int) -> String {
+        let utf8 = text.utf8
+        let lower = utf8.index(utf8.startIndex, offsetBy: start)
+        let upper = utf8.index(lower, offsetBy: end - start)
+        return String(decoding: utf8[lower..<upper], as: UTF8.self)
     }
 }

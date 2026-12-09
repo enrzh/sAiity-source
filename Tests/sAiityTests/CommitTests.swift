@@ -99,14 +99,12 @@ struct CommitTests {
         // The sentence regex demanded a space or end-of-string after the stop,
         // which Latin text has and CJK does not — so 。 never counted and the
         // punctuation path was dead for those languages too.
-        let pattern = "(?:[.!?](?:\\s|$))|[。！？…]"
         for text in ["これはテストです。次の文もあります", "本当ですか？そうですね", "すごい！とても"] {
-            #expect(text.range(of: pattern, options: .regularExpression) != nil,
+            #expect(CaptionTranscriptReconciler.lastSentenceEnd(in: text) != nil,
                     "no sentence boundary found in \(text)")
         }
         // And a decimal point still must not end one.
-        #expect("The price is 3.50 today".range(
-            of: pattern, options: .regularExpression) == nil)
+        #expect(CaptionTranscriptReconciler.lastSentenceEnd(in: "The price is 3.50 today") == nil)
     }
 
     @Test("A single unbroken run with nothing to cut on is left alone")
