@@ -104,6 +104,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     /// Setup has the model and the permission; begin the first session.
     func startCaptionsAfterSetup() {
+        ASREngine.selected = .nemotron
         if state == .idle { start() }
     }
 

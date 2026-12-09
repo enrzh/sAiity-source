@@ -78,7 +78,6 @@ final class OnboardingModel {
         guard phase == .working, isInstalled() else { return }
         guard await probe(), phase == .working else { return }
         phase = .done
-        ASREngine.selected = .nemotron
         Onboarding.complete(in: defaults)
         startCaptions()
     }
