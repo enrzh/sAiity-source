@@ -275,10 +275,9 @@ final class CaptionPipeline {
     /// patch a line of this one that happens to share an index.
     private var sessionGeneration = 0
 
-    // Auto language detection. `autoLanguage` controls whether a confident
-    // detection also SWITCHES the recogniser; the detected language is always
-    // tracked, because translation needs a real source language rather than
-    // whatever locale happens to be selected.
+    // Auto language detection. The detected language is always tracked,
+    // because translation needs a real source language rather than whatever
+    // locale happens to be selected.
     private var detector = LanguageDetector()
     private var detectedLanguage: String?
     /// The PCM format the capture stream is currently converting into. If a

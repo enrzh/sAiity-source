@@ -100,7 +100,11 @@ final class Preferences: @unchecked Sendable {
     /// defaulting to off meant the subtitles quietly swallowed every click
     /// there. An explicit "off" still wins.
     var captionClickThrough: Bool {
-        get { read(\.captionClickThrough) { $0.object(forKey: Key.captionClickThrough) as? Bool ?? true } }
+        get {
+            read(\.captionClickThrough) {
+                $0.object(forKey: Key.captionClickThrough) == nil ? true : $0.bool(forKey: Key.captionClickThrough)
+            }
+        }
         set { write(\.captionClickThrough) { $0.set(newValue, forKey: Key.captionClickThrough) } }
     }
 

@@ -32,14 +32,13 @@ enum CaptionVocabulary {
     /// The preferences the caches above were filled from. Production only
     /// ever has one; a test running on its own suite must not read another
     /// suite's cached vocabulary.
-    private static var cacheOwner: ObjectIdentifier?
+    private static weak var cacheOwner: Preferences?
 
     /// Call with `cacheLock` held.
     private static func currentPreferences() -> Preferences {
         let preferences = Preferences.shared
-        let owner = ObjectIdentifier(preferences)
-        if cacheOwner != owner {
-            cacheOwner = owner
+        if cacheOwner !== preferences {
+            cacheOwner = preferences
             cachedTerms = nil
             cachedCorrections = nil
             cachedProtectedTerms = nil
