@@ -123,3 +123,42 @@ extension SavedTranscriptOperationTests {
         }
     }
 }
+
+extension SavedTranscriptOperationTests {
+    @MainActor @Suite(.serialized)
+    struct TranslatorRetryTests {
+        final class FailingTranslator: Translating, @unchecked Sendable {
+            let name = "failing"
+            func prepare(from: String, to: String, progress: @escaping @Sendable (String) -> Void) async throws {
+                throw TranslationEngineError.runtimeUnavailable("synthetic")
+            }
+            func stop() async {}
+            func translate(_ text: String, from source: String, to target: String) async throws -> String? { nil }
+            func translateRegions(_ regions: [TranslationRegion], to target: String) async throws -> [String]? { nil }
+        }
+
+        @Test("a translator that failed to load says so, and the next Start tries it again")
+        func failedTranslatorIsRetriedAtNextStart() async {
+            let oldStyle = CaptionStyle.current
+            var style = oldStyle
+            style.hidden = true
+            CaptionStyle.current = style
+            ScreenRecordingPermission.probeOverride = { false }
+            ScreenRecordingPermission.requestOverride = {}
+            defer {
+                ScreenRecordingPermission.probeOverride = nil
+                ScreenRecordingPermission.requestOverride = nil
+                CaptionStyle.current = oldStyle
+            }
+            let app = AppDelegate()
+            let prepared = await app.prepareCaptionTranslatorForTests(FailingTranslator(), target: "de")
+            #expect(!prepared)
+            #expect(app.translatorQuarantineForTests == [.madlad])
+            #expect(app.captionStatusForTests == String(localized: "Translation stopped after an error. Captions continue."))
+
+            app.startCaptionsForTests()
+            #expect(app.translatorQuarantineForTests.isEmpty)
+            await app.captionResourcesForTests.startTask?.value
+        }
+    }
+}

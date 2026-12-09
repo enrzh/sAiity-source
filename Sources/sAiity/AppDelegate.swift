@@ -81,6 +81,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     #if SAIITY_TEST_HOOKS
     func startCaptionsForTests() { start() }
+    var translatorQuarantineForTests: Set<TranslationEngine> {
+        get { translationRuntime.quarantined }
+        set { translationRuntime.quarantined = newValue }
+    }
+    func prepareCaptionTranslatorForTests(_ translator: any Translating, target: String) async -> Bool {
+        translationRuntime.active = translator
+        translationRuntime.engine = .madlad
+        return await prepareTranslatorIfNeeded(requestedTarget: target, allowWithoutCaptions: true,
+                                               sourceLanguage: "en")
+    }
     func useCaptionBackendForTests(_ make: @escaping () -> TranscriptionBackend) {
         captionResources = CaptionSessionResources(makeBackend: make)
     }
@@ -444,8 +454,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return false
         }
         guard let selectedEngine = selectedTranslationEngine(target: target) else {
-            // A target without a translator: honest, and recoverable in one step.
-            setStatus("No translator chosen — pick one in Settings")
+            // The one translator failed earlier; the next Start tries again.
+            setStatus("Translation stopped after an error. Captions continue.")
             return false
         }
         guard translationRuntime.active == nil || translationRuntime.engine == selectedEngine else {
@@ -531,7 +541,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                                                         reason: DiagnosticsRedactor.redact(error.localizedDescription))
                 }
             }
-            setStatus("Translation unavailable: \(error.localizedDescription)")
+            setStatus("Translation stopped after an error. Captions continue.")
             NSLog("sAiity translator prepare failed: \(error.localizedDescription)")
             return false
         }
@@ -616,6 +626,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard translationRuntime.engine == engine else { return }
         let outgoing = translationRuntime.take()
         NSLog("sAiity translator retired: engine=%@ reason=%@", engine.rawValue, reason)
+        setStatus("Translation stopped after an error. Captions continue.")
         Task { @MainActor [weak self, outgoing] in
             guard let self else { return }
             await self.translationRuntime.waitUntilIdle()
@@ -1803,6 +1814,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             setStatus("Downloading \(chosen.displayName) before captions can start…")
         }
         state = .starting
+        // A translator written off in an earlier session gets a fresh chance.
+        translationRuntime.quarantined.removeAll()
+        translationRuntime.failureBudget = TranslationFailureBudget()
         captionResources.gapTask?.cancel()
         captionResources.gapTask = nil
         translationRuntime.idleEviction.cancel()

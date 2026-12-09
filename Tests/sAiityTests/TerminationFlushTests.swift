@@ -15,6 +15,9 @@ import Testing
 /// same breath, and the store drops anything that arrives after `end()`.
 ///
 /// `.serialized` because each case snapshots and restores the same preferences.
+/// Nested with the other caption-session suites because their teardown ends
+/// the shared transcript store this suite writes to.
+extension SavedTranscriptOperationTests {
 @MainActor
 @Suite(.serialized) struct TerminationFlushTests {
 
@@ -127,4 +130,5 @@ import Testing
             #expect(app.sessionLinesForTests.map(\.text) == ["deferred quit"])
         }
     }
+}
 }

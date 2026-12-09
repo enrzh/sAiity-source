@@ -5610,35 +5610,6 @@
         }
       }
     },
-    "No translator chosen — pick one in Settings": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kein Übersetzer gewählt – wähle einen unter Einstellungen."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ningún traductor elegido — elige uno en Ajustes."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aucun traducteur choisi — choisissez-en un dans Réglages."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "翻訳エンジンが未選択です — 「設定」で選択してください"
-          }
-        }
-      }
-    },
     "No translator chosen. Pick one under Settings → Captions.": {
       "extractionState": "manual",
       "localizations": {
@@ -7752,35 +7723,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "翻訳を一時停止しました — Macのメモリが不足しています。自動的に再開されます。"
-          }
-        }
-      }
-    },
-    "Translation unavailable: %@": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Übersetzung nicht verfügbar: %@"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Traducción no disponible: %@"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Traduction indisponible : %@"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "翻訳を利用できません: %@"
           }
         }
       }
@@ -10273,6 +10215,15 @@
         "fr": { "stringUnit": { "state": "translated", "value": "Ouvrir Réglages Système" } },
         "es": { "stringUnit": { "state": "translated", "value": "Abrir Ajustes del Sistema" } },
         "ja": { "stringUnit": { "state": "translated", "value": "システム設定を開く" } }
+      }
+    },
+    "Translation stopped after an error. Captions continue.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Die Übersetzung wurde nach einem Fehler beendet. Die Untertitel laufen weiter." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "La traduction s’est arrêtée après une erreur. Les sous-titres continuent." } },
+        "es": { "stringUnit": { "state": "translated", "value": "La traducción se detuvo tras un error. Los subtítulos continúan." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "エラーのため翻訳を停止しました。字幕は続行します。" } }
       }
     }
   },
