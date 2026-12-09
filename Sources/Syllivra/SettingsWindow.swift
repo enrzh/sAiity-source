@@ -132,12 +132,11 @@ final class AppState {
     var isRefreshing = false
     /// Whether a caption session is running right now.
     ///
-    /// Written by the app delegate at every session-state transition. It exists so
-    /// Settings → Captions can offer the app's one primary action with an honest
-    /// label: that pane configures captioning but, until this existed, had no way
-    /// to start it, so the only way in was learning the ⌥⌘C chord or finding the
-    /// menu bar. Mirrors what the menu bar item says, from the same state.
-    var isCaptioning = false
+    /// Settings → Captions offers the app's one primary action with an honest
+    /// label: that pane configures captioning but once had no way to start it,
+    /// so the only way in was learning the ⌥⌘C chord or finding the menu bar.
+    /// Read from the session itself, so it says what the menu bar item says.
+    var isCaptioning: Bool { CaptionSession.shared.isCaptioning }
     @ObservationIgnored private var modelsLoaded = false
     @ObservationIgnored private var libraryLoaded = false
     @ObservationIgnored private var modelRefreshGeneration = 0
@@ -482,10 +481,8 @@ final class AppState {
         let ready: Bool
         if let prepareForCleanup {
             ready = await prepareForCleanup()
-        } else if let delegate = NSApp.delegate as? AppDelegate {
-            ready = await Task { @MainActor in await delegate.prepareForModelCleanup() }.value
         } else {
-            ready = true
+            ready = await Task { @MainActor in await CaptionSession.shared.prepareForModelCleanup() }.value
         }
         if !ready {
             modelError = String(localized: "Stop captions before clearing this model's files.")

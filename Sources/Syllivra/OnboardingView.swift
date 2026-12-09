@@ -30,7 +30,7 @@ final class OnboardingModel {
          requestPermission: @escaping @MainActor () -> Void = { AppPermission.screenRecording.request() },
          isInstalled: (@MainActor () -> Bool)? = nil,
          download: (@MainActor (ModelAsset) async -> Void)? = nil,
-         startCaptions: @escaping @MainActor () -> Void = { (NSApp.delegate as? AppDelegate)?.startCaptionsAfterSetup() }) {
+         startCaptions: @escaping @MainActor () -> Void = { CaptionSession.shared.startAfterSetup() }) {
         self.state = state
         self.defaults = defaults
         self.probe = probe

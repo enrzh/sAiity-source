@@ -81,16 +81,16 @@ extension SavedTranscriptOperationTests.SettingsWindowTests {
         let previous = keys.map { ($0, defaults.object(forKey: $0)) }
         let session = CaptionSession.shared
         let previousRelease = session.releaseModels
-        let wasRunning = session.isRunning, wasStopping = session.isStopping
+        let previousState = session.state
         let wasRemoving = session.isRemovingModels
         try #require(!wasRemoving && !session.isProcessingTranscript)
         defer {
             session.releaseModels = previousRelease
-            session.setRunning(wasRunning, stopping: wasStopping)
+            session.publish(previousState)
             session.setRemovingModels(wasRemoving)
             for (key, value) in previous { defaults.set(value, forKey: key) }
         }
-        session.setRunning(false)
+        session.publish(.idle)
         let state = AppState()
         let gate = AsyncStream<Void>.makeStream()
         defer { gate.continuation.yield(()); gate.continuation.finish() }
@@ -468,12 +468,12 @@ extension SavedTranscriptOperationTests {
         let state = AppState()
         var released = 0
         let previousRelease = CaptionSession.shared.releaseModels
-        let previousRunning = CaptionSession.shared.isRunning
+        let previousState = CaptionSession.shared.state
         CaptionSession.shared.releaseModels = { released += 1 }
-        CaptionSession.shared.setRunning(false)
+        CaptionSession.shared.publish(.idle)
         defer {
             CaptionSession.shared.releaseModels = previousRelease
-            CaptionSession.shared.setRunning(previousRunning)
+            CaptionSession.shared.publish(previousState)
         }
 
         await state.delete(asset)

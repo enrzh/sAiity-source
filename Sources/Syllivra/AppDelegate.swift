@@ -51,9 +51,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    /// Setup has the model and the permission; begin the first session.
-    func startCaptionsAfterSetup() { captions.startAfterSetup() }
-
     override init() {
         captions = CaptionPipeline()
         super.init()
@@ -61,15 +58,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         captions.onMenuRebuild = { [weak self] in self?.rebuildMenu() }
         captions.onIndicatorChanged = { [weak self] in self?.updateStatusItemIcon() }
     }
-
-    /// Quiesce runtime-backed models before Settings removes an incomplete
-    /// selected asset. See `CaptionPipeline.prepareForModelCleanup()`.
-    @discardableResult
-    func prepareForModelCleanup() async -> Bool { await captions.prepareForModelCleanup() }
-
-    /// The one gate every native translation call passes through, including
-    /// re-translating a saved transcript, which runs with no caption session.
-    var translationInferenceGate: TranslationInferenceGate { captions.translation.inferenceGate }
 
     /// A rebuild was requested and not yet done. Held while the status menu is
     /// tracking and honoured in `menuDidClose`.
@@ -121,9 +109,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
         rebuildMenu()
 
-        // Lets the Settings window stop the session and drop loaded models
-        // before it deletes their files.
-        CaptionSession.shared.releaseModels = { [weak self] in await self?.captions.releaseModels() }
+        // Settings, setup and re-translation reach the session through this,
+        // including stopping it and dropping loaded models before a delete.
+        CaptionSession.shared.attach(captions)
         NSLog("Syllivra launch: screenCapture=\(CGPreflightScreenCaptureAccess())")
 
         NotificationCenter.default.addObserver(forName: .syllivraResetBubble, object: nil,

@@ -227,17 +227,10 @@ final class CaptionPipeline {
     private(set) var state: CaptionSessionState = .idle {
         didSet {
             guard state != oldValue else { return }
-            // The Settings window gates model deletion on this: deleting weights
-            // out from under a loading engine is exactly as bad as under a
-            // running one, so `starting` counts as busy.
-            CaptionSession.shared.setRunning(state.occupiesResources, stopping: state == .stopping)
+            // The Settings window gates model deletion on this, and the
+            // Captions pane labels its Start/Stop button from it.
+            CaptionSession.shared.publish(state)
             if state.isActive != oldValue.isActive { onIndicatorChanged() }
-            // And the Captions pane's Start/Stop button reads this, so its label
-            // cannot disagree with what the menu bar item says — both come from
-            // here. Hopped to the main actor because this class is not isolated
-            // and `AppState` is; a label settling a turn later is invisible.
-            let active = state.isActive
-            Task { @MainActor in SettingsWindowController.state.isCaptioning = active }
         }
     }
 

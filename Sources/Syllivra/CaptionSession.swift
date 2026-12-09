@@ -1,7 +1,8 @@
 import Foundation
 import Observation
 
-/// A thin bridge between the running caption session and the Settings window.
+/// What the Settings window, setup and re-translation see of the caption
+/// session, and the one way they ask it to do something.
 ///
 /// Deleting a model is only safe when nothing is holding it open. Unlinking a
 /// file that CoreML or MLX has mmap'd *succeeds* — the engine keeps
@@ -9,30 +10,56 @@ import Observation
 /// last descriptor closes. So an app that deletes under a live session reports
 /// "removed" while the disk does not move an inch. Nothing in the Settings
 /// window could previously even tell whether captions were running.
+///
+/// `state` is published here by the caption pipeline at every transition and
+/// read nowhere else in the UI: running, stopping and "captioning" all derive
+/// from it. Commands go to the pipeline the app delegate attached at launch;
+/// with none attached (tests, a window shown before launch finished) they do
+/// nothing, exactly like a notification nobody observed.
 @MainActor
 @Observable
 final class CaptionSession {
     static let shared = CaptionSession()
 
-    private(set) var isRunning = false
-    private(set) var isStopping = false
+    /// The caption session's lifecycle, as last published by the pipeline.
+    private(set) var state: CaptionSessionState = .idle
+    /// The Settings window gates model deletion on this: deleting weights
+    /// out from under a loading engine is exactly as bad as under a
+    /// running one, so `starting` counts as busy.
+    var isRunning: Bool { state.occupiesResources }
+    var isStopping: Bool { state == .stopping }
+    /// What the Captions pane's Start/Stop button says, so its label cannot
+    /// disagree with the menu bar item — both come from the same state.
+    var isCaptioning: Bool { state.isActive }
+
     private(set) var isRemovingModels = false
     func setRemovingModels(_ on: Bool) { isRemovingModels = on }
     private(set) var translationBacklogged = false
     func setTranslationBacklogged(_ on: Bool) { translationBacklogged = on }
 
-    /// Installed by `AppDelegate` at launch: stop the session and release every
-    /// loaded model. Kept as a closure so the Settings window does not need a
-    /// reference to the app delegate.
+    /// The app's caption pipeline, attached at launch.
+    @ObservationIgnored
+    private(set) weak var pipeline: CaptionPipeline?
+
+    /// Stop the session and release every loaded model. Installed by
+    /// `attach(_:)`; kept as a closure so model-deletion tests can stand in
+    /// for it.
     @ObservationIgnored
     var releaseModels: (@MainActor @Sendable () async -> Void)?
 
     private init() {}
 
-    func setRunning(_ on: Bool, stopping: Bool = false) {
-        isRunning = on
-        isStopping = on && stopping
-        if !on { translationBacklogged = false }
+    func attach(_ pipeline: CaptionPipeline) {
+        self.pipeline = pipeline
+        // Lets the Settings window stop the session and drop loaded models
+        // before it deletes their files.
+        releaseModels = { [weak pipeline] in await pipeline?.releaseModels() }
+    }
+
+    /// Called by the pipeline on every state transition.
+    func publish(_ state: CaptionSessionState) {
+        self.state = state
+        if !state.occupiesResources { translationBacklogged = false }
     }
 
     /// True while a saved transcript is being re-translated.
@@ -57,6 +84,23 @@ final class CaptionSession {
     func releaseEverything() async {
         await releaseModels?()
     }
+
+    // MARK: - Commands
+
+    /// Setup has the model and the permission; begin the first session.
+    func startAfterSetup() { pipeline?.startAfterSetup() }
+
+    /// Quiesce runtime-backed models before Settings removes an incomplete
+    /// selected asset. True when there is no session to quiesce.
+    func prepareForModelCleanup() async -> Bool {
+        guard let pipeline else { return true }
+        return await pipeline.prepareForModelCleanup()
+    }
+
+    /// The one gate every native translation call passes through, including
+    /// re-translating a saved transcript, which runs with no caption session.
+    /// MADLAD's Metal runtime is not safe to overlap.
+    var translationInferenceGate: TranslationInferenceGate? { pipeline?.translation.inferenceGate }
 }
 
 /// Where the capture session is in its lifecycle.

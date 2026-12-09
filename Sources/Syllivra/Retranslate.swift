@@ -40,11 +40,11 @@ final class Retranslator {
     }
 
     /// The gate this run must enter for every native call. Falls back to the
-    /// app's own, and to no gate at all only if there is no delegate — which
-    /// cannot happen in the shipping app, and is better than refusing to
-    /// translate because a test forgot to install a delegate.
+    /// app's own, and to no gate at all only if no caption session is attached
+    /// — which cannot happen in the shipping app, and is better than refusing
+    /// to translate because a test forgot to attach one.
     private var gate: TranslationInferenceGate? {
-        gateOverride ?? (NSApp.delegate as? AppDelegate)?.translationInferenceGate
+        gateOverride ?? CaptionSession.shared.translationInferenceGate
     }
 
     #if SYLLIVRA_TEST_HOOKS

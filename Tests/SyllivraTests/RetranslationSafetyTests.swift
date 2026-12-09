@@ -550,9 +550,9 @@ extension SavedTranscriptOperationTests {
             CaptionSession.shared.endRetranslation()
             #expect(translationSweep.deleted == 0 && translationSweep.failed == 0)
             #expect((try? Data(contentsOf: file)) == original)
-            CaptionSession.shared.setRunning(true)
+            CaptionSession.shared.publish(.running)
             let liveSweep = await TranscriptRetention.sweep()
-            CaptionSession.shared.setRunning(false)
+            CaptionSession.shared.publish(.idle)
             #expect(liveSweep.deleted == 0 && liveSweep.failed == 0)
             #expect((try? Data(contentsOf: file)) == original)
         }
