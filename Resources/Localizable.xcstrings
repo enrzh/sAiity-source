@@ -1,6 +1,15 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "The speech model download did not finish. Check the connection and try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Der Download des Sprachmodells wurde nicht abgeschlossen. Prüfe die Verbindung und versuche es erneut." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Le téléchargement du modèle vocal n’a pas abouti. Vérifiez la connexion et réessayez." } },
+        "es": { "stringUnit": { "state": "translated", "value": "La descarga del modelo de voz no ha terminado. Comprueba la conexión e inténtalo de nuevo." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "音声モデルのダウンロードが完了しませんでした。接続を確認して、もう一度お試しください。" } }
+      }
+    },
     "Delete…": {
       "extractionState": "manual",
       "localizations": {

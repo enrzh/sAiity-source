@@ -496,9 +496,7 @@ struct CaptionASRPerformanceTests {
             throw BenchmarkError("Unsupported Nemotron chunk tier: \(chunkMs)")
         }
         let directory = NemotronEngine.variantDirectory(chunkMs: chunkMs)
-        let required = ["metadata.json", "tokenizer.json", "encoder.mlmodelc", "decoder.mlmodelc",
-                        "joint.mlmodelc", "preprocessor.mlmodelc"]
-        for name in required {
+        for name in NemotronEngine.requiredRuntimeFiles {
             guard FileManager.default.fileExists(atPath: directory.appendingPathComponent(name).path) else {
                 throw BenchmarkError("Missing installed Nemotron \(chunkMs) asset: \(name)")
             }

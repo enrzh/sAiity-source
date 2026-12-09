@@ -97,67 +97,147 @@ final class NemotronEngine: FluidStreamingEngine, @unchecked Sendable {
         downloadBase.appendingPathComponent("nemotron-multilingual", isDirectory: true)
     }
 
-    static func variantDirectory(chunkMs: Int = chunkMs) -> URL {
-        assetDirectory.appendingPathComponent("multilingual/\(chunkMs)ms", isDirectory: true)
+    static func variantDirectory(chunkMs: Int = chunkMs, base: URL = downloadBase) -> URL {
+        base.appendingPathComponent("nemotron-multilingual/multilingual/\(chunkMs)ms", isDirectory: true)
     }
 
     /// FluidAudio writes `metadata.json` while it is still assembling the
     /// variant. It is useful to the runtime, but it is not a completion marker:
     /// treating it as one made a half-fetched Nemotron look ready to Settings.
     static let completionMarker = "saiity-download-complete"
+
+    /// Exactly what FluidAudio 0.18.6's `loadModels(from:)` opens for this
+    /// variant. Its mel front-end is native Swift, so no CoreML preprocessor
+    /// is loaded, and `encoder_v2.mlmodelc` (the ANE-compilable rewrite of
+    /// the encoder) is loaded whenever it is present, in place of
+    /// `encoder.mlmodelc`. Every one of these must be on disk for the model to
+    /// count as installed: without `encoder_v2` the library's own lookup would
+    /// fetch it over the network on the next load.
     static let requiredRuntimeFiles = [
         "metadata.json",
         "tokenizer.json",
-        "joint.mlmodelc/model.mil",
-        "encoder.mlmodelc/model.mil",
+        "encoder_v2.mlmodelc/model.mil",
         "decoder.mlmodelc/model.mil",
+        "joint.mlmodelc/model.mil",
         "decoder_joint.mlmodelc/model.mil",
-        "preprocessor.mlmodelc/model.mil",
     ]
 
-    static func completionMarkerURL(chunkMs: Int = chunkMs) -> URL {
-        variantDirectory(chunkMs: chunkMs).appendingPathComponent(completionMarker)
+    /// Fetched by FluidAudio's variant download as part of the tier folder but
+    /// never loaded. Owned, so it is not reported as old files.
+    static let downloadedUnusedFiles = ["preprocessor.mlmodelc"]
+
+    /// Where FluidAudio stages `encoder_v2.mlmodelc` before moving it into
+    /// place; an interrupted transfer resumes from here.
+    static let encoderV2Staging = "encoder-v2"
+
+    /// The encoder earlier releases downloaded and loaded. Once
+    /// `encoder_v2.mlmodelc` is in place nothing opens it again.
+    static let obsoleteFiles = ["encoder.mlmodelc"]
+
+    /// Top-level entries of the variant directory this app owns. Anything else
+    /// in there (an obsolete encoder) is listed as old model files.
+    static var ownedEntries: [String] {
+        Array(Set(requiredRuntimeFiles.map { String($0.split(separator: "/")[0]) }))
+            .sorted() + downloadedUnusedFiles + [encoderV2Staging, completionMarker]
     }
 
-    static func hasCompletionMarker(chunkMs: Int = chunkMs) -> Bool {
-        FileManager.default.fileExists(atPath: completionMarkerURL(chunkMs: chunkMs).path)
+    /// Bytes of the files a fresh download writes (measured on the published
+    /// 1120 ms variant): encoder_v2 565.7 MB, decoder_joint 48.8 MB,
+    /// decoder 29.9 MB, joint 18.9 MB, preprocessor 0.6 MB, tokenizer and
+    /// metadata 0.3 MB.
+    static let downloadBytes: Int64 = 664_152_739
+
+    static func completionMarkerURL(chunkMs: Int = chunkMs, base: URL = downloadBase) -> URL {
+        variantDirectory(chunkMs: chunkMs, base: base).appendingPathComponent(completionMarker)
     }
 
-    /// Older complete installs predate our marker. Recognize their full model
-    /// shape during migration, while a metadata-only tree remains partial.
-    static func hasCompleteRuntimeFiles(chunkMs: Int = chunkMs) -> Bool {
-        let directory = variantDirectory(chunkMs: chunkMs)
+    static func hasCompletionMarker(chunkMs: Int = chunkMs, base: URL = downloadBase) -> Bool {
+        FileManager.default.fileExists(atPath: completionMarkerURL(chunkMs: chunkMs, base: base).path)
+    }
+
+    static func hasCompleteRuntimeFiles(chunkMs: Int = chunkMs, base: URL = downloadBase) -> Bool {
+        let directory = variantDirectory(chunkMs: chunkMs, base: base)
         return requiredRuntimeFiles.allSatisfy {
             FileManager.default.fileExists(atPath: directory.appendingPathComponent($0).path)
         }
     }
 
-    static func isDownloaded(chunkMs: Int = chunkMs) -> Bool {
-        hasCompletionMarker(chunkMs: chunkMs) || hasCompleteRuntimeFiles(chunkMs: chunkMs)
+    /// Both, and only both. The marker alone is not enough: an install made by
+    /// an earlier release carries it but lacks `encoder_v2.mlmodelc`, and
+    /// loading that tree would make FluidAudio fetch the encoder silently.
+    /// The files alone are not enough either: a transfer in progress can have
+    /// every `model.mil` before its weights.
+    static func isDownloaded(chunkMs: Int = chunkMs, base: URL = downloadBase) -> Bool {
+        hasCompletionMarker(chunkMs: chunkMs, base: base) && hasCompleteRuntimeFiles(chunkMs: chunkMs, base: base)
     }
 
-    static func markDownloaded(chunkMs: Int = chunkMs) {
-        let marker = completionMarkerURL(chunkMs: chunkMs)
+    static func markDownloaded(chunkMs: Int = chunkMs, base: URL = downloadBase) {
+        let marker = completionMarkerURL(chunkMs: chunkMs, base: base)
         try? FileManager.default.createDirectory(at: marker.deletingLastPathComponent(),
                                                  withIntermediateDirectories: true)
         try? Data().write(to: marker, options: .atomic)
     }
 
-    /// Fetch the weights WITHOUT loading them. The Models page only wants the
-    /// bytes on disk; `load` additionally pulls the model into memory, which is
-    /// pure cost when the user is pre-downloading.
-    static func downloadWeights(chunkMs: Int = chunkMs, progress: @escaping ProgressSink) async throws {
+    /// The library's own variant download. On a tree an earlier release
+    /// fetched, it downloads only the missing `encoder_v2.mlmodelc`.
+    typealias VariantFetch = @Sendable (_ chunkMs: Int, _ base: URL,
+                                        _ progress: @escaping @Sendable (Double) -> Void) async throws -> Void
+
+    static let fluidAudioFetch: VariantFetch = { chunkMs, base, progress in
         _ = try await StreamingNemotronMultilingualAsrManager.downloadVariant(
-            languageCode: "auto",
-            chunkMs: chunkMs,
-            to: downloadBase,
-            progressHandler: { p in
-                progress(DownloadProgress(fraction: p.fractionCompleted, note: String(localized: "Downloading speech model…")))
-            })
-        // `downloadVariant` returns only after its transfer has completed; the
-        // marker is written here rather than trusting metadata.json, which is
-        // present while the transfer is still running.
-        markDownloaded(chunkMs: chunkMs)
+            languageCode: "auto", chunkMs: chunkMs, to: base,
+            progressHandler: { p in progress(p.fractionCompleted) })
+    }
+
+    struct IncompleteDownload: LocalizedError {
+        var errorDescription: String? {
+            String(localized: "The speech model download did not finish. Check the connection and try again.")
+        }
+    }
+
+    /// Fetch the weights WITHOUT loading them. This is the only path that
+    /// touches the network for the speech model: Settings, setup and Start
+    /// all come through here.
+    ///
+    /// FluidAudio keeps a cached `encoder.mlmodelc` and returns normally when
+    /// it cannot fetch `encoder_v2.mlmodelc`, so the result is checked rather
+    /// than trusted; the completion marker is written only for a tree that
+    /// has every runtime file. The encoder earlier releases loaded is then
+    /// deleted: nothing opens it once its replacement is in place.
+    static func downloadWeights(chunkMs: Int = chunkMs, base: URL = downloadBase,
+                                fetch: VariantFetch = fluidAudioFetch,
+                                progress: @escaping ProgressSink) async throws {
+        try await fetch(chunkMs, base) { fraction in
+            progress(DownloadProgress(fraction: fraction, note: String(localized: "Downloading speech model…")))
+        }
+        guard hasCompleteRuntimeFiles(chunkMs: chunkMs, base: base) else { throw IncompleteDownload() }
+        markDownloaded(chunkMs: chunkMs, base: base)
+        let directory = variantDirectory(chunkMs: chunkMs, base: base)
+        for name in obsoleteFiles {
+            try? FileManager.default.removeItem(at: directory.appendingPathComponent(name))
+        }
+    }
+
+    /// The variant directory, downloading first only when the files are not
+    /// all there. Through the coordinator, so a Download pressed in Settings
+    /// joins the fetch a session start is already doing rather than writing
+    /// into the same tree behind it.
+    ///
+    /// An installed model is used straight from disk: asking FluidAudio for
+    /// the directory again would run its download lookup, which reaches the
+    /// network on its own whenever it decides a file is missing.
+    static func ensureInstalled(chunkMs: Int, base: URL = downloadBase,
+                                coordinator: DownloadCoordinator = .shared,
+                                fetch: @escaping VariantFetch = fluidAudioFetch,
+                                progress: @escaping @Sendable (Double) -> Void) async throws -> URL {
+        if !isDownloaded(chunkMs: chunkMs, base: base) {
+            try await coordinator.run(AssetID.nemotron(chunkMs: chunkMs)) {
+                try await downloadWeights(chunkMs: chunkMs, base: base, fetch: fetch) { p in
+                    progress(p.fraction ?? 0)
+                }
+            }
+        }
+        return variantDirectory(chunkMs: chunkMs, base: base)
     }
 
     // MARK: - FluidStreamingEngine
@@ -167,31 +247,9 @@ final class NemotronEngine: FluidStreamingEngine, @unchecked Sendable {
         // language, with the language identified from audio. That removes the
         // per-locale model juggling — and the 5-slot allocation cap — that
         // Apple's engine forces on us.
-        // Through the coordinator, so a Download pressed on this row in Settings
-        // joins the fetch a session start is already doing rather than writing
-        // into the same tree behind it.
-        let ms = tierChunkMs
-        let base = Self.downloadBase
-        if !Self.isDownloaded(chunkMs: ms) {
-            progress(String(localized: "Downloading speech model…"))
-            try await DownloadCoordinator.shared.run(AssetID.nemotron(chunkMs: ms)) {
-                _ = try await StreamingNemotronMultilingualAsrManager.downloadVariant(
-                    languageCode: "auto", chunkMs: ms, to: base,
-                    progressHandler: { p in
-                        progress(String(localized: "Downloading speech model… \(Int(p.fractionCompleted * 100))%"))
-                    })
-            }
+        let dir = try await Self.ensureInstalled(chunkMs: tierChunkMs) { fraction in
+            progress(String(localized: "Downloading speech model… \(Int(fraction * 100))%"))
         }
-        // Resolve the directory once the bytes are certainly there. A second
-        // downloadVariant on an installed tree is a no-op lookup.
-        let dir = try await StreamingNemotronMultilingualAsrManager.downloadVariant(
-            languageCode: "auto", chunkMs: ms, to: base, progressHandler: { _ in })
-        // Adopt a complete legacy install (which predates our marker) without
-        // forcing another multi-hundred-megabyte download. A genuinely partial
-        // FluidAudio tree has no usable model and still follows the download path.
-        // This call has completed successfully, so it is safe to adopt the
-        // result as the registry's explicit completion marker.
-        Self.markDownloaded(chunkMs: ms)
 
         progress(String(localized: "Preparing captions…"))
         try await LocalGeneration.loadModel { try await manager.loadModels(from: dir) }

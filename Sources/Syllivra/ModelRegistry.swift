@@ -107,6 +107,11 @@ struct ModelAsset: Identifiable, Sendable {
     /// resident CoreML model still has mapped frees nothing, and would leave the
     /// app holding hundreds of megabytes of a model the user just deleted.
     var unload: (@Sendable () -> Void)? = nil
+    /// The entries directly inside the storage directory that belong to this
+    /// asset. Nil means the whole directory does. Anything else found there is
+    /// listed as old model files — the way a file an earlier release needed
+    /// (and this one never opens) gets back to the user.
+    var ownedEntries: [String]? = nil
 }
 
 /// An asset plus what is actually on disk right now.
@@ -202,12 +207,6 @@ enum ModelRegistry {
     /// Fast readiness check for failure bookkeeping. It deliberately avoids
     /// measuring the model tree or the entire models root.
     static func isInstalled(_ asset: ModelAsset) -> Bool {
-        if asset.id == AssetID.nemotron(chunkMs: 1120) {
-            return NemotronEngine.isDownloaded(chunkMs: 1120)
-        }
-        if asset.id == AssetID.nemotron(chunkMs: NemotronEngine.chunkMs) {
-            return NemotronEngine.isDownloaded(chunkMs: NemotronEngine.chunkMs)
-        }
         switch asset.storage {
         case .directory(let dir, let markers):
             return markers.allSatisfy {
@@ -219,7 +218,11 @@ enum ModelRegistry {
     static func status(of asset: ModelAsset) -> AssetStatus {
         switch asset.storage {
         case .directory(let dir, _):
-            let bytes = byteSize(of: dir)
+            // Only what the asset owns: an obsolete file beside it is counted
+            // once, as old model files, not twice.
+            let bytes = asset.ownedEntries.map { entries in
+                entries.reduce(0) { $0 + entryBytes(dir.appendingPathComponent($1)) }
+            } ?? byteSize(of: dir)
             let complete = isInstalled(asset)
             return AssetStatus(asset: asset, isInstalled: complete,
                                isPartial: !complete && bytes > 0, bytesOnDisk: bytes)
@@ -239,37 +242,96 @@ enum ModelRegistry {
 
     // MARK: - Old files
 
-    /// Top-level names under `root` that the given assets own, including a
-    /// top-level entry's `.part` and `.part.etag`.
-    static func ownedTopLevelNames(of assets: [ModelAsset], in root: URL) -> Set<String> {
+    /// What one asset owns, as path components relative to `root`.
+    private struct Ownership {
+        let directory: [String]
+        let entries: [String]?
+    }
+
+    private static func ownership(of assets: [ModelAsset], in root: URL) -> [Ownership] {
         let base = root.standardizedFileURL.pathComponents
-        var names: Set<String> = []
-        for asset in assets {
+        return assets.compactMap { asset in
             let url: URL
             switch asset.storage {
             case .directory(let u, _): url = u
             }
             let parts = url.standardizedFileURL.pathComponents
-            guard parts.count > base.count, Array(parts.prefix(base.count)) == base else { continue }
-            let name = parts[base.count]
+            guard parts.count > base.count, Array(parts.prefix(base.count)) == base else { return nil }
+            return Ownership(directory: Array(parts.dropFirst(base.count)), entries: asset.ownedEntries)
+        }
+    }
+
+    /// Top-level names under `root` that the given assets own, including a
+    /// top-level entry's `.part` and `.part.etag`.
+    static func ownedTopLevelNames(of assets: [ModelAsset], in root: URL) -> Set<String> {
+        var names: Set<String> = []
+        for owner in ownership(of: assets, in: root) {
+            let name = owner.directory[0]
             names.insert(name)
-            if parts.count == base.count + 1 {
+            if owner.directory.count == 1 {
                 names.formUnion([name + ".part", name + ".part.etag"])
             }
         }
         return names
     }
 
-    /// Entries directly under `root` that no asset owns. Hidden entries (which
-    /// include in-flight staging) and `Sessions` are never listed. Sizes do not
-    /// follow symlinks.
-    static func orphanedFiles(in root: URL = root, assets: [ModelAsset]? = nil) -> [OrphanedModelFiles] {
-        let owned = ownedTopLevelNames(of: assets ?? Self.assets(), in: root)
-        guard let names = try? FileManager.default.contentsOfDirectory(atPath: root.path) else { return [] }
-        return names.sorted().compactMap { name in
-            guard !name.hasPrefix("."), name != "Sessions", !owned.contains(name) else { return nil }
-            return OrphanedModelFiles(name: name, bytes: entryBytes(root.appendingPathComponent(name)))
+    private enum Claim { case owned, descend, none }
+
+    /// How the assets regard the entry at `path` (components relative to the
+    /// root): owned outright, an ancestor of something owned (look inside), or
+    /// nobody's.
+    private static func claim(_ path: [String], by owners: [Ownership]) -> Claim {
+        var descend = false
+        for owner in owners {
+            let dir = owner.directory
+            if path.count < dir.count {
+                if Array(dir.prefix(path.count)) == path { descend = true }
+                continue
+            }
+            if path.count == dir.count {
+                if Array(path.dropLast()) == Array(dir.dropLast()),
+                   [dir.last!, dir.last! + ".part", dir.last! + ".part.etag"].contains(path.last!) {
+                    if path == dir, owner.entries != nil { descend = true; continue }
+                    return .owned
+                }
+                continue
+            }
+            if path.count == dir.count + 1, Array(path.prefix(dir.count)) == dir {
+                if owner.entries?.contains(path.last!) ?? true { return .owned }
+            }
         }
+        return descend ? .descend : .none
+    }
+
+    /// Entries under `root` that no asset owns, as paths relative to it.
+    /// Hidden entries (which include in-flight staging) and `Sessions` are
+    /// never listed. Directories are descended only where an asset lives
+    /// deeper inside them, and never through a symlink. Sizes do not follow
+    /// symlinks.
+    static func orphanedFiles(in root: URL = root, assets: [ModelAsset]? = nil) -> [OrphanedModelFiles] {
+        let owners = ownership(of: assets ?? Self.assets(), in: root)
+        var found: [OrphanedModelFiles] = []
+        func walk(_ path: [String]) {
+            let dir = path.reduce(root) { $0.appendingPathComponent($1) }
+            guard let names = try? FileManager.default.contentsOfDirectory(atPath: dir.path) else { return }
+            for name in names.sorted() {
+                guard !name.hasPrefix("."), !(path.isEmpty && name == "Sessions") else { continue }
+                let child = path + [name]
+                let url = dir.appendingPathComponent(name)
+                switch claim(child, by: owners) {
+                case .owned: continue
+                case .descend where isRealDirectory(url): walk(child)
+                case .descend, .none:
+                    found.append(OrphanedModelFiles(name: child.joined(separator: "/"), bytes: entryBytes(url)))
+                }
+            }
+        }
+        walk([])
+        return found
+    }
+
+    private static func isRealDirectory(_ url: URL) -> Bool {
+        (try? FileManager.default.attributesOfItem(atPath: url.path))?[.type] as? FileAttributeType == .typeDirectory
     }
 
     private static func entryBytes(_ url: URL) -> Int64 {
@@ -282,15 +344,17 @@ enum ModelRegistry {
     }
 
     /// Delete one old entry. The target is re-derived from a fresh listing, so
-    /// only a single, currently unowned child of `root` can go; a symlink is
-    /// removed as a link.
+    /// only an entry that is currently listed — and therefore inside `root`,
+    /// reached through real directories, and owned by no asset — can go; a
+    /// symlink is removed as a link.
     @discardableResult
     static func removeOrphan(named name: String, in root: URL = root, assets: [ModelAsset]? = nil) -> Bool {
-        guard !name.isEmpty, name != ".", name != "..", !name.contains("/"),
+        let parts = name.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
+        guard !parts.isEmpty, !parts.contains(where: { $0.isEmpty || $0 == "." || $0 == ".." }),
               orphanedFiles(in: root, assets: assets).contains(where: { $0.name == name }) else { return false }
-        let target = root.appendingPathComponent(name)
-        guard target.deletingLastPathComponent().standardizedFileURL.path == root.standardizedFileURL.path,
-              target.standardizedFileURL.path != root.standardizedFileURL.path else { return false }
+        let target = parts.reduce(root) { $0.appendingPathComponent($1) }
+        let rootPath = root.standardizedFileURL.path
+        guard target.standardizedFileURL.path.hasPrefix(rootPath + "/") else { return false }
         do {
             try FileManager.default.removeItem(at: target)
             return true

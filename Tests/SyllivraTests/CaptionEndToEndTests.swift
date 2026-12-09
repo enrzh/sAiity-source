@@ -89,7 +89,7 @@ struct CaptionEndToEndTests {
         let wav = dir.appendingPathComponent("en.wav")
         try #require(FileManager.default.fileExists(atPath: wav.path),
                      "missing \(wav.path)")
-        try #require(NemotronEngine.isDownloaded(chunkMs: NemotronEngine.chunkMs),
+        try #require(NemotronEngine.isDownloaded(chunkMs: NemotronEngine.selectedChunkMs),
                      "the Nemotron tier is not installed")
 
         let recognised = try await recognise(try Self.samples(wav))

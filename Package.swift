@@ -1,4 +1,4 @@
-// swift-tools-version: 6.0
+// swift-tools-version: 6.2
 import PackageDescription
 
 let package = Package(
@@ -8,7 +8,12 @@ let package = Package(
     products: [.executable(name: "Syllivra", targets: ["Syllivra"])],
     dependencies: [
         // Nemotron is a genuinely streaming RNN-T on CoreML/ANE.
-        .package(url: "https://github.com/FluidInference/FluidAudio.git", exact: "0.15.5"),
+        // Only the Diarizer trait (LS-EEND speaker identification): the
+        // default traits also link the NeMo text-normalisation engine (a
+        // prebuilt Rust staticlib) and the TTS backends with their G2P
+        // resource bundle, none of which captions use. Traits need tools 6.2.
+        .package(url: "https://github.com/FluidInference/FluidAudio.git", exact: "0.18.6",
+                 traits: ["Diarizer"]),
         // MADLAD-400-3B-MT (T5 seq2seq) runs on MLX through the vendored
         // Vendor/MADLADKit; its downloader is repository-owned too.
         // The repository-owned MADLAD tokenizer uses its Tokenizers product.

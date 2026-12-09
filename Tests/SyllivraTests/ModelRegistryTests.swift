@@ -112,10 +112,175 @@ struct ModelRegistryTests {
         #expect(marker.path.contains("nemotron-multilingual"))
         #expect(NemotronEngine.isDownloaded()
                 == (NemotronEngine.hasCompletionMarker()
-                    || NemotronEngine.hasCompleteRuntimeFiles()))
+                    && NemotronEngine.hasCompleteRuntimeFiles()))
         #expect(NemotronEngine.hasCompletionMarker()
                 == FileManager.default.fileExists(
                     atPath: NemotronEngine.completionMarkerURL().path))
+    }
+
+    // MARK: - The speech model's files (FluidAudio 0.18.6)
+
+    private static func scratch() throws -> URL {
+        let url = URL(fileURLWithPath: NSTemporaryDirectory())
+            .appendingPathComponent("syllivra-nemotron-\(UUID().uuidString)/Models")
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        return url
+    }
+
+    /// Writes `names` (relative to the variant directory) as small files.
+    nonisolated private static func write(_ names: [String], in base: URL, chunkMs: Int = 1120) throws {
+        let dir = NemotronEngine.variantDirectory(chunkMs: chunkMs, base: base)
+        for name in names {
+            let url = dir.appendingPathComponent(name)
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(),
+                                                    withIntermediateDirectories: true)
+            try Data(count: 7).write(to: url)
+        }
+    }
+
+    /// What FluidAudio 0.18.6 downloads for the tier, and what 0.15.5 did.
+    private static let freshTree = NemotronEngine.requiredRuntimeFiles + ["preprocessor.mlmodelc/model.mil"]
+    private static let earlierTree = ["metadata.json", "tokenizer.json", "encoder.mlmodelc/model.mil",
+                                      "decoder.mlmodelc/model.mil", "joint.mlmodelc/model.mil",
+                                      "decoder_joint.mlmodelc/model.mil", "preprocessor.mlmodelc/model.mil",
+                                      NemotronEngine.completionMarker]
+
+    private static func speechAsset(base: URL, chunkMs: Int = 1120) -> ModelAsset {
+        let dir = NemotronEngine.variantDirectory(chunkMs: chunkMs, base: base)
+        return ModelAsset(id: "speech", family: .recognition, title: "Speech", detail: "", recommended: true,
+                          licence: nil, advertisedBytes: NemotronEngine.downloadBytes,
+                          storage: .directory(dir, markers: NemotronEngine.requiredRuntimeFiles
+                                                + [NemotronEngine.completionMarker]),
+                          removal: .remove(dir), use: .never, install: nil,
+                          ownedEntries: NemotronEngine.ownedEntries)
+    }
+
+    @Test("The speech model needs encoder_v2 and every file FluidAudio loads, plus the marker")
+    func speechModelFileList() throws {
+        #expect(NemotronEngine.requiredRuntimeFiles.contains("encoder_v2.mlmodelc/model.mil"))
+        #expect(!NemotronEngine.requiredRuntimeFiles.contains { $0.hasPrefix("encoder.mlmodelc") },
+                "0.18.6 never opens encoder.mlmodelc once encoder_v2 is present")
+        #expect(!NemotronEngine.requiredRuntimeFiles.contains { $0.hasPrefix("preprocessor") },
+                "the mel front-end is native Swift; the CoreML preprocessor is not loaded")
+        let base = try Self.scratch()
+        defer { try? FileManager.default.removeItem(at: base.deletingLastPathComponent()) }
+
+        try Self.write(Self.freshTree, in: base)
+        #expect(!NemotronEngine.isDownloaded(chunkMs: 1120, base: base), "files without the marker are a transfer in progress")
+        NemotronEngine.markDownloaded(chunkMs: 1120, base: base)
+        #expect(NemotronEngine.isDownloaded(chunkMs: 1120, base: base))
+        let status = ModelRegistry.status(of: Self.speechAsset(base: base))
+        #expect(status.isInstalled && !status.isPartial)
+        #expect(ModelRegistry.orphanedFiles(in: base, assets: [Self.speechAsset(base: base)]).isEmpty,
+                "a fresh download lists nothing as old files")
+    }
+
+    @Test("An install made by the previous FluidAudio is not installed until encoder_v2 is fetched")
+    func earlierInstallNeedsTheNewEncoder() throws {
+        let base = try Self.scratch()
+        defer { try? FileManager.default.removeItem(at: base.deletingLastPathComponent()) }
+        try Self.write(Self.earlierTree, in: base)
+        #expect(!NemotronEngine.isDownloaded(chunkMs: 1120, base: base),
+                "loading this tree would make FluidAudio fetch encoder_v2 without telling anyone")
+        let status = ModelRegistry.status(of: Self.speechAsset(base: base))
+        #expect(!status.isInstalled)
+        #expect(status.isPartial, "the next action is one download of what is missing")
+    }
+
+    @Test("An unused encoder next to encoder_v2 is listed as old files, and only it can go")
+    func obsoleteEncoderIsListedAsOldFiles() throws {
+        let base = try Self.scratch()
+        defer { try? FileManager.default.removeItem(at: base.deletingLastPathComponent()) }
+        try Self.write(Self.earlierTree + ["encoder_v2.mlmodelc/model.mil"], in: base)
+        let assets = [Self.speechAsset(base: base)]
+        #expect(NemotronEngine.isDownloaded(chunkMs: 1120, base: base))
+        let orphans = ModelRegistry.orphanedFiles(in: base, assets: assets)
+        let old = "nemotron-multilingual/multilingual/1120ms/encoder.mlmodelc"
+        #expect(orphans.map(\.name) == [old])
+        #expect(orphans.first?.bytes == 7)
+        #expect(ModelRegistry.status(of: assets[0]).bytesOnDisk == 8 * 7,
+                "the model's size counts its own files, not the old encoder beside them")
+
+        // Nothing owned can be removed through the old-files path.
+        for name in ["nemotron-multilingual", "nemotron-multilingual/multilingual",
+                     "nemotron-multilingual/multilingual/1120ms",
+                     "nemotron-multilingual/multilingual/1120ms/encoder_v2.mlmodelc",
+                     "nemotron-multilingual/multilingual/1120ms/" + NemotronEngine.completionMarker,
+                     "nemotron-multilingual/multilingual/1120ms/encoder.mlmodelc/../encoder_v2.mlmodelc",
+                     "nemotron-multilingual//multilingual/1120ms/encoder.mlmodelc"] {
+            #expect(!ModelRegistry.removeOrphan(named: name, in: base, assets: assets), "\(name)")
+        }
+        #expect(ModelRegistry.removeOrphan(named: old, in: base, assets: assets))
+        #expect(ModelRegistry.orphanedFiles(in: base, assets: assets).isEmpty)
+        #expect(NemotronEngine.isDownloaded(chunkMs: 1120, base: base))
+    }
+
+    @Test("Old files are never found through a symlinked directory")
+    func orphanWalkDoesNotFollowSymlinks() throws {
+        let base = try Self.scratch()
+        let outside = base.deletingLastPathComponent().appendingPathComponent("outside")
+        defer { try? FileManager.default.removeItem(at: base.deletingLastPathComponent()) }
+        try FileManager.default.createDirectory(at: outside.appendingPathComponent("multilingual/1120ms/encoder.mlmodelc"),
+                                                withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(at: base.appendingPathComponent("nemotron-multilingual"),
+                                                   withDestinationURL: outside)
+        let assets = [Self.speechAsset(base: base)]
+        let orphans = ModelRegistry.orphanedFiles(in: base, assets: assets)
+        #expect(orphans.map(\.name) == ["nemotron-multilingual"], "the link itself, not what it points at")
+        #expect(!ModelRegistry.removeOrphan(named: "nemotron-multilingual/multilingual/1120ms/encoder.mlmodelc",
+                                            in: base, assets: assets))
+        #expect(FileManager.default.fileExists(atPath: outside.appendingPathComponent("multilingual/1120ms/encoder.mlmodelc").path))
+    }
+
+    @Test("The download marks the model installed only when FluidAudio really delivered encoder_v2")
+    func downloadVerifiesWhatItFetched() async throws {
+        let base = try Self.scratch()
+        defer { try? FileManager.default.removeItem(at: base.deletingLastPathComponent()) }
+        try Self.write(Self.earlierTree, in: base)
+
+        // FluidAudio keeps the cached encoder and returns normally when the
+        // encoder_v2 transfer fails. That must not become "installed".
+        await #expect(throws: NemotronEngine.IncompleteDownload.self) {
+            try await NemotronEngine.downloadWeights(chunkMs: 1120, base: base,
+                                                     fetch: { _, _, _ in }, progress: { _ in })
+        }
+        #expect(!NemotronEngine.isDownloaded(chunkMs: 1120, base: base))
+        let dir = NemotronEngine.variantDirectory(chunkMs: 1120, base: base)
+        #expect(FileManager.default.fileExists(atPath: dir.appendingPathComponent("encoder.mlmodelc").path),
+                "a failed upgrade keeps what was there")
+
+        try await NemotronEngine.downloadWeights(chunkMs: 1120, base: base, fetch: { ms, root, progress in
+            try Self.write(["encoder_v2.mlmodelc/model.mil"], in: root, chunkMs: ms)
+            progress(1)
+        }, progress: { _ in })
+        #expect(NemotronEngine.isDownloaded(chunkMs: 1120, base: base))
+        #expect(!FileManager.default.fileExists(atPath: dir.appendingPathComponent("encoder.mlmodelc").path),
+                "the encoder nothing loads any more is removed after a successful upgrade")
+        #expect(ModelRegistry.orphanedFiles(in: base, assets: [Self.speechAsset(base: base)]).isEmpty)
+    }
+
+    @Test("Start uses an installed model without any download; an earlier install fetches exactly once")
+    func installedModelNeverTouchesTheNetwork() async throws {
+        let base = try Self.scratch()
+        defer { try? FileManager.default.removeItem(at: base.deletingLastPathComponent()) }
+        let fetches = FetchCounter()
+        let fetch: NemotronEngine.VariantFetch = { ms, root, _ in
+            await fetches.bump()
+            try Self.write(["encoder_v2.mlmodelc/model.mil"], in: root, chunkMs: ms)
+        }
+
+        try Self.write(Self.earlierTree, in: base)
+        let first = try await NemotronEngine.ensureInstalled(chunkMs: 1120, base: base,
+                                                             coordinator: DownloadCoordinator(),
+                                                             fetch: fetch, progress: { _ in })
+        #expect(await fetches.value == 1)
+        #expect(first == NemotronEngine.variantDirectory(chunkMs: 1120, base: base))
+        for _ in 0..<3 {
+            _ = try await NemotronEngine.ensureInstalled(chunkMs: 1120, base: base,
+                                                         coordinator: DownloadCoordinator(),
+                                                         fetch: fetch, progress: { _ in })
+        }
+        #expect(await fetches.value == 1, "an installed model was fetched again")
     }
 
     private func orphanFixture() throws -> (root: URL, outside: URL, assets: [ModelAsset]) {
@@ -297,6 +462,11 @@ struct DownloadCoordinatorTests {
         let ids = Set(ModelRegistry.snapshot().map(\.asset.id))
         #expect(ids.contains(AssetID.madlad))
     }
+}
+
+private actor FetchCounter {
+    var value = 0
+    func bump() { value += 1 }
 }
 
 private actor Counter {

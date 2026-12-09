@@ -49,7 +49,7 @@ enum ASREngine: String, CaseIterable, Sendable {
     var summary: String {
         switch self {
         case .nemotron:
-            return String(localized: "Recognises many languages and works out which one is spoken. \(ModelRegistry.format(634 * 1_048_576)), stays on this Mac.")
+            return String(localized: "Recognises many languages and works out which one is spoken. \(ModelRegistry.format(NemotronEngine.downloadBytes)), stays on this Mac.")
         }
     }
 
@@ -98,22 +98,23 @@ enum ASREngine: String, CaseIterable, Sendable {
                     title: fast ? String(localized: "Speech model (faster)")
                                  : String(localized: "Speech model"),
                     detail: fast
-                        ? String(localized: "Captions appear about a second sooner. A separate \(ModelRegistry.format(634 * 1_048_576)) download.")
+                        ? String(localized: "Captions appear about a second sooner. A separate \(ModelRegistry.format(NemotronEngine.downloadBytes)) download.")
                         : summary,
                     // Measured: the fast tier halves the delay at the same
                     // accuracy and load, so it is what fresh installs get.
                     recommended: ms == NemotronEngine.defaultChunkMs,
                     licence: "NVIDIA Open Model License · huggingface.co/FluidInference",
-                    advertisedBytes: 634 * 1_048_576,
+                    advertisedBytes: NemotronEngine.downloadBytes,
                     // Each tier is measured and deleted as ITS OWN directory —
                     // removing one must not take the other tier with it.
                     storage: .directory(NemotronEngine.variantDirectory(chunkMs: ms),
-                                        markers: ["metadata.json", NemotronEngine.completionMarker]),
+                                        markers: NemotronEngine.requiredRuntimeFiles + [NemotronEngine.completionMarker]),
                     removal: .remove(NemotronEngine.variantDirectory(chunkMs: ms)),
                     use: .whenNemotronTier(chunkMs: ms),
                     install: { sink in
                         try await NemotronEngine.downloadWeights(chunkMs: ms, progress: sink)
-                    })
+                    },
+                    ownedEntries: NemotronEngine.ownedEntries)
             }
         }
     }
