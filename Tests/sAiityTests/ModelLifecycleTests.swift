@@ -90,8 +90,11 @@ extension SavedTranscriptOperationTests {
         let waitingUntil = ContinuousClock.now + .seconds(2)
         while !gate.entered, ContinuousClock.now < waitingUntil { await Task.yield() }
         try #require(gate.entered)
+        // Fixed before the task exists: computed inside it, a late-scheduled
+        // task would get a fresh 5 ms and acquire the finished load.
+        let deadline = ContinuousClock.now + .milliseconds(5)
         let expired = Task {
-            try await LocalGeneration.$deadline.withValue(.now + .milliseconds(5)) {
+            try await LocalGeneration.$deadline.withValue(deadline) {
                 try await pool.acquire(locale: Locale(identifier: "en")) { _ in }
             }
         }
