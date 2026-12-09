@@ -139,6 +139,11 @@ done
 install_name_tool -add_rpath "@executable_path/../Frameworks" \
     "$APP/Contents/MacOS/$NAME" 2>/dev/null || true
 
+# Local symbols are about half the binary. Keep them in a dSYM beside the app
+# for symbolicating crash reports, and ship the binary without them.
+dsymutil "$APP/Contents/MacOS/$NAME" -o "$(dirname "$APP")/$NAME.dSYM" 2>/dev/null || true
+strip -x "$APP/Contents/MacOS/$NAME"
+
 # A valid outer signature does not prove that dyld can resolve all nested code.
 # Fail before signing if any @rpath dependency is absent from the bundle.
 while IFS= read -r dependency; do
