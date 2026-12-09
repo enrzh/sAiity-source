@@ -3,7 +3,7 @@
   "minimumRuns": 5,
   "minimumFixtures": 4,
   "requiredCategories": ["german", "english", "mixed", "noise", "technical"],
-  "tiers": [1120, 2240],
+  "tiers": [1120],
   "limits": {
     "wer": 0.25,
     "missingWords": 2,

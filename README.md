@@ -16,7 +16,7 @@ This README describes the source on the `slim-captions` branch, where the app wa
 
 - macOS 26 or later (`LSMinimumSystemVersion` and `Package.swift`).
 - Apple Silicon. The models run through CoreML and MLX; the repository does not enforce this with a check.
-- Free disk space for the models you download: Nemotron is about 634 MB per latency tier, MADLAD-400-3B about 1.86 GB. The app checks free space before a download starts.
+- Free disk space for the models you download: Nemotron is about 634 MB, MADLAD-400-3B about 1.86 GB. The app checks free space before a download starts.
 
 ## Install
 
@@ -36,7 +36,7 @@ The **Microphone** permission is not part of setup. macOS asks for it only when 
 - The caption bubble floats above other windows. Drag its edge to change the width and drag it to move it; **Reset Position** puts it back. By default clicks pass through the bubble to what is underneath (**Let clicks pass through the bubble**); only its top strip can then be dragged.
 - Appearance presets are Minimal, Balanced, Readable and Liquid Glass, with a text size slider and a transparent-background option.
 - The bubble shows the latest 50 lines. Scrolling up pauses following; **Jump to latest** resumes. **Show captions on screen** can be turned off to keep recognition and transcripts running with nothing on screen.
-- **Update speed** (Settings → Captions) selects the Nemotron tier. **Realtime** decodes in 1120 ms chunks and shows words about a second after they are spoken; it is the default on a new install. **Balanced** decodes in 2240 ms chunks, shows words about a second later and needs about a third less computation. An existing install that only has the Balanced model keeps using it. The two tiers are separate downloads, and you can install both.
+- Recognition decodes in 1120 ms chunks and shows words about a second after they are spoken. There is one speech model and no speed setting.
 - Recognition language is detected automatically. The app does not declare a list of supported spoken languages, and detection does not guarantee equal quality in every language.
 
 Under **Advanced** on the Captions page:
@@ -99,7 +99,7 @@ The `saiity://` scheme accepts the verbs `toggle`, `start`, `stop`, `copy`, `cop
 - System audio is captured with ScreenCaptureKit, gated by the Screen & System Audio Recording permission. Syllivra's own audio is excluded from the capture.
 - The microphone is opened only while **Include my microphone** is on. The usage description in `Info.plist` and the audio-input entitlement exist for that setting alone. There is no camera access.
 - Recognition, translation, speaker labels and transcripts run on the Mac. Audio is not written to disk.
-- Network access, as far as the app's own code goes: model downloads from huggingface.co (Nemotron, MADLAD-400-3B and the speaker-identification model), started by a Download button in Setup, Captions or Models, or by a session that needs a selected model that is missing (the code downloads Nemotron and MADLAD in that case), and Sparkle update checks against the feed `https://enrzh.github.io/sAiity/appcast.xml`. Automatic update checks are off until you choose them; **Check for Updates…** in the menu checks on request. The app code contains no other network calls. The Nemotron and speaker-identification downloads are made by the FluidAudio library; the MADLAD download is made by the app's own `HubFileDownloader` (`Vendor/MADLADKit/HubFileDownloader.swift`).
+- Network access, as far as the app's own code goes: model downloads from huggingface.co (Nemotron, MADLAD-400-3B and the speaker-identification model), started by a Download button in Setup, Captions or Models, or by a session that needs a model that is missing (the code downloads Nemotron and MADLAD in that case), and Sparkle update checks against the feed `https://enrzh.github.io/sAiity/appcast.xml`. Automatic update checks are off until you choose them; **Check for Updates…** in the menu checks on request. The app code contains no other network calls. The Nemotron and speaker-identification downloads are made by the FluidAudio library; the MADLAD download is made by the app's own `HubFileDownloader` (`Vendor/MADLADKit/HubFileDownloader.swift`).
 - Diagnostics (Settings → General → **Save Diagnostics…**) write a text file with timings and settings for bug reports, without your words.
 
 Data lives under `~/Library/Application Support/de.aiity.saiity/`: `Models/` for downloaded weights and `Sessions/` for transcripts. Settings → Models can delete each model, all models, interrupted downloads and old model files (see Troubleshooting).
@@ -108,7 +108,7 @@ Data lives under `~/Library/Application Support/de.aiity.saiity/`: `Models/` for
 
 | Model | Use | Download | Terms shown in the app |
 | --- | --- | --- | --- |
-| NVIDIA Nemotron, two tiers (1120 ms and 2240 ms chunks) | Recognition, via FluidAudio on CoreML | about 634 MB per tier, huggingface.co/FluidInference | NVIDIA Open Model License |
+| NVIDIA Nemotron multilingual streaming (1120 ms chunks) | Recognition, via FluidAudio on CoreML | about 634 MB, huggingface.co/FluidInference | NVIDIA Open Model License |
 | MADLAD-400-3B (int4) | Translation, on MLX | about 1.86 GB, huggingface.co/aufklarer | Apache-2.0 (Google MADLAD-400) |
 | Speaker identification (LS-EEND, DIHARD III variant) | Optional speaker labels | no size declared, downloaded by FluidAudio from Hugging Face | not shown in the app |
 
@@ -148,7 +148,7 @@ This is the command CI runs (`.github/workflows/macos.yml`), followed by a hook-
 
 ## Benchmarks
 
-`scripts/caption-matrix.sh` measures live-caption behaviour with local audio files: time to the first interim and first final caption, backlog, dropped audio and real-time factor. `scripts/caption-quality.sh` runs it on both latency tiers and checks the result against `docs/benchmarks/caption-quality.json`; `scripts/release.sh` runs that gate before it builds, so a release needs a verified fixture set (`SYLLIVRA_RELEASE_FIXTURES`). It never downloads model weights; a missing model fails the run. See [docs/benchmarks/README.md](docs/benchmarks/README.md).
+`scripts/caption-matrix.sh` measures live-caption behaviour with local audio files: time to the first interim and first final caption, backlog, dropped audio and real-time factor. `scripts/caption-quality.sh` runs it on the shipped speech model and checks the result against `docs/benchmarks/caption-quality.json`; `scripts/release.sh` runs that gate before it builds, so a release needs a verified fixture set (`SYLLIVRA_RELEASE_FIXTURES`). It never downloads model weights; a missing model fails the run. See [docs/benchmarks/README.md](docs/benchmarks/README.md).
 
 Keep recordings outside the repository. The fixture directory holds 1 to 12 mono Float32 16 kHz WAV files of at most 60 seconds each, and a `manifest.json`:
 
@@ -172,7 +172,7 @@ Only `audio` is required per entry. `expectedText` adds WER, CER and missing-wor
 | Variable | Meaning | Default |
 | --- | --- | --- |
 | `SYLLIVRA_CAPTION_BENCHMARK_DIR` | fixture directory (required) | none |
-| `SYLLIVRA_CAPTION_BENCHMARK_CHUNK_MS` | Nemotron tier, `1120` or `2240` (the tier must be installed) | `2240` |
+| `SYLLIVRA_CAPTION_BENCHMARK_CHUNK_MS` | Nemotron chunk size; only `1120`, the shipped model, is accepted (it must be installed) | `1120` |
 | `SYLLIVRA_CAPTION_BENCHMARK_RUNS` | warm repetitions, 1 to 10 | `3` |
 | `SYLLIVRA_CAPTION_BENCHMARK_REALTIME` | `1` feeds audio at real-time pace, `0` as fast as possible | `1` |
 | `SYLLIVRA_CAPTION_BENCHMARK_MODELS` | `nemotron` (the only value) | `nemotron` |
@@ -187,10 +187,10 @@ With `madlad`, MADLAD must be installed, every fixture needs a manifest entry `e
 ## Troubleshooting
 
 - **No captions, or the status stays idle after Start.** Open Settings → General and check Screen & System Audio Recording. macOS shows its prompt once; later requests open System Settings. A list entry left by an older copy of the app can look enabled while belonging to another signature; running setup again re-requests access for this build.
-- **"Choose a model" or a Download button on the Captions page.** No recognition model is installed. Download Nemotron for the selected update speed from the Captions or Models page. Balanced and Realtime are separate downloads.
+- **A Download button on the Captions page.** The speech model is not installed, or is incomplete. Download it from the Captions or Models page. An install that only has the speech model of an earlier version (the 2240 ms "Balanced" model, or a 1120 ms model without `encoder_v2`) needs this download once. Start fetches it too and shows "Downloading speech model…" in the status; a complete model is never re-checked online.
 - **Not enough free space.** The app compares the advertised model size with free disk space before it downloads.
 - **An interrupted download.** The Models page lists it with **Resume** and **Remove**, and **Interrupted downloads → Clear…** removes all of them.
-- **Old model files.** If the models folder holds files that no current model owns, such as downloads of engines removed from the app, the Models page shows an **Old model files** row with **Delete…**. These are not used by the app.
+- **Old model files.** If the models folder holds files that no current model owns, such as downloads of engines removed from the app, the earlier 2240 ms speech model or its replaced `encoder.mlmodelc`, the Models page shows an **Old model files** row with **Delete…**. These are not used by the app.
 - **No translation.** Check that the MADLAD download is complete on the Models page. When translation falls behind, lines are left untranslated and the Captions page says so.
 - **No speaker labels.** **Identify speakers** applies from the next session and needs the Speaker identification model.
 - **Tests abort with "Failed to load the default metallib".** MLX needs its compiled Metal library, which `swift test` does not stage. Run `./build-app.sh`, then `scripts/stage-mlx-metallib.sh` (`--check` prints the paths). The default target is `.build/out/Products/Release/SyllivraTests.xctest`; set `SYLLIVRA_TEST_BUNDLE` to use another one. Run it again after every test rebuild, because SwiftPM clears the staged files. `scripts/caption-matrix.sh` does this itself for `madlad` runs.
@@ -202,7 +202,10 @@ With `madlad`, MADLAD must be installed, every fixture needs a manifest entry `e
 | --- | --- |
 | Sources/Syllivra/SystemAudioCapture.swift | ScreenCaptureKit capture and optional microphone mix |
 | Sources/Syllivra/StreamingASRBackend.swift | Streaming recognition, partial text, pauses and sentence commits |
-| Sources/Syllivra/NemotronBackend.swift | Nemotron model download and CoreML engine |
+| Sources/Syllivra/SpeechModel.swift | The speech model's files, install check, download and backend |
+| Sources/Syllivra/NemotronBackend.swift | Nemotron CoreML streaming engine |
+| Sources/Syllivra/TranslationModel.swift | The translation model's asset, translator and timing |
+| Sources/Syllivra/ModelRegistry.swift | Model rows, removal and old model files |
 | Sources/Syllivra/Translators.swift | MADLAD translation lifecycle |
 | Sources/Syllivra/TranslationRuntime.swift | Resident translator, native serialization and lifetime leases |
 | Sources/Syllivra/CaptionSessionResources.swift | Caption audio delivery and pooled backend lease |

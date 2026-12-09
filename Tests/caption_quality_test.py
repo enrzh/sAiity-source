@@ -79,7 +79,7 @@ class CaptionQualityTests(unittest.TestCase):
         _, errors = run(**kwargs)
         self.assertTrue(any(text in error for error in errors), errors)
 
-    def test_complete_fresh_evidence_passes_for_every_shipped_tier(self):
+    def test_complete_fresh_evidence_passes_for_the_shipped_model(self):
         summaries, errors = run()
         self.assertEqual(errors, [])
         self.assertEqual(len(summaries), len(FIXTURES) * len(POLICY["tiers"]))
@@ -90,8 +90,8 @@ class CaptionQualityTests(unittest.TestCase):
                  "firstFinalSeconds": 8.5, "finalizationSeconds": 6.0}
         for metric, value in cases.items():
             with self.subTest(metric=metric):
-                rows = [row(2240, n, r, **({metric: value} if r == 3 else {})) for n, _, _ in FIXTURES for r in range(1, 6)]
-                logs = {"a.log": log(1120), "b.log": log(2240, rows)}
+                rows = [row(1120, n, r, **({metric: value} if r == 3 else {})) for n, _, _ in FIXTURES for r in range(1, 6)]
+                logs = {"a.log": log(1120, rows)}
                 self.assertFails(f"{metric} ", logs=logs)
 
     def test_policy_wer_applies_when_the_fixture_allows_more(self):
@@ -99,19 +99,19 @@ class CaptionQualityTests(unittest.TestCase):
         for fixture in mani["fixtures"]:
             fixture["maxWER"] = 1.0
         rows = [row(1120, n, r, wer=0.3) for n, _, _ in FIXTURES for r in range(1, 6)]
-        self.assertFails("wer 0.300 (worst run) exceeds 0.250", logs={"a": log(1120, rows), "b": log(2240)}, mani=mani)
+        self.assertFails("wer 0.300 (worst run) exceeds 0.250", logs={"a": log(1120, rows)}, mani=mani)
 
     def test_fixture_maxwer_is_stricter_than_policy(self):
         rows = [row(1120, n, r, wer=0.22) for n, _, _ in FIXTURES for r in range(1, 6)]
-        self.assertFails("exceeds 0.200", logs={"a": log(1120, rows), "b": log(2240)})
+        self.assertFails("exceeds 0.200", logs={"a": log(1120, rows)})
 
     def test_first_words_allow_chunk_length_plus_slack(self):
         limit = 1.12 + POLICY["limits"]["firstVolatileSlackSeconds"]
         ok = [row(1120, n, r, firstVolatileSeconds=limit - 0.01) for n, _, _ in FIXTURES for r in range(1, 6)]
-        _, errors = run(logs={"a": log(1120, ok), "b": log(2240)})
+        _, errors = run(logs={"a": log(1120, ok)})
         self.assertEqual(errors, [])
         bad = [row(1120, n, r, firstVolatileSeconds=limit + 0.01) for n, _, _ in FIXTURES for r in range(1, 6)]
-        self.assertFails("firstVolatileSeconds", logs={"a": log(1120, bad), "b": log(2240)})
+        self.assertFails("firstVolatileSeconds", logs={"a": log(1120, bad)})
 
     def test_missing_null_and_unpreserved_measurements_fail(self):
         for override, text in (({"firstVolatileSeconds": None}, "firstVolatileSeconds is missing"),
@@ -121,30 +121,31 @@ class CaptionQualityTests(unittest.TestCase):
             with self.subTest(override=override):
                 rows = [row(1120, n, r, **(override if (n, r) == ("de1.wav", 2) else {}))
                         for n, _, _ in FIXTURES for r in range(1, 6)]
-                self.assertFails(text, logs={"a": log(1120, rows), "b": log(2240)})
+                self.assertFails(text, logs={"a": log(1120, rows)})
 
     def test_missing_fixture_runs_and_cold_record_fail(self):
         rows = [row(1120, n, r) for n, _, _ in FIXTURES for r in range(1, 6) if (n, r) != ("mix.wav", 5)]
-        self.assertFails("missing or duplicate warm runs", logs={"a": log(1120, rows), "b": log(2240)})
+        self.assertFails("missing or duplicate warm runs", logs={"a": log(1120, rows)})
         dup = [row(1120, n, 1 if r == 2 else r) for n, _, _ in FIXTURES for r in range(1, 6)]
-        self.assertFails("missing or duplicate warm runs", logs={"a": log(1120, dup), "b": log(2240)})
-        self.assertFails("cold preparation record is missing", logs={"a": log(1120, cold=False), "b": log(2240)})
+        self.assertFails("missing or duplicate warm runs", logs={"a": log(1120, dup)})
+        self.assertFails("cold preparation record is missing", logs={"a": log(1120, cold=False)})
         self.assertFails("without a reviewed reference", logs={
-            "a": log(1120, [row(1120, "ghost.wav", 1)] + [row(1120, n, r) for n, _, _ in FIXTURES for r in range(1, 6)]),
-            "b": log(2240)})
+            "a": log(1120, [row(1120, "ghost.wav", 1)] + [row(1120, n, r) for n, _, _ in FIXTURES for r in range(1, 6)])})
 
     def test_too_few_repetitions_cannot_pass(self):
         self.assertFails("at least 5", logs={"a": log(1120, runs=3,
-            evidence=dict(current(1120), configuration=configuration(1120, 3))), "b": log(2240)})
+            evidence=dict(current(1120), configuration=configuration(1120, 3)))})
 
     def test_empty_and_one_clip_runs_cannot_pass(self):
-        self.assertFails("no benchmark records", logs={"a": log(1120, rows=[], cold=False), "b": log(2240)})
-        self.assertFails("missing or duplicate warm runs", logs={"a": log(1120, rows=[]), "b": log(2240)})
+        self.assertFails("no benchmark records", logs={"a": log(1120, rows=[], cold=False)})
+        self.assertFails("missing or duplicate warm runs", logs={"a": log(1120, rows=[])})
         self.assertFails("no benchmark logs", logs={})
-        self.assertFails("shipped tier", logs={"a": log(1120)})
+        # Evidence for the removed 2240 ms model is no evidence for the shipped one.
+        self.assertFails("records do not name exactly one Nemotron tier", logs={"a": log(2240)})
+        self.assertFails("shipped tier", logs={"a": log(2240)})
         one = {"fixtures": manifest()["fixtures"][:1]}
         rows = [row(1120, "en1.wav", r) for r in range(1, 6)]
-        self.assertFails("at least 4 are required", logs={"a": log(1120, rows), "b": log(2240, [row(2240, "en1.wav", r) for r in range(1, 6)])}, mani=one)
+        self.assertFails("at least 4 are required", logs={"a": log(1120, rows)}, mani=one)
 
     def test_required_categories_and_references_are_enforced(self):
         mani = manifest()
@@ -155,18 +156,18 @@ class CaptionQualityTests(unittest.TestCase):
         self.assertFails("expectedText is required", mani=mani)
 
     def test_stale_revision_dirty_source_and_missing_completion_fail(self):
-        self.assertFails("stale source revision", logs={"a": log(1120, revision="b" * 40), "b": log(2240)})
-        self.assertFails("dirty or stale", logs={"a": log(1120, source="dirty"), "b": log(2240)})
-        self.assertFails("completion marker", logs={"a": log(1120, complete=False), "b": log(2240)})
+        self.assertFails("stale source revision", logs={"a": log(1120, revision="b" * 40)})
+        self.assertFails("dirty or stale", logs={"a": log(1120, source="dirty")})
+        self.assertFails("completion marker", logs={"a": log(1120, complete=False)})
         tampered = log(1120).replace('"wer": 0.1', '"wer": 0.1').rstrip("\n") + "\nextra line\n"
-        self.assertFails("completion marker", logs={"a": tampered, "b": log(2240)})
+        self.assertFails("completion marker", logs={"a": tampered})
 
     def test_wrong_fingerprint_is_stale_evidence(self):
         for part, change in (("models", {"nemotron-1120": "9" * 64}),
                              ("corpus", {"manifestSHA256": "8" * 64, "recordings": {}, "corpusSHA256": "7" * 64}),
                              ("hardware", dict(HARDWARE, osBuild="27A2"))):
             with self.subTest(part=part):
-                now = {1120: dict(current(1120), **{part: change}), 2240: current(2240)}
+                now = {1120: dict(current(1120), **{part: change})}
                 self.assertFails("stale evidence", now=now)
 
     def test_evidence_settings_must_be_release_settings(self):
@@ -174,17 +175,17 @@ class CaptionQualityTests(unittest.TestCase):
             with self.subTest(key=key):
                 config = dict(configuration(1120), **{key: value})
                 evidence = dict(current(1120), configuration=config)
-                self.assertFails("differ from the release settings", logs={"a": log(1120, evidence=evidence), "b": log(2240)})
+                self.assertFails("differ from the release settings", logs={"a": log(1120, evidence=evidence)})
 
     def test_record_configuration_must_match_evidence_and_model_must_match_tier(self):
         rows = [row(1120, n, r) for n, _, _ in FIXTURES for r in range(1, 6)]
         rows[0]["configuration"] = configuration(1120, runs=9)
-        self.assertFails("configuration differs", logs={"a": log(1120, rows), "b": log(2240)})
+        self.assertFails("configuration differs", logs={"a": log(1120, rows)})
         rows = [row(1120, n, r, model="nemotron-2240") for n, _, _ in FIXTURES for r in range(1, 6)]
-        self.assertFails("model other than nemotron-1120", logs={"a": log(1120, rows), "b": log(2240)})
+        self.assertFails("model other than nemotron-1120", logs={"a": log(1120, rows)})
 
     def test_policy_cannot_be_emptied(self):
-        for update in ({"tiers": []}, {"minimumRuns": 1}, {"minimumFixtures": 1}, {"requiredCategories": []},
+        for update in ({"tiers": []}, {"tiers": [2240]}, {"tiers": [1120, 2240]}, {"minimumRuns": 1}, {"minimumFixtures": 1}, {"requiredCategories": []},
                        {"limits": {}}):
             with self.subTest(update=update), self.assertRaises(ValueError):
                 gate.check_policy(dict(POLICY, **update))
@@ -228,10 +229,11 @@ class CaptionQualityTests(unittest.TestCase):
             self.assertIn("passed", out)
             bad_rows = [row(1120, n, r, droppedAudioSeconds=1, overloadEvents=2) for n, _, _ in FIXTURES for r in range(1, 6)]
             bad = write(1120, log(1120, bad_rows, evidence=dict(current(1120), corpus=real[1120])))
-            status, _, err = main(bad, good[1])
+            status, _, err = main(bad)
             self.assertEqual(status, 1)
             self.assertIn("droppedAudioSeconds", err)
             self.assertIn("overloadEvents", err)
+            good = [write(t, log(t, evidence=dict(current(t), corpus=real[t]))) for t in POLICY["tiers"]]
             (root / "en1.wav").write_bytes(b"changed")
             real = {t: evidence_module.corpus(root) for t in POLICY["tiers"]}
             status, _, err = main(*good)
@@ -240,7 +242,7 @@ class CaptionQualityTests(unittest.TestCase):
 
     def test_checked_in_policy_is_complete(self):
         gate.check_policy(copy.deepcopy(POLICY))
-        self.assertEqual(POLICY["tiers"], [1120, 2240])
+        self.assertEqual(POLICY["tiers"], [1120])
 
 
 if __name__ == "__main__":

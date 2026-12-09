@@ -17,7 +17,7 @@ It streams local WAV files through the Nemotron caption backend at the pace of
 real time (or faster), the way the app feeds captions, and records time to the
 first interim and first final caption, backlog, dropped audio, real-time factor
 and physical memory. It can also run MADLAD translation beside recognition. It
-never downloads model weights: a missing Nemotron tier or MADLAD install fails
+never downloads model weights: a missing Nemotron or MADLAD install fails
 the run.
 
 Keep recordings outside the repository.
@@ -64,7 +64,7 @@ SYLLIVRA_CAPTION_BENCHMARK_DIR=/absolute/fixtures scripts/caption-matrix.sh
 | Variable | Meaning | Default |
 | --- | --- | --- |
 | `SYLLIVRA_CAPTION_BENCHMARK_DIR` | fixture directory (required) | none |
-| `SYLLIVRA_CAPTION_BENCHMARK_CHUNK_MS` | Nemotron tier, `1120` or `2240`; the tier must be installed | `2240` |
+| `SYLLIVRA_CAPTION_BENCHMARK_CHUNK_MS` | Nemotron chunk size; only `1120`, the shipped model, is accepted and it must be installed | `1120` |
 | `SYLLIVRA_CAPTION_BENCHMARK_RUNS` | warm repetitions per clip, 1 to 10 | `3` |
 | `SYLLIVRA_CAPTION_BENCHMARK_REALTIME` | `1` paces audio at real time (200 ms steps), `0` feeds it as fast as possible | `1` |
 | `SYLLIVRA_CAPTION_BENCHMARK_MODELS` | `nemotron` is the only accepted value | `nemotron` |
@@ -74,8 +74,7 @@ SYLLIVRA_CAPTION_BENCHMARK_DIR=/absolute/fixtures scripts/caption-matrix.sh
 | `SYLLIVRA_CAPTION_MATRIX_REQUIRE_MACOS27` | `1` requires macOS 27 on Apple Silicon | unset |
 | `SYLLIVRA_BENCHMARK_INCLUDE_TEXT` | `1` writes transcript text to the log; leave unset for shared reports | unset |
 
-Run one tier per invocation; run both tiers and translation off/on one after
-another, not at the same time. Do not compare cold preparation with warm live
+Run translation off and on one after another, not at the same time. Do not compare cold preparation with warm live
 streaming; the log records them as separate phases (`cold_prepare`,
 `warm_live_stream`).
 
@@ -97,7 +96,7 @@ and developer directory and exits; CI runs it. `--help` prints the usage text.
 ### Output
 
 - `<out>/caption-matrix-<UTC time>.log` and `.meta` (date, macOS, architecture,
-  hardware model, memory, fixture directory, WAV count, tier, runs, realtime
+  hardware model, memory, fixture directory, WAV count, chunk size, runs, realtime
   flag, models, translation), plus `latest.log` and `latest.meta`.
 - The log has one `SYLLIVRA_CAPTION_BENCHMARK {json}` line per measurement. The
   script fails if there are none, or if a `cold_prepare` or `warm_live_stream`
@@ -118,7 +117,7 @@ python3 scripts/benchmark_evidence.py /absolute/fixtures --profile captions
 (`--model-root` defaults to `~/Library/Application Support/de.aiity.saiity/Models`.)
 `python3 Tests/benchmark_evidence_test.py` checks this script and runs in CI.
 
-Read results the same way every time: same fixtures, same tier, same settings,
+Read results the same way every time: same fixtures, same model, same settings,
 same Mac. Reports without verified references cannot establish accuracy.
 Process footprint excludes memory held by system services and is not total
 model memory. Real microphone recordings, device switching and sleep/wake
@@ -131,12 +130,12 @@ cannot be covered by a file-fed run; see the
 SYLLIVRA_RELEASE_FIXTURES=/absolute/verified-fixtures scripts/caption-quality.sh
 ```
 
-Steps: validate the policy and manifest (before any native work), measure each
-tier in the policy with `caption-matrix.sh` at `minimumRuns` repetitions, real
+Steps: validate the policy and manifest (before any native work), measure the
+speech model named in the policy with `caption-matrix.sh` at `minimumRuns` repetitions, real
 time pacing, no translation and downloads disabled, stamp each log with the
 clean Git revision and a completion marker, then run
 `scripts/verify-caption-quality.py`. `--verify-only` skips measuring and checks
-the existing logs. Output: `build/release-quality/captions-<tier>.log` and
+the existing logs. Output: `build/release-quality/captions-1120.log` and
 `summary.jsonl` (`SYLLIVRA_RELEASE_QUALITY_OUT`). The policy file is
 [caption-quality.json](caption-quality.json) (`SYLLIVRA_RELEASE_POLICY`).
 
@@ -148,8 +147,8 @@ reverse, fails.
 
 | Policy field | Value | Meaning |
 | --- | --- | --- |
-| `tiers` | 1120, 2240 | both shipped tiers need evidence, one log each |
-| `minimumRuns` | 5 | warm runs per clip and tier; runs 1..N each exactly once |
+| `tiers` | 1120 | the shipped speech model (1120 ms chunks); the only accepted value |
+| `minimumRuns` | 5 | warm runs per clip; runs 1..N each exactly once |
 | `minimumFixtures` | 4 | an empty or one-clip run cannot pass |
 | `requiredCategories` | german, english, mixed, noise, technical | each covered by a clip |
 | `limits.wer` | 0.25 | worst run; a clip's own `maxWER` can only tighten it |
@@ -157,7 +156,7 @@ reverse, fails.
 | `limits.droppedAudioSeconds`, `limits.overloadEvents` | 0 | worst run |
 | `limits.realTimeFactor` | 1.0 | p95 |
 | `limits.peakBacklogSeconds` | 2.0 | p95 |
-| `limits.firstVolatileSlackSeconds` | 2.5 | first interim text within tier chunk length plus this, p95 |
+| `limits.firstVolatileSlackSeconds` | 2.5 | first interim text within the 1120 ms chunk length plus this, p95 |
 | `limits.firstFinalSeconds` | 8.0 | p95 |
 | `limits.finalizationSeconds` | 5.0 | p95 after stop |
 
@@ -212,7 +211,26 @@ TranslateGemma and local-LLM translation, transcript summaries and the release
 quality gate. That material was removed from this file; `git log -- docs/benchmarks/README.md`
 and the `v2.7.0` tag keep it.
 
-### Nemotron tiers, 3 October 2026
+### FluidAudio 0.18.6, 9 December 2026
+
+FluidAudio 0.15.5 → 0.18.6 (`encoder_v2`), 1120 ms, Apple M6 Mac mini, macOS 27,
+four fixtures (two English, two German), three warm runs each, real-time
+pacing, translation off, no weights fetched.
+
+| Fixture | First interim text | Recognition RTF | WER |
+| --- | --- | --- | --- |
+| en1 | 1.095 s | 0.045 | 0.027 |
+| en2 | 1.092 s | 0.045 | 0.343 |
+| de1 | 1.097 s | 0.042 | 0.030 |
+| de2 | 3.399 s | 0.041 | 0.276 |
+
+WER is identical to 0.15.5 on the same fixtures; RTF moved from about 0.044 to
+0.043, so on this Mac the new encoder did not halve compute.
+
+### Nemotron chunk sizes, 3 October 2026
+
+Historical: the app then shipped two models, 1120 ms and 2240 ms. Only the
+1120 ms model remains.
 
 Baseline `9c8c91e` on `main`, Mac mini M1 / 16 GB, macOS 27.0, Xcode 27.0. Five
 fixtures (German, English, mixed speech, noise, technical wording) were paced in
@@ -225,7 +243,7 @@ real time, three repetitions each, translation off, no weights fetched.
 | Realtime (1120 ms) after | 1.586 s | 0.258 | 1365.3 MiB | 0.091 | 0 s |
 
 In that fixture set the 1120 ms tier reached first text about 35% sooner, with
-materially more compute and process memory. These are observed tier trade-offs
+materially more compute and process memory. These were observed trade-offs
 for three warm observations per clip, not a production tail estimate, not an
 improvement to Nemotron and not a general subsecond promise.
 

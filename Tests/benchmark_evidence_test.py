@@ -57,6 +57,7 @@ class BenchmarkEvidenceTests(unittest.TestCase):
 
     def test_invalid_configuration_is_rejected_before_tools(self):
         for profile, env in [("captions", {"SYLLIVRA_CAPTION_BENCHMARK_CHUNK_MS": "560"}),
+                             ("captions", {"SYLLIVRA_CAPTION_BENCHMARK_CHUNK_MS": "2240"}),
                              ("captions", {"SYLLIVRA_CAPTION_BENCHMARK_RUNS": "11"}),
                              ("captions", {"SYLLIVRA_CAPTION_BENCHMARK_REALTIME": "invalid"})]:
             with self.subTest(profile=profile, env=env), patch.object(evidence, "command") as command:
@@ -100,7 +101,7 @@ class BenchmarkEvidenceTests(unittest.TestCase):
             root = Path(directory)
             (root / "manifest.json").write_text("{}")
             (root / "speech.wav").write_bytes(b"recording")
-            model = root / "nemotron-multilingual/multilingual/2240ms"
+            model = root / "nemotron-multilingual/multilingual/1120ms"
             model.mkdir(parents=True)
             (model / "weights.bin").write_bytes(b"nemotron")
             def command(*args):
@@ -108,7 +109,7 @@ class BenchmarkEvidenceTests(unittest.TestCase):
             with patch.object(evidence, "command", command):
                 captions = evidence.capture(root, "captions", root, {})
             self.assertEqual(captions["hardware"]["memoryBytes"], 16)
-            self.assertEqual(captions["models"]["nemotron-2240"], evidence.tree_hash(model))
+            self.assertEqual(captions["models"]["nemotron-1120"], evidence.tree_hash(model))
             self.assertIsNone(captions["configuration"]["preview"])
             self.assertEqual(captions["configuration"]["cleanup"], "off")
             with self.assertRaises(ValueError): evidence.configuration("pipeline", {})

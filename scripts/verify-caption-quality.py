@@ -65,8 +65,8 @@ def check_policy(policy):
         raise ValueError("policy: requiredCategories cannot be empty")
     tiers = policy.get("tiers")
     if (not isinstance(tiers, list) or not tiers or len(set(tiers)) != len(tiers)
-            or any(t not in (1120, 2240) for t in tiers)):
-        raise ValueError("policy: tiers must be a nonempty list of 1120 and/or 2240")
+            or tiers != [1120]):
+        raise ValueError("policy: tiers must be [1120], the one speech model the app ships")
     limits = policy.get("limits")
     needed = ("wer", "missingWords", "droppedAudioSeconds", "overloadEvents", "realTimeFactor", "peakBacklogSeconds",
               "firstVolatileSlackSeconds", "firstFinalSeconds", "finalizationSeconds")
@@ -196,7 +196,7 @@ def check_tier(policy, fixtures, name, parsed, evidence, gate, summaries):
     if not records:
         gate.fail(name, "no benchmark records (an empty run cannot pass)")
         return None
-    if len(chunk_values) != 1 or None in chunk_values or next(iter(chunk_values)) not in (1120, 2240):
+    if len(chunk_values) != 1 or None in chunk_values or next(iter(chunk_values)) != 1120:
         gate.fail(name, "records do not name exactly one Nemotron tier")
         return None
     tier = next(iter(chunk_values))

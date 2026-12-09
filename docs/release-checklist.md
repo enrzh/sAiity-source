@@ -23,7 +23,7 @@ one.
   `./build-app.sh --notarize`, runs `scripts/verify-release.sh`, requires a
   completed GUI `--selftest`, signs the archive, writes and validates the
   appcast and only then creates the tag. It needs
-  `SYLLIVRA_RELEASE_FIXTURES` and the installed Nemotron tiers; there is no skip
+  `SYLLIVRA_RELEASE_FIXTURES` and the installed Nemotron model; there is no skip
   switch.
 - CI (`.github/workflows/macos.yml`) runs the release Swift tests, the caption
   quality gate and benchmark evidence Python tests (no models or audio), a build without test hooks, the signature check, `--selftest`,
@@ -35,7 +35,7 @@ one.
 ## Caption quality gate
 
 `scripts/release.sh` runs [caption-quality.sh](../scripts/caption-quality.sh)
-before it builds. It measures both shipped Nemotron tiers (1120 ms and 2240 ms)
+before it builds. It measures the shipped Nemotron model (1120 ms chunks)
 with [caption-matrix.sh](../scripts/caption-matrix.sh) on a local, reviewed
 fixture corpus and fails the release if
 [docs/benchmarks/caption-quality.json](benchmarks/caption-quality.json) is
@@ -48,12 +48,12 @@ SYLLIVRA_RELEASE_FIXTURES=/absolute/verified-fixtures scripts/caption-quality.sh
 SYLLIVRA_RELEASE_FIXTURES=/absolute/verified-fixtures scripts/caption-quality.sh --verify-only
 ```
 
-Prerequisites: clean tree, both Nemotron tiers installed (the run never
+Prerequisites: clean tree, the Nemotron model installed (the run never
 downloads), fixtures outside the repository with a `manifest.json` whose clips
 have reviewed `expectedText`, `expectedLanguages` and `categories`
 (`english`, `german`, `mixed`, `noise`, `technical` all covered; at least 4
 clips). Evidence goes to `build/release-quality/` (`SYLLIVRA_RELEASE_QUALITY_OUT`),
-one `captions-<tier>.log` per tier plus `summary.jsonl`. A different policy file
+`captions-1120.log` plus `summary.jsonl`. A different policy file
 can be selected with `SYLLIVRA_RELEASE_POLICY` to tighten the gate.
 
 Evidence is fresh only if it comes from a clean checkout of the exact commit
@@ -61,7 +61,7 @@ being released, the fixtures, manifest and model files are byte-identical to
 the ones now on disk and the hardware, OS build and toolchain are those of the
 Mac running the release. Any new commit, model update, fixture edit or OS update
 means measuring again. A failure prints one `FATAL: caption quality gate
-failed: <tier>/<clip>: <metric> <value> exceeds <limit>` line per violation, or
+failed: 1120ms/<clip>: <metric> <value> exceeds <limit>` line per violation, or
 names the missing or stale evidence. Details, thresholds and what the gate does
 not cover: [docs/benchmarks/README.md](benchmarks/README.md).
 
@@ -94,7 +94,7 @@ hardware, installed models and each outcome.
 | Fresh installation | DMG opens, Applications installation launches, setup offers the Nemotron download and explains the required permission |
 | Permission denial/recovery | Setup trial explains Screen & System Audio Recording failure; returning from System Settings and retrying succeeds. With Include my microphone on, the same for Microphone |
 | Captions | Start and stop from the menu, the shortcut and Settings; the bubble shows interim and final text from a video with speech |
-| Update speed | Balanced and Realtime each work after their own download; a missing tier shows a Download control rather than starting silently |
+| Speech model upgrade | An install with only the old 2240 ms model, or a 1120 ms model without `encoder_v2`, shows a Download control; after it, captions start, and the old files appear under Old model files |
 | Translation | With MADLAD installed, whole-sentence and Realtime translation show below the original; stale previews never overwrite final translations; saved transcripts keep the final translation |
 | Caption clear/restart | Clear the bubble during continuous speech and during a pause; new speech appears without restarting captioning |
 | Caption history | Scroll up while speech continues and translations arrive; the visible row stays in place; Jump to latest and manually reaching the bottom resume following; check the 50-row history limit and clearing |
@@ -122,8 +122,7 @@ labels may identify turns; overlapping words cannot be separated. Bluetooth
 switching and sleep/wake require actual device checks, not merely a recording
 played through a model.
 
-`scripts/caption-matrix.sh` can measure these fixtures (the release gate uses a reviewed, bounded set; see above). Run both caption tiers
-and translation off/on with installed models, one after another. Never download
+`scripts/caption-matrix.sh` can measure these fixtures (the release gate uses a reviewed, bounded set; see above). Run translation off/on with installed models, one after another. Never download
 a model silently or treat synthesized fixtures as evidence of natural-speech
 accuracy. Record every unavailable combination as **not tested**, and keep
 device results separate from mocked tests and local model measurements.

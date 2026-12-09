@@ -49,13 +49,13 @@ def configuration(profile, environment=os.environ):
     if profile != "captions":
         raise ValueError("unknown benchmark profile")
     prefix = "SYLLIVRA_CAPTION_BENCHMARK_"
-    chunk = int(environment.get(prefix + "CHUNK_MS", "2240"))
+    chunk = int(environment.get(prefix + "CHUNK_MS", "1120"))
     runs = int(environment.get(prefix + "RUNS", "3"))
     realtime = environment.get(prefix + "REALTIME", "1")
     translation = environment.get(prefix + "TRANSLATION", "off")
     target = environment.get(prefix + "TARGET", "de") if translation != "off" else None
-    if chunk not in (1120, 2240) or not 1 <= runs <= 10 or realtime not in ("0", "1"):
-        raise ValueError("unsupported benchmark tier, runs or realtime setting")
+    if chunk != 1120 or not 1 <= runs <= 10 or realtime not in ("0", "1"):
+        raise ValueError("unsupported benchmark chunk size (the app ships 1120 ms), runs or realtime setting")
     if translation not in ("off", "madlad"):
         raise ValueError("unknown translation engine")
     if target is not None and (not target.strip() or target in ("auto", "und", "unknown")):

@@ -1,6 +1,6 @@
 #!/bin/bash
-# Caption quality release gate: measure both shipped Nemotron tiers on the
-# reviewed fixtures, then enforce docs/benchmarks/caption-quality.json.
+# Caption quality release gate: measure the shipped Nemotron model (1120 ms)
+# on the reviewed fixtures, then enforce docs/benchmarks/caption-quality.json.
 #
 #   SYLLIVRA_RELEASE_FIXTURES=/absolute/verified-fixtures scripts/caption-quality.sh
 #   SYLLIVRA_RELEASE_FIXTURES=... scripts/caption-quality.sh --verify-only
