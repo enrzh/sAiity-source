@@ -106,9 +106,8 @@ final class AppState {
         add(current)
         // Only languages the translator can produce; the current target is
         // kept so the picker still shows what is stored.
-        let supported = LanguageCatalog.supportedCodes(for: .recommended)
         func addSupported(_ c: String?) {
-            guard let c, supported.contains(c) else { return }
+            guard let c, MADLADLanguageProvider.nativeCode(for: c) != nil else { return }
             add(c)
         }
         (UserDefaults.standard.stringArray(forKey: defaultsKey) ?? []).forEach(addSupported)
