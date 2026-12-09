@@ -37,6 +37,28 @@ import Testing
         }
     }
 
+    @Test("capture settings keep their keys and defaults")
+    func captureSettings() {
+        withIsolatedPreferences { preferences in
+            let defaults = preferences.defaults
+            #expect(!preferences.includeMicrophone && preferences.captureAppBundleID == nil)
+            #expect(preferences.speechGapEnabled && preferences.speechGapHoldMs == 750)
+            #expect(SpeechGap.enabled && SpeechGap.holdMs == 750)
+            preferences.includeMicrophone = true
+            preferences.captureAppBundleID = "com.example.player"
+            preferences.speechGapEnabled = false
+            preferences.speechGapHoldMs = 1200
+            #expect(defaults.object(forKey: "includeMicrophone") as? Bool == true)
+            #expect(defaults.string(forKey: "captureAppBundleID") == "com.example.player")
+            #expect(defaults.object(forKey: "speechGapEnabled") as? Bool == false)
+            #expect(defaults.object(forKey: "speechGapHoldMs") as? Int == 1200)
+            #expect(MicMix.enabled && CaptureScope.appBundleID == "com.example.player")
+            #expect(!SpeechGap.enabled && SpeechGap.holdMs == 1200)
+            preferences.captureAppBundleID = nil
+            #expect(defaults.object(forKey: "captureAppBundleID") == nil)
+        }
+    }
+
     @Test("a test override never reaches the standard instance")
     func overrideIsTaskLocal() {
         withIsolatedPreferences { preferences in

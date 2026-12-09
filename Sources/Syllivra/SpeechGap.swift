@@ -18,7 +18,7 @@ enum SpeechGap {
     /// Off means sentences close on the length cap and on real punctuation
     /// only. Worth having: a lecture with long deliberate pauses is not the
     /// same material as a film, and for some sources the pause is noise.
-    @Defaults("speechGapEnabled") static var enabled = true
+    static var enabled: Bool { Preferences.shared.speechGapEnabled }
 
     /// Milliseconds of quiet that count as the end of a sentence.
     ///
@@ -27,7 +27,7 @@ enum SpeechGap {
     /// is longer, so at 450 ms this fired on the pause a speaker leaves at a
     /// comma — "Untertitel für alles, was der Mac abspielt, direkt auf dem
     /// Gerät." became three captions, each translated without the other two.
-    @Defaults("speechGapHoldMs") static var holdMs = defaultHoldMs
+    static var holdMs: Int { Preferences.shared.speechGapHoldMs }
 
     static let defaultHoldMs = 750
     /// Below 400 ms the detector's post-roll decides, so shorter holds would be

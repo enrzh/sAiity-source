@@ -15,10 +15,7 @@ import Foundation
 /// the README and onboarding say "unless you turn this on" rather than
 /// "never", and audio still never leaves the Mac.
 enum MicMix {
-    static var enabled: Bool {
-        get { UserDefaults.standard.bool(forKey: "includeMicrophone") }
-        set { UserDefaults.standard.set(newValue, forKey: "includeMicrophone") }
-    }
+    static var enabled: Bool { Preferences.shared.includeMicrophone }
 
     /// A permission request can outlive the setting change that started it.
     /// Only the latest setting is allowed to open the input again.

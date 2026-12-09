@@ -34,10 +34,7 @@ import ScreenCaptureKit
 enum CaptureScope {
     /// Bundle id of the single app to capture, or nil for everything.
     /// Applies when captions next start; the filter is built at that moment.
-    static var appBundleID: String? {
-        get { UserDefaults.standard.string(forKey: "captureAppBundleID") }
-        set { UserDefaults.standard.set(newValue, forKey: "captureAppBundleID") }
-    }
+    static var appBundleID: String? { Preferences.shared.captureAppBundleID }
 
     static func displayName(for bundleID: String) -> String {
         NSRunningApplication.runningApplications(withBundleIdentifier: bundleID)

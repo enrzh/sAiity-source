@@ -215,20 +215,22 @@ final class AppState {
 
     /// Capture scope: one app's audio, or nil for the whole mix. Applies when
     /// captions next start.
-    var captureApp: String? = CaptureScope.appBundleID {
-        didSet {
-            guard captureApp != oldValue else { return }
-            CaptureScope.appBundleID = captureApp
+    var captureApp: String? {
+        get { preferences.captureAppBundleID }
+        set {
+            guard newValue != preferences.captureAppBundleID else { return }
+            preferences.captureAppBundleID = newValue
         }
     }
 
     /// Mix the microphone into recognition — the one deliberate exception to
     /// "the microphone is never opened". Opt-in, loudly labelled, and the
     /// permission prompt only ever appears after this is switched on.
-    var includeMic = MicMix.enabled {
-        didSet {
-            guard includeMic != oldValue else { return }
-            MicMix.enabled = includeMic
+    var includeMic: Bool {
+        get { preferences.includeMicrophone }
+        set {
+            guard newValue != preferences.includeMicrophone else { return }
+            preferences.includeMicrophone = newValue
             // Live, not at the next start. Switching this off must release the
             // microphone immediately — leaving the input open after the user
             // said stop is the one thing this app cannot be seen doing.
@@ -243,19 +245,22 @@ final class AppState {
     var runningApps: [RunningApp] = []
 
     /// Whether a pause in speech ends a sentence, and how long a pause has to
-    /// be. Mirrored here so the controls are bindings; telling the caption
-    /// session is what makes a running capture pick the change up.
-    var speechGapEnabled = SpeechGap.enabled {
-        didSet {
-            guard speechGapEnabled != oldValue else { return }
-            SpeechGap.enabled = speechGapEnabled
+    /// be. Telling the caption session is what makes a running capture pick
+    /// the change up.
+    var speechGapEnabled: Bool {
+        get { preferences.speechGapEnabled }
+        set {
+            guard newValue != preferences.speechGapEnabled else { return }
+            preferences.speechGapEnabled = newValue
             CaptionSession.shared.speechGapChanged()
         }
     }
-    var speechGapHoldMs = Double(SpeechGap.holdMs) {
-        didSet {
-            guard Int(speechGapHoldMs) != SpeechGap.holdMs else { return }
-            SpeechGap.holdMs = Int(speechGapHoldMs)
+    /// A Double for the slider; stored as whole milliseconds.
+    var speechGapHoldMs: Double {
+        get { Double(preferences.speechGapHoldMs) }
+        set {
+            guard Int(newValue) != preferences.speechGapHoldMs else { return }
+            preferences.speechGapHoldMs = Int(newValue)
             CaptionSession.shared.speechGapChanged()
         }
     }
