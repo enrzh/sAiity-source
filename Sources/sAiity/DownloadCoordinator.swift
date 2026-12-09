@@ -52,6 +52,11 @@ actor DownloadCoordinator {
 
     private var transfers: [String: Transfer] = [:]
 
+#if SAIITY_TEST_HOOKS
+    /// Transfers still registered; a property test checks the slot is released.
+    var activeIDs: [String] { Array(transfers.keys) }
+#endif
+
     private var removingModels = false
     func beginModelRemoval() -> Bool {
         guard !removingModels, transfers.isEmpty else { return false }
