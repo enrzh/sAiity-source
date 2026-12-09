@@ -119,6 +119,11 @@ final class SpeechGapGate: @unchecked Sendable {
         }
     }
 
+    /// The setting in force: what the last `apply` (or `init`) left.
+    var settings: (enabled: Bool, holdFrames: Int) {
+        lock.withLock { (enabled, detector.holdFrames) }
+    }
+
     /// A session ended. The next one starts from a clean gate: a floor learned
     /// from the last video must not arm this one, and the fire count is a
     /// per-session readout.

@@ -3,6 +3,10 @@ import Testing
 
 @testable import Syllivra
 
+// AppState.translateTo posts the target change that a launched AppDelegate
+// (SettingsWiringTests) applies to its pipeline. In the shared serial
+// namespace, so a post from here can never reach one of those pipelines.
+extension SavedTranscriptOperationTests {
 @MainActor
 @Suite(.serialized) struct TranslationSwitchTests {
     /// Runs on a private preferences suite.
@@ -66,4 +70,5 @@ import Testing
             #expect(!CaptionStyle.current.showTranslation)
         }
     }
+}
 }

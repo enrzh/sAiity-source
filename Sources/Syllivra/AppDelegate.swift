@@ -19,8 +19,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// The status item, its menu and the updater behind "Check for Updates…".
     private let statusMenu: StatusMenu
 
-    override init() {
-        captions = CaptionPipeline()
+    /// The translate-target observer `connectSession()` installs.
+    nonisolated(unsafe) private var targetObserver: NSObjectProtocol?
+
+    /// `captions` is injectable so tests can build exactly what launch builds
+    /// around a pipeline with fake capture and recognition.
+    init(captions: CaptionPipeline? = nil) {
+        let captions = captions ?? CaptionPipeline()
+        self.captions = captions
         statusMenu = StatusMenu(captions: captions)
         super.init()
         captions.onStatusChanged = { [weak statusMenu] in statusMenu?.scheduleRebuild() }
@@ -59,9 +65,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         overlay.onClear = { [weak self] in self?.captions.clearCaption() }
         statusMenu.rebuild()
 
-        // Settings, setup and re-translation reach the session through this,
-        // including stopping it and dropping loaded models before a delete.
-        CaptionSession.shared.attach(captions)
+        connectSession()
         NSLog("Syllivra launch: screenCapture=\(CGPreflightScreenCaptureAccess())")
 
         HotKeyCenter.shared.register(.toggleCaptions) { [weak self] in
@@ -79,20 +83,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         HotKeyCenter.shared.register(.clearCaption) { [weak self] in
             self?.captions.clearCaption()
         }
-        // Keep the menu-bar picker and the window in step — they write the same
-        // preference, so without this they silently disagree.
-        NotificationCenter.default.addObserver(forName: .syllivraTranslateTargetChanged, object: nil,
-                                               queue: .main) { [weak self] note in
-            let t = note.userInfo?["target"] as? String
-            Task { @MainActor [weak self] in
-                guard let self else { return }
-                self.captions.setTranslationTarget(t)
-                self.statusMenu.rebuild()
-                // Releases the outgoing model before loading its replacement,
-                // and collapses a burst of changes into one load.
-                self.captions.translation.swapTranslator()
-            }
-        }
 
         // Nemotron is one multilingual model that identifies the language from
         // audio, so there is no locale to choose and nothing to query. This used
@@ -109,6 +99,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let pending = pendingOpenURLs
         pendingOpenURLs.removeAll(keepingCapacity: true)
         if !pending.isEmpty { handleOpenURLs(pending) }
+    }
+
+    /// How Settings, setup and re-translation reach the caption session: the
+    /// one place their commands are connected to `captions`. Launch calls it;
+    /// tests call the same function, so a broken connection fails them.
+    func connectSession() {
+        // Every CaptionSession command (Start/Stop, recording, microphone,
+        // pause length, translation timing, bubble reset) goes to the pipeline
+        // attached here, including stopping it and dropping loaded models
+        // before a delete.
+        CaptionSession.shared.attach(captions)
+        // Keep the menu-bar picker and the window in step — they write the same
+        // preference, so without this they silently disagree.
+        if let targetObserver { NotificationCenter.default.removeObserver(targetObserver) }
+        targetObserver = NotificationCenter.default.addObserver(
+            forName: .syllivraTranslateTargetChanged, object: nil, queue: .main) { [weak self] note in
+            let t = note.userInfo?["target"] as? String
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                self.captions.setTranslationTarget(t)
+                self.statusMenu.rebuild()
+                // Releases the outgoing model before loading its replacement,
+                // and collapses a burst of changes into one load.
+                self.captions.translation.swapTranslator()
+            }
+        }
+    }
+
+    deinit {
+        if let targetObserver { NotificationCenter.default.removeObserver(targetObserver) }
     }
 
     /// Launching an already-running menu-bar app (double-clicking it in Finder,
