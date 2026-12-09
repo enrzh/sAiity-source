@@ -134,7 +134,6 @@ final class HotKeyCenter {
                                                   modifiers: UInt32(optionKey | cmdKey))
             }
         }
-        var defaultsKey: String { "shortcut.\(rawValue)" }
     }
 
     private var refs: [Action: EventHotKeyRef] = [:]
@@ -145,19 +144,11 @@ final class HotKeyCenter {
     /// Persisted shortcut for an action, falling back to its default. A stored
     /// empty value means the user deliberately cleared it.
     nonisolated static func shortcut(for action: Action) -> Shortcut? {
-        let d = UserDefaults.standard
-        guard let data = d.data(forKey: action.defaultsKey) else { return action.defaultShortcut }
-        if data.isEmpty { return nil }
-        return try? JSONDecoder().decode(Shortcut.self, from: data)
+        Preferences.shared.shortcut(for: action) ?? action.defaultShortcut
     }
 
     nonisolated static func setShortcut(_ s: Shortcut?, for action: Action) {
-        let d = UserDefaults.standard
-        if let s, let data = try? JSONEncoder().encode(s) {
-            d.set(data, forKey: action.defaultsKey)
-        } else {
-            d.set(Data(), forKey: action.defaultsKey)   // explicit "none"
-        }
+        Preferences.shared.setShortcut(s, for: action)
     }
 
     func register(_ action: Action, handler: @escaping () -> Void) {

@@ -15,11 +15,10 @@ import Foundation
 /// present, and cleared by the three things that change the story: a
 /// successful load, a fresh download, deletion.
 enum LoadHealth {
-    private static let key = "assetLoadFailures"
     static let changed = Notification.Name("syllivraLoadHealthChanged")
 
     static var all: [String: String] {
-        UserDefaults.standard.dictionary(forKey: key) as? [String: String] ?? [:]
+        Preferences.shared.assetLoadFailures
     }
 
     static func reason(for assetID: String) -> String? { all[assetID] }
@@ -39,7 +38,7 @@ enum LoadHealth {
         var t = all
         guard t[assetID] != reason else { return }
         t[assetID] = reason
-        UserDefaults.standard.set(t, forKey: key)
+        Preferences.shared.assetLoadFailures = t
         NotificationCenter.default.post(name: changed, object: nil)
     }
 
@@ -60,7 +59,7 @@ enum LoadHealth {
     static func clear(_ assetID: String) {
         var t = all
         guard t.removeValue(forKey: assetID) != nil else { return }
-        UserDefaults.standard.set(t, forKey: key)
+        Preferences.shared.assetLoadFailures = t
         NotificationCenter.default.post(name: changed, object: nil)
     }
 }

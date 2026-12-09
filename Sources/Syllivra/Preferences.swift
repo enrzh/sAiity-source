@@ -177,6 +177,26 @@ final class Preferences: @unchecked Sendable {
         }
     }
 
+    /// Names and terms whose spelling captions protect. nil when never set.
+    var vocabulary: [String]? {
+        get { read(\.vocabulary) { $0.array(forKey: Key.vocabulary) as? [String] } }
+        set { write(\.vocabulary) { $0.set(newValue, forKey: Key.vocabulary) } }
+    }
+
+    /// "Heard → replacement" pairs, JSON-encoded. Undecodable data reads empty.
+    var vocabularyCorrections: [CaptionVocabulary.Correction] {
+        get {
+            read(\.vocabularyCorrections) {
+                $0.data(forKey: Key.vocabularyCorrections)
+                    .flatMap { try? JSONDecoder().decode([CaptionVocabulary.Correction].self, from: $0) } ?? []
+            }
+        }
+        set {
+            guard let data = try? JSONEncoder().encode(newValue) else { return }
+            write(\.vocabularyCorrections) { $0.set(data, forKey: Key.vocabularyCorrections) }
+        }
+    }
+
     // MARK: - Translation
 
     /// BCP-47 caption translation target; nil means off (the key is removed).
@@ -239,6 +259,31 @@ final class Preferences: @unchecked Sendable {
     var transcriptRetentionDays: Int {
         get { read(\.transcriptRetentionDays) { $0.integer(forKey: Key.transcriptRetentionDays) } }
         set { write(\.transcriptRetentionDays) { $0.set(newValue, forKey: Key.transcriptRetentionDays) } }
+    }
+
+    // MARK: - App state
+
+    /// The stored shortcut for an action: `.none` when the user never set one
+    /// (the action's default applies), `.some(nil)` when they cleared it.
+    /// Stored as JSON; an empty value is the explicit "none".
+    func shortcut(for action: HotKeyCenter.Action) -> Shortcut?? {
+        guard let data = defaults.data(forKey: Key.shortcut(action)) else { return .none }
+        if data.isEmpty { return .some(nil) }
+        return .some(try? JSONDecoder().decode(Shortcut.self, from: data))
+    }
+
+    func setShortcut(_ shortcut: Shortcut?, for action: HotKeyCenter.Action) {
+        if let shortcut, let data = try? JSONEncoder().encode(shortcut) {
+            defaults.set(data, forKey: Key.shortcut(action))
+        } else {
+            defaults.set(Data(), forKey: Key.shortcut(action))   // explicit "none"
+        }
+    }
+
+    /// Assets whose files are present but refused to load, by id → reason.
+    var assetLoadFailures: [String: String] {
+        get { read(\.assetLoadFailures) { $0.dictionary(forKey: Key.assetLoadFailures) as? [String: String] ?? [:] } }
+        set { write(\.assetLoadFailures) { $0.set(newValue, forKey: Key.assetLoadFailures) } }
     }
 
     // MARK: - Helpers

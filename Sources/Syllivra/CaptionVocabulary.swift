@@ -10,9 +10,6 @@ enum CaptionVocabulary {
         var id: String { heard.folding(options: [.caseInsensitive], locale: Locale(identifier: "en_US_POSIX")) }
     }
 
-    // Stored under the original key names so existing lists survive.
-    static let key = "dictationVocabulary"
-    static let correctionsKey = "dictationCorrections"
     private static let maxTerms = 50
     private static let maxLength = 64
     static let changed = Notification.Name("syllivraVocabularyChanged")
@@ -32,13 +29,33 @@ enum CaptionVocabulary {
     /// only changes through the settings UI, and every writer goes through the
     /// setter below, which refreshes the cache.
     private static var cachedTerms: [String]?
+    /// The preferences the caches above were filled from. Production only
+    /// ever has one; a test running on its own suite must not read another
+    /// suite's cached vocabulary.
+    private static var cacheOwner: ObjectIdentifier?
+
+    /// Call with `cacheLock` held.
+    private static func currentPreferences() -> Preferences {
+        let preferences = Preferences.shared
+        let owner = ObjectIdentifier(preferences)
+        if cacheOwner != owner {
+            cacheOwner = owner
+            cachedTerms = nil
+            cachedCorrections = nil
+            cachedProtectedTerms = nil
+            correctionPattern = nil
+            orderedCorrections = []
+        }
+        return preferences
+    }
 
     static var terms: [String] {
         get {
             cacheLock.lock()
             defer { cacheLock.unlock() }
+            let preferences = currentPreferences()
             if let cachedTerms { return cachedTerms }
-            guard let values = UserDefaults.standard.array(forKey: key) as? [String] else {
+            guard let values = preferences.vocabulary else {
                 return []
             }
             let normalized = normalize(values)
@@ -48,9 +65,10 @@ enum CaptionVocabulary {
         set {
             let normalized = normalize(newValue)
             cacheLock.withLock {
+                let preferences = currentPreferences()
                 cachedTerms = normalized
                 cachedProtectedTerms = nil
-                UserDefaults.standard.set(normalized, forKey: key)
+                preferences.vocabulary = normalized
             }
             NotificationCenter.default.post(name: changed, object: nil)
         }
@@ -60,18 +78,18 @@ enum CaptionVocabulary {
         get {
             cacheLock.lock()
             defer { cacheLock.unlock() }
+            let preferences = currentPreferences()
             if let cachedCorrections { return cachedCorrections }
-            let saved = UserDefaults.standard.data(forKey: correctionsKey)
-                .flatMap { try? JSONDecoder().decode([Correction].self, from: $0) } ?? []
+            let saved = preferences.vocabularyCorrections
             cacheCorrections(normalizeCorrections(saved))
             return cachedCorrections ?? []
         }
         set {
             let values = normalizeCorrections(newValue)
-            guard let data = try? JSONEncoder().encode(values) else { return }
             cacheLock.withLock {
+                let preferences = currentPreferences()
                 cacheCorrections(values)
-                UserDefaults.standard.set(data, forKey: correctionsKey)
+                preferences.vocabularyCorrections = values
             }
             NotificationCenter.default.post(name: changed, object: nil)
         }
@@ -80,6 +98,7 @@ enum CaptionVocabulary {
     private static var protectedTerms: [String] {
         cacheLock.lock()
         defer { cacheLock.unlock() }
+        _ = currentPreferences()
         let names = terms
         let replacements = corrections
         if let cachedProtectedTerms { return cachedProtectedTerms }

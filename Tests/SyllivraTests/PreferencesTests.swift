@@ -115,6 +115,48 @@ import Testing
         }
     }
 
+    @Test("vocabulary keeps its dictation-era keys and formats")
+    func vocabularyStorage() throws {
+        try withIsolatedPreferences { preferences in
+            let defaults = preferences.defaults
+            #expect(preferences.vocabulary == nil && preferences.vocabularyCorrections.isEmpty)
+            CaptionVocabulary.terms = ["Syllivra"]
+            CaptionVocabulary.corrections = [.init(heard: "silly vera", replacement: "Syllivra")]
+            #expect(defaults.array(forKey: "dictationVocabulary") as? [String] == ["Syllivra"])
+            let data = try #require(defaults.data(forKey: "dictationCorrections"))
+            #expect(try JSONDecoder().decode([CaptionVocabulary.Correction].self, from: data)
+                    == [.init(heard: "silly vera", replacement: "Syllivra")])
+        }
+    }
+
+    @Test("shortcuts are JSON per action, empty data means none, absent means the default")
+    func shortcutStorage() {
+        withIsolatedPreferences { preferences in
+            let defaults = preferences.defaults
+            #expect(preferences.shortcut(for: .toggleCaptions) == .none)
+            #expect(HotKeyCenter.shortcut(for: .toggleCaptions) == HotKeyCenter.Action.toggleCaptions.defaultShortcut)
+            HotKeyCenter.setShortcut(nil, for: .toggleCaptions)
+            #expect(defaults.data(forKey: "shortcut.toggleCaptions") == Data())
+            #expect(HotKeyCenter.shortcut(for: .toggleCaptions) == nil)
+            let custom = Shortcut(keyCode: 3, modifiers: 256)
+            HotKeyCenter.setShortcut(custom, for: .copyLastLine)
+            #expect(defaults.data(forKey: "shortcut.copyLastLine") == (try? JSONEncoder().encode(custom)))
+            #expect(HotKeyCenter.shortcut(for: .copyLastLine) == custom)
+        }
+    }
+
+    @Test("load failures are a string dictionary under assetLoadFailures")
+    func loadFailureStorage() {
+        withIsolatedPreferences { preferences in
+            #expect(LoadHealth.all.isEmpty)
+            preferences.assetLoadFailures = ["asset": "reason"]
+            #expect(preferences.defaults.dictionary(forKey: "assetLoadFailures") as? [String: String] == ["asset": "reason"])
+            #expect(LoadHealth.reason(for: "asset") == "reason")
+            LoadHealth.clear("asset")
+            #expect(LoadHealth.all.isEmpty)
+        }
+    }
+
     @Test("a test override never reaches the standard instance")
     func overrideIsTaskLocal() {
         withIsolatedPreferences { preferences in

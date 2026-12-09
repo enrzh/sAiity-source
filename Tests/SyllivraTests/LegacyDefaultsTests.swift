@@ -31,7 +31,7 @@ import Testing
 
     @Test("the cleanup never names a key the app still stores")
     func neverRemovesLiveKeys() {
-        let live: Set = [CaptionVocabulary.key, CaptionVocabulary.correctionsKey, "AppleSymbolicHotKeys"]
+        let live: Set = [Preferences.Key.vocabulary, Preferences.Key.vocabularyCorrections, "AppleSymbolicHotKeys"]
         #expect(live.isDisjoint(with: LegacyDefaults.removedKeys))
         #expect(Set(LegacyDefaults.removedKeys).count == LegacyDefaults.removedKeys.count)
     }
