@@ -197,14 +197,6 @@ extension SavedTranscriptOperationTests {
     @Test("load health uses the frozen asset, clears only on a real load, and ignores absent files")
     func loadHealthBindsFrozenSyntheticAsset() async throws {
         try await withIsolatedPreferences { _ in
-            let defaults = UserDefaults.standard
-            let keys = ["translationEngine"]
-            let previous = keys.map { ($0, defaults.object(forKey: $0)) }
-            defer {
-                for (key, value) in previous {
-                    if let value { defaults.set(value, forKey: key) } else { defaults.removeObject(forKey: key) }
-                }
-            }
             let directory = FileManager.default.temporaryDirectory
                 .appendingPathComponent("syllivra-health-\(UUID().uuidString)", isDirectory: true)
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
