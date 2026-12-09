@@ -90,68 +90,13 @@ evidence must include the successful post-run revision/fingerprint marker.
 | PRR-NATURAL-SPEECH-QUALITY | Authorized natural recordings with reviewed source and target references, provenance/licence or consent pass the expanded current policy with installed models and build-matched evidence. NOT VERIFIED. |
 | PRR-DEVICE-UPGRADE | macOS 26 and 27 Bluetooth switching, sleep/wake, ordinary editable fields, focus changes, secure fields and previous-release upgrade preserve data and give truthful recovery. NOT VERIFIED; unavailable combinations must be recorded explicitly. |
 
-## Expanded local quality policy
+## Local caption benchmark
 
-Use [quality-matrix.sh](../scripts/quality-matrix.sh),
-[verify-quality.py](../scripts/verify-quality.py),
-[benchmark_evidence.py](../scripts/benchmark_evidence.py) and the exact
-[release-quality.json](benchmarks/release-quality.json) policy. The required
-gate is one Nemotron 2240 ASR run, two untranslated Nemotron caption runs
-(1120 and 2240), and two rules-cleanup dictation runs (1120 and 2240). This is
-not every combination. Each requires five runs per fixture; dictation needs
-both preview states. Missing required runs, a failed budget, translation
-failures on a case that ran, dirty or changed source, and mismatched
-fingerprints fail the gate.
-
-The wider matrix stays in `futureTier` and does not block 2.7.0: the
-12-language reviewed-provenance contract, Whisper base, model cleanup at both
-chunk sizes, Hy-MT2, and MADLAD translation. `quality-matrix.sh` runs each of
-those cases only when its installed weights and reviewed references exist,
-then the same verifier gates it. Otherwise it logs
-`SKIP (optional future tier): <case> — <reason>`. A skip of that tier does not
-fail the release. See [the benchmark notes](benchmarks/README.md).
-
-```sh
-SAIITY_RELEASE_FIXTURES=/absolute/verified-fixtures \
-SAIITY_RELEASE_QUALITY_OUT=/absolute/evidence/current-build \
-scripts/quality-matrix.sh
-```
-
-These are instructions for the authorized validation owner, not commands run
-by this documentation worker. To include the optional model-cleanup rows, also
-set `SAIITY_DICTATION_BENCHMARK_CLEANUP_MODEL` to the basename of a nonempty
-compatible `.gguf` already in `Models/qwen`. No default substitution or
-preference read establishes that choice. Omitting it skips those rows. Corpus
-audio and references stay outside Git. Reviewed natural-speech provenance and
-`expectedTranslations` are required only for the future-tier cases that run.
-
-The runner sets `SAIITY_ASR_BENCHMARK_DIR`, `SAIITY_CAPTION_BENCHMARK_DIR`,
-`SAIITY_CAPTION_BENCHMARK_MODELS=nemotron`,
-`SAIITY_CAPTION_BENCHMARK_RUNS=5`, `SAIITY_CAPTION_BENCHMARK_REALTIME=1`,
-`SAIITY_CAPTION_BENCHMARK_WHISPER=0`, and per-case
-`SAIITY_CAPTION_BENCHMARK_CHUNK_MS`, `SAIITY_CAPTION_BENCHMARK_TRANSLATION`,
-`SAIITY_CAPTION_BENCHMARK_TARGET`, `SAIITY_DICTATION_BENCHMARK_CHUNK_MS`,
-`SAIITY_DICTATION_BENCHMARK_CLEANUP`, `SAIITY_DICTATION_BENCHMARK_TRANSLATION`
-and `SAIITY_DICTATION_BENCHMARK_TARGET`. Pipeline cases set
-`SAIITY_DICTATION_PIPELINE_BENCHMARK=1`; the other phases keep it off.
-It forces `SAIITY_BENCHMARK_INCLUDE_TEXT=0`,
-`SAIITY_CAPTION_BENCHMARK_DOWNLOAD=0` and `SAIITY_CLEANUP_BENCHMARK_DOWNLOAD=0`.
-`DEVELOPER_DIR` defaults to `/Applications/Xcode.app/Contents/Developer`.
-The constituent [model-matrix.sh](../scripts/model-matrix.sh) and
-[caption-matrix.sh](../scripts/caption-matrix.sh) remain the standalone entry points.
-
-Translated cases require each fixture's
-`expectedTranslations[target] = {"text": "reviewed target text", "reviewed": true}`.
-Source `wer`, `cer`, `missingWords` and `languagePreserved` score independent
-raw recognition, even with translation enabled. Target `translationWER`,
-`translationMissingWords` and `targetLanguagePreserved` score translated output
-against that separate reviewed reference; its UTF-8 SHA-256 is bound as
-`translationReferenceSHA256`. Untranslated cleanup additionally checks
-`outputWER`, `outputMissingWords` and `outputLanguagePreserved`. Review source
-and target references independently; generated speech or recognizer-produced
-references do not prove natural-speech quality. Exact configuration, source,
-corpus/model checksums and matching hardware/toolchain must accompany records.
-Acceptance ceilings remain targets, not measured product improvements.
+The release quality gate (`quality-matrix.sh`, `model-matrix.sh`,
+`verify-quality.py` and their policies) was removed with dictation;
+`scripts/release.sh` no longer runs an accuracy or latency gate. For a local
+caption regression run, use [caption-matrix.sh](../scripts/caption-matrix.sh)
+with [benchmark_evidence.py](../scripts/benchmark_evidence.py).
 
 ## Signed-app and device observations
 
@@ -195,26 +140,18 @@ turn taking/overlap. Speaker labels may identify turns; overlapping words cannot
 be separated. Bluetooth switching and sleep/wake require actual device checks,
 not merely a recording played through a model.
 
-Reuse `scripts/caption-matrix.sh` and the `DictationASRPerformanceTests.completePipeline`
-benchmark with these fixtures. Run both caption tiers and cleanup/translation
-off/on with installed compatible engines, sequentially. Never download a model
+Reuse `scripts/caption-matrix.sh` with these fixtures. Run both caption tiers
+and translation off/on with installed compatible engines, sequentially. Never download a model
 silently or treat synthesized fixtures as evidence of natural-speech accuracy.
 Record every unavailable combination as **not tested**, and keep device results
 separate from mocked tests, local model measurements and release publication.
 
-Automatic coverage: CI runs the release Swift tests, quality-gate self-checks,
+Automatic coverage: CI runs the release Swift tests, benchmark-evidence checks,
 builds without test hooks, verifies native resources/signatures and runs the
 signed bundle's `--selftest`. That smoke test exercises bubble presets, caption
 clear/new content, dictation waveform/result/reset and all setup trial layouts.
-`scripts/release.sh` additionally requires current, clean-source real-model
-quality reports and a successful GUI smoke test before creating the release tag.
-
-For the preliminary short-dictation product gate, use
-`scripts/quality-matrix.sh --product --help` and the separate contract in
-`docs/benchmarks/product-qualification.md`. This harness hashes the measured
-test code image and emits copied outcomes only; passing its synthetic checks
-does not certify the shipping app or visible insertion. Preserve the old
-twelve-cohort language gate. Missing natural recordings, independent semantic
+`scripts/release.sh` additionally requires a successful GUI smoke test before
+creating the release tag. Missing natural recordings, independent semantic
 review, physical/compositor observations or calibrated hardware evidence must
 remain UNVERIFIED.
 

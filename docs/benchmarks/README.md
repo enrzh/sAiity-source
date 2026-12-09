@@ -1,5 +1,10 @@
 # Local ASR fixtures
 
+The release quality gate (`quality-matrix.sh`, `model-matrix.sh`,
+`verify-quality.py`, `release-quality.json`) and the dictation pipeline
+benchmark were removed. The notes below are a historical record; the current
+entry point is `scripts/caption-matrix.sh`.
+
 ## 10 October 2026 — local PQL implementation and text timing
 
 The reviewed local source passed 728 registered Swift tests / 81 suites, with
