@@ -24,8 +24,6 @@ final class ASRBackendPool {
     private let idleEvictionDelay: Duration
     private let idleEviction = IdleEviction()
 
-    nonisolated var metricScope: ASRAdaptivePolicy.Scope { .captions }
-
     private var cachedBackend: TranscriptionBackend?
     private var unpreparedBackend: TranscriptionBackend?
     private var preparationTask: Task<Void, any Swift.Error>?
@@ -34,12 +32,11 @@ final class ASRBackendPool {
     private var prepared = false
     private var activeBackend: TranscriptionBackend?
 
+    var isPrepared: Bool { prepared }
+
     #if SYLLIVRA_TEST_HOOKS
-    var preparedForTests: Bool { prepared }
     var hasActiveLeaseForTests: Bool { activeBackend != nil }
     #endif
-
-    var isPrepared: Bool { prepared }
 
     init(makeBackend: @escaping () -> TranscriptionBackend,
          idleEvictionDelay: Duration = .seconds(300)) {
@@ -59,8 +56,7 @@ final class ASRBackendPool {
         return backend
     }
 
-    func prepare(locale: Locale,
-                 progress: @escaping @Sendable (String) -> Void) async throws {
+    func prepare(progress: @escaping @Sendable (String) -> Void) async throws {
         if let evictionTask {
             await evictionTask.value
             try Task.checkCancellation()
@@ -87,8 +83,7 @@ final class ASRBackendPool {
         let task = Task { @MainActor [weak self] in
             do {
                 try await LocalGeneration.loadModel {
-                    try await candidate.prepare(locale: locale,
-                                                progress: progress)
+                    try await candidate.prepare(progress: progress)
                 }
             } catch {
                 await candidate.release()
@@ -119,10 +114,9 @@ final class ASRBackendPool {
         }
     }
 
-    func acquire(locale: Locale,
-                 progress: @escaping @Sendable (String) -> Void) async throws -> TranscriptionBackend {
+    func acquire(progress: @escaping @Sendable (String) -> Void) async throws -> TranscriptionBackend {
         guard activeBackend == nil else { throw Error.busy }
-        try await prepare(locale: locale, progress: progress)
+        try await prepare(progress: progress)
         guard activeBackend == nil else { throw Error.busy }
         try LocalGeneration.checkDeadline()
         guard let cachedBackend, prepared else {
@@ -152,10 +146,6 @@ final class ASRBackendPool {
 
     func invalidate() async {
         preparationGeneration += 1
-        await invalidateOwnBackend()
-    }
-
-    private func invalidateOwnBackend() async {
         // An invalidation must not tear the backend out from under an active
         // lease. The active owner will return it; callers that need a full
         // unload stop the consumer before retrying.
@@ -176,11 +166,6 @@ final class ASRBackendPool {
         if let cached {
             await cached.release()
         }
-    }
-
-    func replace(with backend: TranscriptionBackend) async {
-        await invalidate()
-        unpreparedBackend = backend
     }
 
     private func scheduleIdleEviction(for backend: TranscriptionBackend) {

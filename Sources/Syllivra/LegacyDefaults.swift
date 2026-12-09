@@ -1,0 +1,34 @@
+import Foundation
+
+/// Preferences of features this build no longer has: dictation, the Whisper,
+/// Qwen and Granite recognizers, the GGUF cleanup models, and (version 2) the
+/// recognition/translation engine choice, the speech-model latency tier and
+/// the adaptive tier policy's measurements. Nothing reads them any more, but
+/// they stayed in existing users' preference files. Removed once, at launch;
+/// a raised `version` runs the removal again for installs that already ran an
+/// earlier one.
+///
+/// `dictationVocabulary` and `dictationCorrections` are deliberately absent:
+/// the caption vocabulary is still stored under those names.
+enum LegacyDefaults {
+    static let versionKey = "legacyDefaultsCleanupVersion"
+    static let version = 2
+    static let removedKeys = [
+        "cleanupModelFile", "customLLMModels", "dictationBubbleStyle", "dictationChord",
+        "dictationCleanupEnabled", "dictationEnabled", "dictationNemotronChunkMs",
+        "dictationRealtimeText", "dictationRecognizer", "dictationStreamingEngine",
+        "dictationToastFrame", "dictationTranslateTo", "dictationTranslateToMigrated",
+        "dictationTranslationEngine", "qwenModelFile", "recentDictationTranslateTargets",
+        "translateDictation", "whisperDictationLocale", "whisperDictationModel",
+        "whisperDictationSelected",
+        // Version 2: one speech model, one translation model.
+        "asrEngine", "translationEngine", "nemotronChunkMs",
+        "captionsASRRTF.1120", "captionsASRRTF.2240", "captionsASROverloaded",
+    ]
+
+    static func removeIfNeeded(from defaults: UserDefaults = .standard) {
+        guard defaults.integer(forKey: versionKey) < version else { return }
+        for key in removedKeys { defaults.removeObject(forKey: key) }
+        defaults.set(version, forKey: versionKey)
+    }
+}

@@ -38,12 +38,9 @@ final class CaptionPipeline {
     }
 
     let overlay: OverlayWindow
-    /// Each recognition path owns a warm model and leases it while feeding audio.
-    private(set) lazy var resources: CaptionSessionResources = CaptionSessionResources(makeBackend: { [weak self] in
-        let pool = self?.resources.pool
-        return CaptionPipeline.makeActiveBackend(metricScope: { [weak pool] in pool?.metricScope ?? .captions })
-    })
-    private var engine = ASREngine.effective
+    /// The recogniser stays warm between sessions and is leased while it is
+    /// fed audio.
+    private(set) var resources = CaptionSessionResources(makeBackend: { SpeechModel.makeBackend() })
 
     /// The one thing to do about the last failed start, offered in the menu.
     enum StartFailureAction: Equatable {
@@ -94,7 +91,6 @@ final class CaptionPipeline {
 
     /// Setup has the model and the permission; begin the first session.
     func startAfterSetup() {
-        ASREngine.selected = .nemotron
         if state == .idle { start() }
     }
 
@@ -150,66 +146,6 @@ final class CaptionPipeline {
         }
     }
 
-    /// Recognition is always the selected ASR engine.
-    static func makeActiveBackend(metricScope: @escaping @Sendable () -> ASRAdaptivePolicy.Scope = { .captions }) -> TranscriptionBackend {
-        let selected = ASREngine.effective
-        let metrics: @Sendable (StreamingASRMetrics) -> Void = { metrics in
-            let scope = metricScope()
-            Task { @MainActor in
-                Diagnostics.recordTiming(operation: "\(scope.rawValue).asr.rtf",
-                                         seconds: metrics.realTimeFactor,
-                                         cold: false)
-                Diagnostics.recordTiming(operation: "\(scope.rawValue).asr.backlog",
-                                         seconds: metrics.peakBacklogSeconds,
-                                         cold: false)
-                if metrics.droppedAudioSeconds > 0 {
-                    ASRAdaptivePolicy.markOverloaded(scope: scope)
-                    Diagnostics.recordTiming(operation: "\(scope.rawValue).asr.dropped",
-                                             seconds: metrics.droppedAudioSeconds,
-                                             cold: false)
-                    Diagnostics.recordFailure(
-                        operation: "\(scope.rawValue).audio",
-                        reason: String(format: "dropped %.3fs of backlog audio",
-                                       metrics.droppedAudioSeconds))
-                }
-            }
-        }
-        guard selected == .nemotron else {
-            return selected.makeBackend(onMetrics: metrics)
-        }
-
-        let preferredTier = NemotronEngine.selectedChunkMs
-        let installed = Set(NemotronEngine.availableChunkMs.filter {
-            NemotronEngine.isDownloaded(chunkMs: $0)
-        })
-        let tier = NemotronEngine.hasExplicitChunkSelection
-            ? preferredTier
-            : ASRAdaptivePolicy.chooseRuntimeTier(preferred: preferredTier,
-                                                   available: NemotronEngine.availableChunkMs,
-                                                   installed: installed,
-                                                   scope: .captions)
-        let name = String(localized: "NVIDIA Nemotron (streaming, on-device)")
-        return StreamingASRBackend(
-            name: name,
-            engine: NemotronEngine(chunkMs: tier),
-            onPerformance: { rtf, _ in
-                let scope = metricScope()
-                Task { @MainActor in
-                    ASRAdaptivePolicy.record(realTimeFactor: rtf, tier: tier, scope: scope)
-                }
-            },
-            onMetrics: metrics,
-            onBackpressure: { backlogSeconds in
-                let scope = metricScope()
-                Task { @MainActor in
-                    ASRAdaptivePolicy.markOverloaded(scope: scope)
-                    Diagnostics.recordTiming(operation: "\(scope.rawValue).asr.backpressure",
-                                             seconds: backlogSeconds,
-                                             cold: false)
-                }
-            })
-    }
-
     /// Quiesce runtime-backed models before Settings removes an incomplete
     /// selected asset. The caller has already established that no transfer is
     /// active; this is the second safety door for a model that was prewarmed
@@ -243,7 +179,9 @@ final class CaptionPipeline {
     /// callback itself runs on the capture queue; only this task touches the
     /// main-actor sentence state.
 
-    private var locale = Locale(identifier: "en-US")
+    /// The source language translation prepares for before the recogniser
+    /// has identified one.
+    private let fallbackSourceLanguage = "en-US"
     private(set) var statusLine = String(localized: "Captions off")
 
     private var showedAnyCaption = false
@@ -480,32 +418,6 @@ final class CaptionPipeline {
                                       translateTo: translation.translateTo)
     }
 
-    /// Swap engines live. Recognition restarts; capture keeps running, so no
-    /// audio is lost beyond the model-load gap.
-    private var engineTier = NemotronEngine.selectedChunkMs
-
-    func engineChanged(to new: ASREngine) {
-        // The tier is part of the engine's identity: same enum case, different
-        // tier means a different model on disk and a different backend.
-        let newTier = NemotronEngine.selectedChunkMs
-        guard new != engine || newTier != engineTier else { return }
-        engine = new
-        engineTier = newTier
-        ASREngine.selected = new
-        // `.running`, not `isActive`. `isActive` includes `.starting`, so
-        // changing engine while the first download was in flight spawned this
-        // untracked task to stop and rebuild the backend the start Task was at
-        // that moment loading into.
-        let wasRunning = state == .running
-        Task { @MainActor in
-            if state.isActive { await stopAsync() }
-            let pool = resources.pool
-            await pool.replace(with: Self.makeActiveBackend(metricScope: { [weak pool] in pool?.metricScope ?? .captions }))
-            if wasRunning, state == .idle { start() }
-            onMenuRebuild()
-        }
-    }
-
     /// "What did I miss": flash the last few closed sentences in the bubble,
     /// then hand the display back to the live caption. Recognition already
     /// holds them — sessionLines is the in-memory session record whether or
@@ -619,15 +531,14 @@ final class CaptionPipeline {
         // There is one speech engine. Missing bytes before setup is done mean
         // setup explains the download first; after setup, Start downloads
         // them and says so.
-        let chosen = ASREngine.effective
-        if chosen.needsDownload, Onboarding.needsRun, !TestHooks.autostart {
+        let needsDownload = !SpeechModel.isInstalled()
+        if needsDownload, Onboarding.needsRun, !TestHooks.autostart {
             OnboardingWindowController.shared.show(state: SettingsWindowController.state)
             return
         }
         failureAction = nil
-        if chosen.needsDownload {
-            if let asset = chosen.assetDescriptors.first(where: { $0.id == chosen.activeAssetID }),
-               let shortfall = Self.diskShortfall(for: asset, available: ModelRegistry.availableDiskBytes()) {
+        if needsDownload {
+            if let shortfall = Self.diskShortfall(for: SpeechModel.asset(), available: ModelRegistry.availableDiskBytes()) {
                 setStatus(localized: shortfall)
                 overlay.show(text: shortfall, isFinal: true)
                 failureAction = .openStorageSettings
@@ -666,11 +577,8 @@ final class CaptionPipeline {
         setStatus("Starting…")
         overlay.show(text: String(localized: "starting…"), isFinal: false)
 
-        // Frozen with the backend this session starts WITH. Engine and tier
-        // are both user-switchable mid-load, and re-reading `.effective` at
-        // the end would attribute this load's outcome — damage or health —
-        // to whichever model happens to be selected by then.
-        let asrAssetID = ASREngine.effective.activeAssetID
+        // The asset this load's outcome — damage or health — is recorded for.
+        let asrAssetID = AssetID.speech
 
         resources.startTask = Task { @MainActor [weak self] in
             guard let self else { return }
@@ -686,7 +594,7 @@ final class CaptionPipeline {
                 }
                 try Task.checkCancellation()
                 do {
-                    let acquired = try await resources.pool.acquire(locale: locale) { [weak self] msg in
+                    let acquired = try await resources.pool.acquire { [weak self] msg in
                         Task { @MainActor [weak self] in
                             guard let self, self.state == .starting else { return }
                             self.setStatus(localized: msg)
@@ -992,8 +900,7 @@ final class CaptionPipeline {
         resources.speakerPreparation?.cancel()
         await resources.speakerPreparation?.value
         await resources.speakerTracker?.stop()
-        let pool = resources.pool
-        await pool.replace(with: Self.makeActiveBackend(metricScope: { [weak pool] in pool?.metricScope ?? .captions }))
+        await resources.pool.invalidate()
         await translation.unloadTranslator(reason: "model deletion")
     }
 
@@ -1293,7 +1200,7 @@ final class CaptionPipeline {
 
 extension CaptionPipeline: TranslationCoordinatorHost {
     var captionState: CaptionSessionState { state }
-    var preparationSourceLanguage: String { detectedLanguage ?? locale.identifier(.bcp47) }
+    var preparationSourceLanguage: String { detectedLanguage ?? fallbackSourceLanguage }
     var liveDisplay: CaptionDisplayLifecycle { displayLifecycle }
     var liveSentenceText: String { sentence.liveText }
     func translationStatus(_ text: String.LocalizationValue) { setStatus(text) }

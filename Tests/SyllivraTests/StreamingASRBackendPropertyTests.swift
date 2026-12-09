@@ -400,7 +400,7 @@ func psCheckOrderAndUniqueness(_ samples: [Float], _ label: String) throws {
 func psMakeBackend(_ engine: PSEngine, metrics: PSMetricsLog? = nil) async throws -> StreamingASRBackend {
     let backend = StreamingASRBackend(name: "prop", engine: engine,
                                       onMetrics: metrics.map { log in { log.append($0) } })
-    try await backend.prepare(locale: Locale(identifier: "en")) { _ in }
+    try await backend.prepare { _ in }
     return backend
 }
 

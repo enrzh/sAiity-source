@@ -11,9 +11,9 @@ import Testing
 struct CaptionLiveTranslationPropertyTests {
     typealias Request = CaptionLiveTranslation.Request
 
-    static func request(_ text: String, sentence: Int, engine: TranslationEngine = .madlad) -> Request {
+    static func request(_ text: String, sentence: Int) -> Request {
         Request(text: text, sentenceID: sentence, sessionGeneration: 1, translatorGeneration: 1,
-                source: "en", target: "de", engine: engine)
+                source: "en", target: "de")
     }
 
     /// Deterministic form of the race the random schedules hit: the preview

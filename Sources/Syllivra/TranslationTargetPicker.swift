@@ -24,10 +24,6 @@ struct TranslationTargetPicker: View {
     }
     private var available: [AppLanguage] { matches.filter { supported.contains($0.code) } }
 
-    private var engine: TranslationEngine {
-        TranslationEngine.visibleSelection(state.translationEngine) ?? .recommended
-    }
-
     init(state: AppState,
          target: Binding<String?>,
          title: LocalizedStringKey = "Translate captions to") {
@@ -73,9 +69,8 @@ struct TranslationTargetPicker: View {
                 list
             }
         }
-        // The task identity cancels stale work when the engine changes. The
-        // capability lookup itself is synchronous static metadata.
-        .task(id: engine.rawValue) { loadSupported() }
+        // The capability lookup is synchronous static metadata.
+        .task { loadSupported() }
     }
 
     private var list: some View {
@@ -115,7 +110,7 @@ struct TranslationTargetPicker: View {
 
     private func loadSupported() {
         loading = true
-        supported = LanguageCatalog.supportedCodes(for: engine)
+        supported = TranslationModel.canonicalCodes
         loading = false
     }
 }

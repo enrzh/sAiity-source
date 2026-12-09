@@ -462,7 +462,7 @@ struct CaptionASRPerformanceTests {
                             "physicalMemoryBytes": MemoryPolicy.physicalFootprint()])
             }
             let prepareStart = ContinuousClock.now
-            try await backend.prepare(locale: Locale(identifier: "auto")) { _ in }
+            try await backend.prepare { _ in }
             try record(try await coldPrepare().merging(
                 ["model": model,
                  "phase": "cold_prepare",
@@ -492,11 +492,11 @@ struct CaptionASRPerformanceTests {
         let inputs = try fixtures(in: URL(fileURLWithPath: path, isDirectory: true))
         let configuration = try Self.benchmarkConfiguration(profile: "captions")
         let chunkMs = try #require(configuration["chunkMs"] as? Int)
-        guard NemotronEngine.availableChunkMs.contains(chunkMs) else {
-            throw BenchmarkError("Unsupported Nemotron chunk tier: \(chunkMs)")
+        guard chunkMs == SpeechModel.chunkMs else {
+            throw BenchmarkError("Unsupported Nemotron chunk size: \(chunkMs); the app ships \(SpeechModel.chunkMs) ms")
         }
-        let directory = NemotronEngine.variantDirectory(chunkMs: chunkMs)
-        for name in NemotronEngine.requiredRuntimeFiles {
+        let directory = SpeechModel.directory()
+        for name in SpeechModel.requiredRuntimeFiles {
             guard FileManager.default.fileExists(atPath: directory.appendingPathComponent(name).path) else {
                 throw BenchmarkError("Missing installed Nemotron \(chunkMs) asset: \(name)")
             }
@@ -517,8 +517,8 @@ struct CaptionASRPerformanceTests {
     static func benchmarkConfiguration(profile: String, environment env: [String: String] = ProcessInfo.processInfo.environment) throws -> [String: Any] {
         guard profile == "captions" else { throw BenchmarkError("Unsupported benchmark profile") }
         let prefix = "SYLLIVRA_CAPTION_BENCHMARK_"
-        guard let chunk = Int(env[prefix + "CHUNK_MS"] ?? "2240"),
-              [1120, 2240].contains(chunk),
+        guard let chunk = Int(env[prefix + "CHUNK_MS"] ?? "\(SpeechModel.chunkMs)"),
+              chunk == SpeechModel.chunkMs,
               let runs = Int(env[prefix + "RUNS"] ?? "3"),
               (1...10).contains(runs), ["0", "1"].contains(env[prefix + "REALTIME"] ?? "1") else {
             throw BenchmarkError("Unsupported benchmark tier, runs or realtime setting")
@@ -704,7 +704,7 @@ struct CaptionASRPerformanceTests {
         #expect(translated["translation"] as? String == "madlad")
         #expect(translated["target"] as? String == "en")
         let caption = try Self.benchmarkConfiguration(profile: "captions", environment: [:])
-        #expect(caption["chunkMs"] as? Int == 2240)
+        #expect(caption["chunkMs"] as? Int == 1120)
         #expect(caption["runs"] as? Int == 3)
         #expect(caption["realtime"] as? Bool == true)
         #expect(caption["cleanupModel"] is NSNull)

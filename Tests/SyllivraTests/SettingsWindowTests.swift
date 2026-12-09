@@ -55,8 +55,8 @@ extension SavedTranscriptOperationTests.SettingsWindowTests {
         session.releaseModels = { releases += 1 }
         let asset = ModelAsset(id: "test.busy", family: .translation, title: "Synthetic", detail: "",
             recommended: false, licence: nil, advertisedBytes: 4,
-            storage: .directory(directory, markers: ["model.bin"]),
-            removal: .remove(directory), use: .never, install: nil)
+            directory: directory, markers: ["model.bin"],
+            install: nil)
         let state = AppState()
         await state.delete(asset, prepareForCleanup: { false })
         #expect(FileManager.default.fileExists(atPath: file.path))
@@ -74,11 +74,6 @@ extension SavedTranscriptOperationTests.SettingsWindowTests {
             try Data("fake".utf8).write(to: file)
             defer { try? FileManager.default.removeItem(at: directory) }
 
-            let defaults = UserDefaults.standard
-            // Only what is still read from the standard domain; the rest runs on
-            // a private preferences suite.
-            let keys = ["asrEngine", "translationEngine"]
-            let previous = keys.map { ($0, defaults.object(forKey: $0)) }
             let session = CaptionSession.shared
             let previousRelease = session.releaseModels
             let previousState = session.state
@@ -88,7 +83,6 @@ extension SavedTranscriptOperationTests.SettingsWindowTests {
                 session.releaseModels = previousRelease
                 session.publish(previousState)
                 session.setRemovingModels(wasRemoving)
-                for (key, value) in previous { defaults.set(value, forKey: key) }
             }
             session.publish(.idle)
             let state = AppState()
@@ -102,20 +96,15 @@ extension SavedTranscriptOperationTests.SettingsWindowTests {
                 releaseEntered = true
                 events.append("release-enter")
                 for await _ in gate.stream { break }
+                // Nothing is unlinked while the release is still running.
+                #expect(FileManager.default.fileExists(atPath: file.path))
                 releaseFinished = true
                 events.append("release-exit")
             }
             let asset = ModelAsset(id: "test.old-warm.\(UUID().uuidString)", family: .translation,
                 title: "Synthetic old warm owner", detail: "", recommended: false, licence: nil,
-                advertisedBytes: 4, storage: .directory(directory, markers: ["model.bin"]),
-                removal: .remove(directory), use: .never, install: nil,
-                unload: {
-                    MainActor.assumeIsolated {
-                        #expect(releaseFinished && session.isRemovingModels)
-                        #expect(FileManager.default.fileExists(atPath: file.path))
-                        events.append("unlink-boundary")
-                    }
-                })
+                advertisedBytes: 4, directory: directory, markers: ["model.bin"],
+                install: nil)
             let deletion = Task { @MainActor in await state.delete(asset); deleteFinished = true }
             let deadline = ContinuousClock.now + .seconds(2)
             while !releaseEntered, !deleteFinished, ContinuousClock.now < deadline { await Task.yield() }
@@ -128,7 +117,8 @@ extension SavedTranscriptOperationTests.SettingsWindowTests {
             gate.continuation.yield(())
             gate.continuation.finish()
             await deletion.value
-            #expect(events == ["release-enter", "release-exit", "unlink-boundary"])
+            #expect(releaseFinished)
+            #expect(events == ["release-enter", "release-exit"])
             #expect(state.modelError == nil)
             #expect(!FileManager.default.fileExists(atPath: file.path))
             #expect(!session.isRemovingModels)
@@ -225,9 +215,8 @@ extension SavedTranscriptOperationTests {
             let id = "test.health.\(UUID().uuidString)"
             let asset = ModelAsset(id: id, family: .translation, title: "Synthetic translation fixture", detail: "",
                 recommended: false, licence: nil, advertisedBytes: 4,
-                storage: .directory(directory, markers: ["model.safetensors"]),
-                removal: .remove(directory), use: .never, install: nil)
-            TranslationEngine.selected = .madlad
+                directory: directory, markers: ["model.safetensors"],
+                install: nil)
             try await LoadHealth.$assetsForTests.withValue([asset]) {
                 let otherHealth = LoadHealth.all
                 var calls = 0
@@ -235,7 +224,6 @@ extension SavedTranscriptOperationTests {
                     let _: Int = try await LocalGeneration.loadModel(assetID: id, {
                         calls += 1
                         await Task.yield()
-                        TranslationEngine.selected = nil // An asset selected later must not inherit this failure.
                         throw CocoaError(.fileReadCorruptFile)
                     }, onTiming: { _ in })
                     Issue.record("synthetic loader failure became success")
@@ -322,7 +310,7 @@ extension SavedTranscriptOperationTests {
     @Test("known model load failures offer repair even when installed bytes remain")
     func installedModelFailureNeedsRepair() throws {
         let state = AppState()
-        let asset = try #require(ASREngine.nemotron.assetDescriptors.first)
+        let asset = SpeechModel.asset()
         let installed = AssetStatus(asset: asset, isInstalled: true, isPartial: false, bytesOnDisk: 100)
         state.loadFailures[asset.id] = nil
         #expect(!state.needsModelRepair(installed))
@@ -381,13 +369,13 @@ extension SavedTranscriptOperationTests {
         let partial = ModelAsset(
             id: "test.partial", family: .translation, title: "Partial", detail: "",
             recommended: false, licence: nil, advertisedBytes: nil,
-            storage: .directory(partialURL, markers: ["weights.bin"]),
-            removal: .remove(partialURL), use: .never, install: nil)
+            directory: partialURL, markers: ["weights.bin"],
+            install: nil)
         let complete = ModelAsset(
             id: "test.complete", family: .translation, title: "Complete", detail: "",
             recommended: false, licence: nil, advertisedBytes: nil,
-            storage: .directory(completeURL, markers: ["weights.bin"]),
-            removal: .remove(completeURL), use: .never, install: nil)
+            directory: completeURL, markers: ["weights.bin"],
+            install: nil)
         try Data(repeating: 1, count: 2048)
             .write(to: partialURL.appendingPathComponent("weights.part"))
         try Data(repeating: 2, count: 16)
@@ -400,24 +388,6 @@ extension SavedTranscriptOperationTests {
         #expect(freed == 2048)
         #expect(!FileManager.default.fileExists(atPath: partialURL.path))
         #expect(FileManager.default.fileExists(atPath: completeURL.path))
-    }
-
-    @Test("legacy translation selections fall back to MADLAD")
-    func legacySelectionDoesNotRemainInVisiblePicker() {
-        let defaults = UserDefaults.standard
-        let keys = ["translationEngine"]
-        let snapshot = keys.map { ($0, defaults.object(forKey: $0)) }
-        defer {
-            snapshot.forEach { key, value in
-                if let value { defaults.set(value, forKey: key) }
-                else { defaults.removeObject(forKey: key) }
-            }
-        }
-        for legacy in ["hyMT2", "translateGemma", "qwen"] {
-            defaults.set(legacy, forKey: "translationEngine")
-            #expect(TranslationEngine.visibleSelection(TranslationEngine.selected) == nil)
-            #expect(TranslationEngine.effective == .madlad)
-        }
     }
 
     @Test("an explicitly requested translation target wins over the captions target")
@@ -450,19 +420,9 @@ extension SavedTranscriptOperationTests {
                 recommended: false,
                 licence: nil,
                 advertisedBytes: nil,
-                storage: .directory(directory, markers: []),
-                removal: .remove(directory),
-                use: .never,
+                directory: directory,
+                markers: [],
                 install: nil)
-            let defaults = UserDefaults.standard
-            let keys = ["asrEngine"]
-            let snapshot = keys.map { ($0, defaults.object(forKey: $0)) }
-            defer {
-                snapshot.forEach { key, value in
-                    if let value { defaults.set(value, forKey: key) }
-                    else { defaults.removeObject(forKey: key) }
-                }
-            }
             let state = AppState()
             var released = 0
             let previousRelease = CaptionSession.shared.releaseModels
@@ -493,7 +453,7 @@ extension SavedTranscriptOperationTests {
     @Test("settings uses the navigation shell")
     func settingsUsesNavigationShell() {
         let defaults = UserDefaults.standard
-        let keys = ["asrEngine", "translateTo", "captionStyle"]
+        let keys = ["translateTo", "captionStyle"]
         let snapshot = keys.map { ($0, defaults.object(forKey: $0)) }
         defer {
             snapshot.forEach { key, value in

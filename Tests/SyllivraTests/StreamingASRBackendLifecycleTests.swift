@@ -24,7 +24,7 @@ struct StreamingASRBackendLifecycleTests {
         let backend = StreamingASRBackend(name: "accounting", engine: engine,
                                           onPerformance: { rtf, _ in performance.append(rtf) },
                                           onMetrics: { metrics.append($0) })
-        try await backend.prepare(locale: Locale(identifier: "en")) { _ in }
+        try await backend.prepare { _ in }
         return backend
     }
 
@@ -168,7 +168,7 @@ struct StreamingASRBackendLifecycleTests {
 
         func run(started: Bool) async throws -> Double {
             let backend = StreamingASRBackend(name: "bench", engine: NoOpEngine())
-            try await backend.prepare(locale: Locale(identifier: "en")) { _ in }
+            try await backend.prepare { _ in }
             if started { try await backend.start { _ in } }
             let clock = ContinuousClock()
             let elapsed = clock.measure {

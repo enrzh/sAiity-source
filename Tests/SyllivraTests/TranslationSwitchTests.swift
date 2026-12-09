@@ -3,33 +3,10 @@ import Testing
 
 @testable import Syllivra
 
-@Suite struct SettingsStateHonestyTests {
-    @Test("recommended recognition is selected only when its weights are on disk")
-    func recommendedRecognitionStaysUnsetUntilInstalled() {
-        let missing = SettingsStateHonesty.reconcile(
-            recognition: nil,
-            recommendedRecognitionInstalled: false)
-        #expect(missing.recognition == nil)
-
-        let installed = SettingsStateHonesty.reconcile(
-            recognition: nil,
-            recommendedRecognitionInstalled: true)
-        #expect(installed.recognition == ASREngine.recommended)
-    }
-}
-
 @MainActor
-@Suite(.serialized) struct SettingsStateHonestyAppStateTests {
-    /// The recognition engine is still read from the standard domain, so it
-    /// is saved and restored there; everything else runs on a private suite.
+@Suite(.serialized) struct TranslationSwitchTests {
+    /// Runs on a private preferences suite.
     private static func withStoredSettings(showTranslation: Bool, _ body: () -> Void) {
-        let defaults = UserDefaults.standard
-        let savedEngine = defaults.object(forKey: "asrEngine")
-        defer {
-            if let savedEngine { defaults.set(savedEngine, forKey: "asrEngine") }
-            else { defaults.removeObject(forKey: "asrEngine") }
-        }
-        defaults.removeObject(forKey: "asrEngine")
         withIsolatedPreferences { _ in
             var style = CaptionStyle()
             style.showTranslation = showTranslation
@@ -42,12 +19,6 @@ import Testing
     func freshStateKeepsShowTranslation() {
         Self.withStoredSettings(showTranslation: true) {
             let state = AppState()
-            if ASREngine.recommended.needsDownload {
-                #expect(state.engine == nil)
-            } else {
-                #expect(state.engine == ASREngine.recommended)
-                #expect(ASREngine.selected == ASREngine.recommended)
-            }
             #expect(state.style.showTranslation)
             #expect(CaptionStyle.current.showTranslation)
         }

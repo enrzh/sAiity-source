@@ -46,11 +46,8 @@ final class StatusMenu: NSObject, NSMenuDelegate {
                 NSWorkspace.shared.open(url)
             }
         case .redownloadSpeechModel:
-            let asset = ASREngine.effective.assetDescriptors.first { $0.id == ASREngine.effective.activeAssetID }
             captions.failureAction = nil
-            if let asset {
-                Task { @MainActor in await SettingsWindowController.state.redownload(asset) }
-            }
+            Task { @MainActor in await SettingsWindowController.state.redownload(SpeechModel.asset()) }
         case nil:
             break
         }

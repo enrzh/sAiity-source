@@ -64,7 +64,7 @@ enum MADLADLanguages {
 
     /// BCP-47 spellings the app or macOS may hand us that MADLAD spells its own
     /// way. Everything else is resolved by the fallback ladder in
-    /// `MADLADLanguageProvider.nativeCode(for:)`.
+    /// `TranslationModel.nativeCode(for:)`.
     ///
     /// `zh-Hans` is the one that mattered: it is what the app persisted and what
     /// Apple's framework uses, MADLAD has no such token, and the tokenizer threw

@@ -21,47 +21,6 @@ struct DownloadProgress: Sendable {
 
 typealias ProgressSink = @Sendable (DownloadProgress) -> Void
 
-/// How an asset's bytes are laid out, and how "finished" is told from "started".
-enum AssetStorage: Sendable {
-    /// A directory we own. `markers` are paths relative to it that must ALL be
-    /// present for the download to count as complete. Anything less is a
-    /// partial download — which is a third state, not a synonym for missing.
-    case directory(URL, markers: [String])
-}
-
-/// What removing an asset actually means.
-///
-/// A closed enum rather than a `canDelete: Bool`, because two of these assets
-/// genuinely cannot be removed by any app — the Speech and Translation
-/// frameworks expose no uninstall API. Modelling that as a Bool is how the UI
-/// ended up with a Delete button wired to a guard that could never pass.
-enum AssetRemoval: Sendable {
-    case remove(URL)
-}
-
-/// When deleting would pull the rug out from under a running session.
-enum AssetUse: Sendable {
-    case never
-    case captionSpeakers
-    /// One latency tier of the Nemotron model. Only the selected tier counts as
-    /// in use — the other is just bytes that can be deleted freely.
-    case whenNemotronTier(chunkMs: Int)
-    case whenTranslator(TranslationEngine)
-
-    /// True when this asset is the one currently selected to do its job.
-    var isSelected: Bool {
-        switch self {
-        case .captionSpeakers: return CaptionSpeakerTracker.enabled
-        case .never:
-            return false
-        case .whenNemotronTier(let ms):
-            return (ASREngine.selected == .nemotron && NemotronEngine.selectedChunkMs == ms)
-        case .whenTranslator(let t):
-            return TranslationEngine.selected == t
-        }
-    }
-}
-
 /// One downloadable thing, described once so every surface agrees about it.
 struct ModelAsset: Identifiable, Sendable {
     enum Family: Int, Sendable, Comparable {
@@ -90,28 +49,24 @@ struct ModelAsset: Identifiable, Sendable {
     let licence: String?
     /// What we tell the user before downloading. Nil when genuinely unknown.
     let advertisedBytes: Int64?
-    let storage: AssetStorage
-    let removal: AssetRemoval
-    let use: AssetUse
+    /// A directory we own: the unit to measure and delete.
+    let directory: URL
+    /// Paths relative to `directory` that must ALL be present for the
+    /// download to count as complete. Anything less is a partial download —
+    /// which is a third state, not a synonym for missing.
+    let markers: [String]
 
     /// Nil for an asset the app cannot install itself. Every asset in the
     /// current catalogue has an installer.
     let install: (@Sendable (@escaping ProgressSink) async throws -> Void)?
-    /// Run by `ModelRegistry.remove` before it unlinks anything, for an asset
-    /// whose runtime can be resident in memory.
-    ///
-    /// Synchronous because removal is: Settings calls it from a button handler,
-    /// and making it `async` to await an unload would have rippled through every
-    /// call site. What it still has to guarantee is that no *later* caller can
-    /// reach a model whose bytes are on their way out — unlinking a file a
-    /// resident CoreML model still has mapped frees nothing, and would leave the
-    /// app holding hundreds of megabytes of a model the user just deleted.
-    var unload: (@Sendable () -> Void)? = nil
-    /// The entries directly inside the storage directory that belong to this
-    /// asset. Nil means the whole directory does. Anything else found there is
-    /// listed as old model files — the way a file an earlier release needed
-    /// (and this one never opens) gets back to the user.
+    /// The entries directly inside `directory` that belong to this asset. Nil
+    /// means the whole directory does. Anything else found there is listed as
+    /// old model files — the way a file an earlier release needed (and this
+    /// one never opens) gets back to the user.
     var ownedEntries: [String]? = nil
+    /// True when this asset is what its feature runs right now; the Models
+    /// page badges it "In use".
+    var isInUse: @Sendable () -> Bool = { false }
 }
 
 /// An asset plus what is actually on disk right now.
@@ -199,34 +154,26 @@ enum ModelRegistry {
     // MARK: - The catalogue
 
     static func assets() -> [ModelAsset] {
-        ASREngine.allCases.flatMap(\.assetDescriptors)
-            + TranslationEngine.userSelectableCases.flatMap(\.assetDescriptors)
-            + [CaptionSpeakerTracker.asset]
+        [SpeechModel.asset(), TranslationModel.asset, CaptionSpeakerTracker.asset]
     }
 
     /// Fast readiness check for failure bookkeeping. It deliberately avoids
     /// measuring the model tree or the entire models root.
     static func isInstalled(_ asset: ModelAsset) -> Bool {
-        switch asset.storage {
-        case .directory(let dir, let markers):
-            return markers.allSatisfy {
-                FileManager.default.fileExists(atPath: dir.appendingPathComponent($0).path)
-            }
+        asset.markers.allSatisfy {
+            FileManager.default.fileExists(atPath: asset.directory.appendingPathComponent($0).path)
         }
     }
 
     static func status(of asset: ModelAsset) -> AssetStatus {
-        switch asset.storage {
-        case .directory(let dir, _):
-            // Only what the asset owns: an obsolete file beside it is counted
-            // once, as old model files, not twice.
-            let bytes = asset.ownedEntries.map { entries in
-                entries.reduce(0) { $0 + entryBytes(dir.appendingPathComponent($1)) }
-            } ?? byteSize(of: dir)
-            let complete = isInstalled(asset)
-            return AssetStatus(asset: asset, isInstalled: complete,
-                               isPartial: !complete && bytes > 0, bytesOnDisk: bytes)
-        }
+        // Only what the asset owns: an obsolete file beside it is counted
+        // once, as old model files, not twice.
+        let bytes = asset.ownedEntries.map { entries in
+            entries.reduce(0) { $0 + entryBytes(asset.directory.appendingPathComponent($1)) }
+        } ?? byteSize(of: asset.directory)
+        let complete = isInstalled(asset)
+        return AssetStatus(asset: asset, isInstalled: complete,
+                           isPartial: !complete && bytes > 0, bytesOnDisk: bytes)
     }
 
     static func snapshot() -> [AssetStatus] {
@@ -251,11 +198,7 @@ enum ModelRegistry {
     private static func ownership(of assets: [ModelAsset], in root: URL) -> [Ownership] {
         let base = root.standardizedFileURL.pathComponents
         return assets.compactMap { asset in
-            let url: URL
-            switch asset.storage {
-            case .directory(let u, _): url = u
-            }
-            let parts = url.standardizedFileURL.pathComponents
+            let parts = asset.directory.standardizedFileURL.pathComponents
             guard parts.count > base.count, Array(parts.prefix(base.count)) == base else { return nil }
             return Ownership(directory: Array(parts.dropFirst(base.count)), entries: asset.ownedEntries)
         }
@@ -370,11 +313,10 @@ enum ModelRegistry {
 
     @discardableResult
     static func remove(_ asset: ModelAsset) -> Bool {
-        guard case .remove(let url) = asset.removal else { return false }
-        // First, and for the reason on `ModelAsset.unload`: unlinking a file a
-        // resident CoreML model still has mapped frees nothing, and leaves the
-        // app holding hundreds of megabytes of a model the user just deleted.
-        asset.unload?()
+        let url = asset.directory
+        // Resident models were released by the caller (`AppState.delete`
+        // quiesces the caption session first): unlinking a file a resident
+        // CoreML model still has mapped frees nothing.
         // Whatever damage was recorded belonged to the files now leaving.
         LoadHealth.clear(asset.id)
         // Resume state goes with the asset it belongs to. Deleting a model

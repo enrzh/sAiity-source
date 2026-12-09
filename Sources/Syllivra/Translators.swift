@@ -79,7 +79,7 @@ final class MADLADTranslator: Translating, @unchecked Sendable {
         // MADLAD wants its own spelling of the language, not BCP-47 — the
         // tokenizer looks up a literal `<2xx>` token and throws on anything
         // else. Resolve before loading 1.86 GB for a target we cannot use.
-        guard let native = MADLADLanguageProvider.nativeCode(for: target) else {
+        guard let native = TranslationModel.nativeCode(for: target) else {
             throw TranslationEngineError.notAvailable(
                 String(localized: "Translation into \(AppLanguage(code: target).displayName) is not available."))
         }
@@ -173,7 +173,7 @@ final class MADLADTranslator: Translating, @unchecked Sendable {
     }
 
     func translate(_ text: String, from source: String, to target: String) async throws -> String? {
-        guard let t = translator, let native = MADLADLanguageProvider.nativeCode(for: target) else {
+        guard let t = translator, let native = TranslationModel.nativeCode(for: target) else {
             return nil
         }
         // MADLAD infers the source language itself; only the target is given,
@@ -207,7 +207,7 @@ final class MADLADTranslator: Translating, @unchecked Sendable {
     /// same regions one by one.
     func translateRegions(_ regions: [TranslationRegion], to target: String) async throws -> [String]? {
         guard let t = translator,
-              let native = MADLADLanguageProvider.nativeCode(for: target),
+              let native = TranslationModel.nativeCode(for: target),
               let prompt = TranslationBatchMarkers.encode(regions) else { return nil }
         // A throw propagates for the same reason as in `translate`: a framing
         // miss is nil and stays nil, but a native failure must not look like

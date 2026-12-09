@@ -71,7 +71,7 @@ protocol TranscriptionBackend: AnyObject, Sendable {
     var inputFormat: AVAudioFormat? { get async }
 
     /// Download/allocate models. May take a while on first run.
-    func prepare(locale: Locale, progress: @escaping @Sendable (String) -> Void) async throws
+    func prepare(progress: @escaping @Sendable (String) -> Void) async throws
 
     /// Begin streaming. `onChunk` is called on an arbitrary task.
     func start(onChunk: @escaping @Sendable (TranscriptChunk) -> Void) async throws

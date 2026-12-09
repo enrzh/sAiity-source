@@ -629,13 +629,13 @@ extension SavedTranscriptOperationTests {
             let asset = ModelAsset(
                 id: "test.retranslate.delete", family: .translation, title: "Translator",
                 detail: "", recommended: false, licence: nil, advertisedBytes: nil,
-                storage: .directory(installed, markers: ["weights.bin"]),
-                removal: .remove(installed), use: .never, install: nil)
+                directory: installed, markers: ["weights.bin"],
+                install: nil)
             let partialAsset = ModelAsset(
                 id: "test.retranslate.partial", family: .translation, title: "Interrupted",
                 detail: "", recommended: false, licence: nil, advertisedBytes: nil,
-                storage: .directory(partial, markers: ["weights.part"]),
-                removal: .remove(partial), use: .never, install: nil)
+                directory: partial, markers: ["weights.part"],
+                install: nil)
 
             let expected = "Translating a saved transcript — wait for that to finish, or cancel it"
             let state = AppState()

@@ -75,34 +75,11 @@ struct CaptionsView: View {
             ForEach(permissions.missingForCaptions()) { permission in
                 PermissionRow(permission: permission, status: permissions.status(permission))
             }
-            Picker(selection: $state.nemotronTier) {
-                Text("Balanced").tag(2240)
-                Text("Realtime").tag(1120)
-            } label: {
-                Text("Update speed")
-                Text(state.nemotronTier == 1120
-                     ? "Words appear while someone is still speaking. Uses more power."
-                     : "Updates every couple of seconds. Uses less power.")
-            }
-            ForEach(recognitionAssets, id: \.id) { asset in
-                RequiredModelRow(state: state, asset: asset)
-            }
-        }
-    }
-
-    /// There is one speech engine, so its row shows even before anything is
-    /// downloaded or selected.
-    private var recognitionAssets: [ModelAsset] {
-        ASREngine.nemotron.assetDescriptors.filter {
-            $0.id == AssetID.nemotron(chunkMs: state.nemotronTier)
+            RequiredModelRow(state: state, asset: SpeechModel.asset())
         }
     }
 
     // MARK: Translation
-
-    private var translationEngine: TranslationEngine {
-        state.translationEngine ?? .recommended
-    }
 
     private var showsTranslation: Binding<Bool> {
         Binding(get: { state.style.showTranslation },
@@ -122,10 +99,7 @@ struct CaptionsView: View {
                 state.showTranslationPicker = true
             }
             if state.translateTo != nil {
-                if let id = translationEngine.activeAssetID,
-                   let asset = translationEngine.assetDescriptors.first(where: { $0.id == id }) {
-                    RequiredModelRow(state: state, asset: asset)
-                }
+                RequiredModelRow(state: state, asset: TranslationModel.asset)
                 Picker(selection: $state.translationTiming) {
                     ForEach(TranslationTiming.allCases, id: \.self) { timing in
                         Text(timing.displayName).tag(timing)

@@ -4,12 +4,11 @@ import Foundation
 @MainActor
 final class TranslationRuntime {
     var active: (any Translating)?
-    var engine: TranslationEngine?
     var preparedTarget: String?
     var ready = false
-    /// Engines written off for this app session. In memory on purpose: a new
-    /// build or a repaired model gets a fresh chance.
-    var quarantined: Set<TranslationEngine> = []
+    /// The translator was written off for this app session. In memory on
+    /// purpose: a new build or a repaired model gets a fresh chance.
+    var quarantined = false
     var failureBudget = TranslationFailureBudget()
     let gate = TranslationInferenceGate()
     let idleEviction = IdleEviction()
@@ -21,7 +20,7 @@ final class TranslationRuntime {
     func beginUse() { users += 1 }
 
     func retargetPreparedModel(to target: String) -> Bool {
-        guard ready, active != nil, let engine, engine.languages.nativeCode(for: target) != nil else { return false }
+        guard ready, active != nil, TranslationModel.nativeCode(for: target) != nil else { return false }
         preparedTarget = target
         return true
     }
@@ -44,7 +43,6 @@ final class TranslationRuntime {
     func take() -> (any Translating)? {
         let outgoing = active
         active = nil
-        engine = nil
         preparedTarget = nil
         ready = false
         return outgoing

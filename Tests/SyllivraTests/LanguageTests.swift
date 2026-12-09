@@ -15,17 +15,17 @@ struct LanguageTests {
         // tokenizer, which has only `<2zh>` and threw `unsupportedLanguage`.
         // A `try?` swallowed the throw, so Chinese never translated and nothing
         // ever said why.
-        #expect(MADLADLanguageProvider.nativeCode(for: "zh-Hans") == "zh")
-        #expect(MADLADLanguageProvider.nativeCode(for: "zh-Hans") != "zh-Hans")
-        #expect(MADLADLanguageProvider.nativeCode(for: "zh-Hant") == "zh_Hant")
-        #expect(MADLADLanguageProvider.nativeCode(for: "zh-TW") == "zh_Hant")
+        #expect(TranslationModel.nativeCode(for: "zh-Hans") == "zh")
+        #expect(TranslationModel.nativeCode(for: "zh-Hans") != "zh-Hans")
+        #expect(TranslationModel.nativeCode(for: "zh-Hant") == "zh_Hant")
+        #expect(TranslationModel.nativeCode(for: "zh-TW") == "zh_Hant")
     }
 
     @Test("MADLAD codes never contain a hyphen")
     func nativeCodesUseTheModelsSpelling() {
         // The tokenizer matches a literal `<2xx>`; a hyphen is always a miss.
         for lang in LanguageCatalog.all {
-            guard let native = MADLADLanguageProvider.nativeCode(for: lang.code) else { continue }
+            guard let native = TranslationModel.nativeCode(for: lang.code) else { continue }
             #expect(!native.contains("-"), "\(lang.code) → \(native) has a hyphen")
             #expect(MADLADLanguages.tokens.contains(native),
                     "\(lang.code) → \(native) is not a real MADLAD token")
@@ -41,10 +41,10 @@ struct LanguageTests {
                       "ja": "Japanese", "ko": "Korean", "th": "Thai", "vi": "Vietnamese",
                       "hi": "Hindi", "bn": "Bengali", "ur": "Urdu", "fa": "Persian",
                       "km": "Khmer", "ta": "Tamil", "te": "Telugu"]
-        let madlad = await MADLADLanguageProvider.supportedCanonicalCodes()
+        let madlad = TranslationModel.canonicalCodes
         for (code, name) in wanted {
             #expect(madlad.contains(code), "MADLAD cannot reach \(name)")
-            #expect(MADLADLanguageProvider.nativeCode(for: code) != nil, "\(name) does not resolve")
+            #expect(TranslationModel.nativeCode(for: code) != nil, "\(name) does not resolve")
             #expect(LanguageCatalog.all.contains { $0.code == code },
                     "\(name) is not offered in the picker")
         }
@@ -54,13 +54,13 @@ struct LanguageTests {
     func regionVariantsResolve() {
         // macOS hands out things like de-DE and pt-BR; MADLAD has the base
         // language only. Refusing those would be as broken as passing them raw.
-        #expect(MADLADLanguageProvider.nativeCode(for: "de-DE") == "de")
-        #expect(MADLADLanguageProvider.nativeCode(for: "pt-BR") == "pt")
-        #expect(MADLADLanguageProvider.nativeCode(for: "en-GB") == "en")
-        #expect(MADLADLanguageProvider.nativeCode(for: "es-419") == "es")
+        #expect(TranslationModel.nativeCode(for: "de-DE") == "de")
+        #expect(TranslationModel.nativeCode(for: "pt-BR") == "pt")
+        #expect(TranslationModel.nativeCode(for: "en-GB") == "en")
+        #expect(TranslationModel.nativeCode(for: "es-419") == "es")
         // Deprecated codes that still turn up in real data.
-        #expect(MADLADLanguageProvider.nativeCode(for: "iw") == "he")
-        #expect(MADLADLanguageProvider.nativeCode(for: "tl") == "fil")
+        #expect(TranslationModel.nativeCode(for: "iw") == "he")
+        #expect(TranslationModel.nativeCode(for: "tl") == "fil")
     }
 
     @Test("same-language translation is skipped across regional spellings")
@@ -89,7 +89,7 @@ struct LanguageTests {
 
     @Test("A language no engine can do is never offered as if it could be")
     func everyOfferedLanguageHasAnEngine() {
-        let supported = LanguageCatalog.supportedCodes(for: .recommended)
+        let supported = TranslationModel.canonicalCodes
         for lang in LanguageCatalog.all.prefix(60) {
             #expect(supported.contains(lang.code), "\(lang.code) is listed but no engine can translate it")
         }

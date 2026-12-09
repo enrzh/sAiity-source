@@ -10,8 +10,8 @@ import Testing
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         for key in LegacyDefaults.removedKeys { defaults.set("old", forKey: key) }
-        let kept = ["dictationVocabulary", "dictationCorrections", "asrEngine", "translationEngine",
-                    NemotronEngine.captionTierKey, "assetLoadFailures"]
+        let kept = ["dictationVocabulary", "dictationCorrections", "assetLoadFailures",
+                    Preferences.Key.translationTiming, Preferences.Key.translateTo]
         for key in kept { defaults.set("live", forKey: key) }
 
         LegacyDefaults.removeIfNeeded(from: defaults)
@@ -29,9 +29,26 @@ import Testing
         #expect(defaults.string(forKey: "dictationEnabled") == "again")
     }
 
+    @Test("an install that ran the version-1 cleanup drops the engine, tier and policy keys once")
+    func versionTwoRunsAfterVersionOne() throws {
+        let suite = "syllivra.LegacyDefaultsTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set(1, forKey: LegacyDefaults.versionKey)
+        let dead = ["asrEngine", "translationEngine", "nemotronChunkMs",
+                    "captionsASRRTF.1120", "captionsASRRTF.2240", "captionsASROverloaded"]
+        for key in dead { defaults.set("old", forKey: key) }
+        defaults.set("live", forKey: Preferences.Key.translationTiming)
+        LegacyDefaults.removeIfNeeded(from: defaults)
+        for key in dead { #expect(defaults.object(forKey: key) == nil, "\(key) survived") }
+        #expect(defaults.string(forKey: Preferences.Key.translationTiming) == "live")
+        #expect(defaults.integer(forKey: LegacyDefaults.versionKey) == 2)
+    }
+
     @Test("the cleanup never names a key the app still stores")
     func neverRemovesLiveKeys() {
-        let live: Set = [Preferences.Key.vocabulary, Preferences.Key.vocabularyCorrections, "AppleSymbolicHotKeys"]
+        let live: Set = [Preferences.Key.vocabulary, Preferences.Key.vocabularyCorrections, "AppleSymbolicHotKeys",
+                         Preferences.Key.translationTiming, Preferences.Key.translateTo]
         #expect(live.isDisjoint(with: LegacyDefaults.removedKeys))
         #expect(Set(LegacyDefaults.removedKeys).count == LegacyDefaults.removedKeys.count)
     }

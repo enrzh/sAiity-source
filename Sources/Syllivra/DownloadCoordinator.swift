@@ -155,8 +155,9 @@ actor DownloadCoordinator {
 /// descriptors now build their ids from here, so there is one spelling each and
 /// `ModelRegistryTests` still pins the literals from outside.
 enum AssetID {
-    static func nemotron(chunkMs: Int) -> String {
-        chunkMs < NemotronEngine.chunkMs ? "asr.nemotron.fast" : "asr.nemotron"
-    }
+    /// The 1120 ms speech model kept the id it had as the "fast" tier, so a
+    /// recorded load failure of the removed 2240 ms model ("asr.nemotron")
+    /// is never attributed to it.
+    static let speech = "asr.nemotron.fast"
     static let madlad = "mt.madlad"
 }

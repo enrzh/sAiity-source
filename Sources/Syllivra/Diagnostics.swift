@@ -393,9 +393,10 @@ public enum Diagnostics {
         out.append("app: \(v) (\(b))")
         out.append("macOS: \(ProcessInfo.processInfo.operatingSystemVersionString)")
         out.append("")
-        out.append("recognition: \(ASREngine.selected?.rawValue ?? "none selected")"
-                   + " · nemotron captions tier \(NemotronEngine.selectedChunkMs) ms")
-        out.append("translation: \(TranslationEngine.selected?.rawValue ?? "none selected")")
+        out.append("speech model: nemotron \(SpeechModel.chunkMs) ms · "
+                   + (SpeechModel.isInstalled() ? "installed" : "not installed"))
+        out.append("translation model: madlad · "
+                   + (MADLADTranslator.isDownloaded() ? "installed" : "not installed"))
         out.append("mlx metallib: \(MADLADTranslator.hasBundledMetalLibrary ? "present" : "missing")")
         out.append("translate to: \(Preferences.shared.translateTo ?? "off")"
                    + " · timing \(TranslationTiming.current.rawValue)")

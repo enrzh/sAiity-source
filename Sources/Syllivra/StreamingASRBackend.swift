@@ -330,7 +330,7 @@ final class StreamingASRBackend: TranscriptionBackend, @unchecked Sendable {
         for continuation in waiters { continuation.finish() }
     }
 
-    func prepare(locale: Locale, progress: @escaping @Sendable (String) -> Void) async throws {
+    func prepare(progress: @escaping @Sendable (String) -> Void) async throws {
         try await engine.load(progress: progress)
         format = AVAudioFormat(commonFormat: .pcmFormatFloat32,
                                sampleRate: engine.sampleRate, channels: 1, interleaved: false)

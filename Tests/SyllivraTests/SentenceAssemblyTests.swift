@@ -157,7 +157,7 @@ extension SavedTranscriptOperationTests {
             var drained: [Int] = []
             var flushes = 0
             var inputFormat: AVAudioFormat? { get async { AVAudioFormat(standardFormatWithSampleRate: 16_000, channels: 1) } }
-            func prepare(locale: Locale, progress: @escaping @Sendable (String) -> Void) async throws {}
+            func prepare(progress: @escaping @Sendable (String) -> Void) async throws {}
             func start(onChunk: @escaping @Sendable (TranscriptChunk) -> Void) async throws {}
             func feed(_ buffer: AVAudioPCMBuffer) {}
             func stop() async {}

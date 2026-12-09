@@ -107,13 +107,6 @@ final class CaptionSession {
     /// a second code path that could quietly drift from it.
     func toggle() { pipeline?.toggle() }
 
-    /// The speech engine or its latency tier changed. Recognition restarts
-    /// on the new model if captions were running.
-    func speechEngineChanged(_ engine: ASREngine) {
-        guard let visible = ASREngine.visibleSelection(engine) else { return }
-        pipeline?.engineChanged(to: visible)
-    }
-
     /// "Include my microphone" changed; a running capture must act on it now.
     /// Switching it off must release the microphone immediately.
     func microphoneSettingChanged() {

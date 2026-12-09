@@ -33,31 +33,6 @@ final class AppState {
     var launchAtLogin = false
     var launchAtLoginNote = ""
 
-    /// Optional so a fresh install can show no engine selected at all, rather
-    /// than painting one segment of the picker and leaving the label underneath
-    /// to admit it is not downloaded.
-    var engine: ASREngine? = ASREngine.selected {
-        didSet {
-            guard engine != oldValue else { return }
-            ASREngine.selected = engine
-            enforceSettingsHonesty()
-            guard let engine else { return }
-            CaptionSession.shared.speechEngineChanged(engine)
-        }
-    }
-
-    /// Nemotron's latency tier. A tier is a separate model, so changing it goes
-    /// through the same engine-changed path as changing the engine — the
-    /// running backend has to be rebuilt either way.
-    var nemotronTier = NemotronEngine.selectedChunkMs {
-        didSet {
-            guard nemotronTier != oldValue else { return }
-            NemotronEngine.selectedChunkMs = nemotronTier
-            guard let engine else { return }
-            CaptionSession.shared.speechEngineChanged(engine)
-        }
-    }
-
     /// Languages to offer when translating an already-recorded transcript:
     /// the current target first, then recently used ones, then what this Mac
     /// is set up for. Same sources the menu bar draws on, so the two agree.
@@ -71,7 +46,7 @@ final class AppState {
         // Only languages the translator can produce; the current target is
         // kept so the picker still shows what is stored.
         func addSupported(_ c: String?) {
-            guard let c, MADLADLanguageProvider.nativeCode(for: c) != nil else { return }
+            guard let c, TranslationModel.nativeCode(for: c) != nil else { return }
             add(c)
         }
         preferences.recentTranslateTargets.forEach(addSupported)
@@ -152,7 +127,6 @@ final class AppState {
                 await self?.refreshLibraryAsync(force: true)
             }
         }
-        enforceSettingsHonesty()
     }
     var ownedTotal: String = "—"
     /// Measured with the same inventory pass as `ownedTotal`, so the storage
@@ -167,21 +141,14 @@ final class AppState {
     var hasActiveDownloads: Bool { activeDownload != nil }
     var downloadProgress: DownloadProgress?
     var modelError: String?
-    var translationEngine: TranslationEngine? = TranslationEngine.visibleSelection(TranslationEngine.selected) {
-        didSet {
-            guard translationEngine != oldValue else { return }
-            TranslationEngine.selected = translationEngine
-            NotificationCenter.default.post(name: .syllivraTranslateTargetChanged, object: nil,
-                                            userInfo: ["target": translateTo as Any])
-        }
-    }
     var shortcutError: String?
 
     /// Live previews must be invalidated immediately when timing changes.
-    var translationTiming = TranslationTiming.current {
-        didSet {
-            guard translationTiming != oldValue else { return }
-            TranslationTiming.current = translationTiming
+    var translationTiming: TranslationTiming {
+        get { preferences.translationTiming }
+        set {
+            guard newValue != preferences.translationTiming else { return }
+            preferences.translationTiming = newValue
             CaptionSession.shared.translationTimingChanged()
         }
     }
@@ -243,7 +210,6 @@ final class AppState {
         ownedTotal = total > 0 ? ModelRegistry.format(total) : String(localized: "nothing downloaded")
         modelsLoaded = true
         isModelsLoading = false
-        enforceSettingsHonesty()
     }
 
     func refreshModelsAsync(force: Bool = false) async {
@@ -305,27 +271,6 @@ final class AppState {
         sessions = loadedSessions
         libraryLoaded = true
         isLibraryLoading = false
-    }
-
-    /// Re-reads the settings that can claim work this Mac cannot do. Writes
-    /// the corrected values directly because `didSet` does not run for
-    /// assignments made while `AppState` is still initializing.
-    @ObservationIgnored private var enforcingHonesty = false
-
-    func enforceSettingsHonesty() {
-        guard !enforcingHonesty else { return }
-        enforcingHonesty = true
-        defer { enforcingHonesty = false }
-        if translationEngine != TranslationEngine.visibleSelection(translationEngine) {
-            translationEngine = nil
-        }
-        let next = SettingsStateHonesty.reconcile(
-            recognition: engine,
-            recommendedRecognitionInstalled: !ASREngine.recommended.needsDownload)
-        if engine != next.recognition {
-            engine = next.recognition
-            ASREngine.selected = next.recognition
-        }
     }
 
     /// The in-flight download, so Cancel can actually cancel it. Before this a
@@ -458,7 +403,6 @@ final class AppState {
     /// Delete after actual runtime owners drain. A busy session is refused;
     /// Delete never cancels the user's recording to reclaim a file.
     func delete(_ asset: ModelAsset, prepareForCleanup: (@MainActor () async -> Bool)? = nil) async {
-        guard case .remove = asset.removal else { return }
         await withModelRemoval(prepareForCleanup: prepareForCleanup) {
             if !ModelRegistry.remove(asset) {
                 modelError = String(localized: "Could not delete \(asset.title).")
@@ -570,11 +514,6 @@ final class AppState {
     private func performRefresh() async {
         isRefreshing = true
         defer { isRefreshing = false }
-        // Re-read selections from defaults. Without this the window shows
-        // whatever was current when the AppState singleton was created, which
-        // is one of the ways "selecting a model appears to do nothing".
-        engine = ASREngine.selected
-        translationEngine = TranslationEngine.visibleSelection(TranslationEngine.selected)
         // Was missing, so a target picked from the menu bar never appeared here.
         adoptTarget(preferences.translateTo)
         // The inventory is cached after its first pass. Model mutations call

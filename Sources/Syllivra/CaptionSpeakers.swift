@@ -124,14 +124,16 @@ final class CaptionSpeakerTracker: @unchecked Sendable {
               title: String(localized: "Speaker identification"),
               detail: String(localized: "Local voice labels for captions. Up to 10 speakers; overlapping voices are marked, not separated."),
               recommended: false, licence: nil, advertisedBytes: nil,
-              storage: .directory(directory, markers: ["saiity-complete", modelURL.path.replacingOccurrences(of: directory.path + "/", with: "") + "/model.mil"]), removal: .remove(directory),
-              use: .captionSpeakers, install: { progress in
+              directory: directory,
+              markers: ["saiity-complete", modelURL.path.replacingOccurrences(of: directory.path + "/", with: "") + "/model.mil"],
+              install: { progress in
                   progress(.init(fraction: nil, note: String(localized: "Downloading speaker identification…")))
                   let model = try await LSEENDModel.loadFromHuggingFace(cacheDirectory: directory)
                   try Task.checkCancellation()
                   _ = model.metadata
                   try Data("complete".utf8).write(to: directory.appendingPathComponent("saiity-complete"), options: .atomic)
-              })
+              },
+              isInUse: { enabled })
     }
 
     static func installedEngine() throws -> Engine {

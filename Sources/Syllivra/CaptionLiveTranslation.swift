@@ -31,13 +31,11 @@ final class CaptionLiveTranslation {
         let translatorGeneration: Int
         let source: String
         let target: String
-        let engine: TranslationEngine
     }
 
     private let delay: Duration
     private let resourceLimited: () -> Bool
     private var pacing = Pacing()
-    private var pacingEngine: TranslationEngine?
     private let isCurrent: (Request) -> Bool
     private let translate: (Request) async -> String?
     private let display: (String, Request) -> Void
@@ -60,10 +58,6 @@ final class CaptionLiveTranslation {
 
     func submit(_ request: Request) {
         guard request != lastSubmitted else { return }
-        if pacingEngine != request.engine {
-            pacing = Pacing()
-            pacingEngine = request.engine
-        }
         lastSubmitted = request
         pending = request
         if task == nil { start() }
@@ -107,9 +101,7 @@ final class CaptionLiveTranslation {
                 let output = await self.translate(request)
                 guard !Task.isCancelled else { return }
                 let elapsed = began.duration(to: .now).components
-                if self.pacingEngine == request.engine {
-                    self.pacing.record(seconds: Double(elapsed.seconds) + Double(elapsed.attoseconds) / 1e18)
-                }
+                self.pacing.record(seconds: Double(elapsed.seconds) + Double(elapsed.attoseconds) / 1e18)
                 if let output, self.isCurrent(request) { self.display(output, request) }
             }
         }

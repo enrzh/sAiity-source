@@ -8,7 +8,7 @@ import Testing
     func capturedClockIncludesDroppedAudio() async throws {
         let engine = RecordingEngine()
         let backend = StreamingASRBackend(name: "Clock", engine: engine)
-        try await backend.prepare(locale: .init(identifier: "auto")) { _ in }
+        try await backend.prepare { _ in }
         try await backend.start { _ in }
         let format = try #require(await backend.inputFormat)
         let count = 16_000 * 60
@@ -172,7 +172,7 @@ import Testing
         let engine = FakeEngine()
         let backend = StreamingASRBackend(name: "Test", engine: engine)
 
-        try await backend.prepare(locale: Locale(identifier: "en-US")) { _ in }
+        try await backend.prepare { _ in }
         try await backend.start { _ in }
         await backend.stop()
 
@@ -192,7 +192,7 @@ import Testing
     func streamingBatchSwapConservesSamples() async throws {
         let engine = RecordingEngine()
         let backend = StreamingASRBackend(name: "Test", engine: engine)
-        try await backend.prepare(locale: Locale(identifier: "en-US")) { _ in }
+        try await backend.prepare { _ in }
         try await backend.start { _ in }
 
         let format = AVAudioFormat(standardFormatWithSampleRate: 16_000, channels: 1)!
@@ -216,7 +216,7 @@ import Testing
     func stopDrainsFinalBatch() async throws {
         let engine = RecordingEngine()
         let backend = StreamingASRBackend(name: "Test", engine: engine)
-        try await backend.prepare(locale: Locale(identifier: "en-US")) { _ in }
+        try await backend.prepare { _ in }
         try await backend.start { _ in }
 
         let format = AVAudioFormat(standardFormatWithSampleRate: 16_000, channels: 1)!
@@ -240,7 +240,7 @@ import Testing
         let metrics = MetricsLog()
         let backend = StreamingASRBackend(name: "Test", engine: engine,
                                           onMetrics: { metrics.set($0) })
-        try await backend.prepare(locale: Locale(identifier: "en-US")) { _ in }
+        try await backend.prepare { _ in }
         try await backend.start { _ in }
 
         let format = AVAudioFormat(standardFormatWithSampleRate: 16_000, channels: 1)!
@@ -264,7 +264,7 @@ import Testing
         let failed = LockedFlag()
         let backend = StreamingASRBackend(name: "Test", engine: engine)
         backend.setFailureHandler { _ in failed.set() }
-        try await backend.prepare(locale: .init(identifier: "en")) { _ in }
+        try await backend.prepare { _ in }
         try await backend.start { _ in }
         let format = try #require(await backend.inputFormat)
         let buffer = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 1_600))
@@ -289,7 +289,7 @@ import Testing
     func drainWaitsForProcessedAudio() async throws {
         let engine = GatedEngine()
         let backend = StreamingASRBackend(name: "Test", engine: engine)
-        try await backend.prepare(locale: Locale(identifier: "en-US")) { _ in }
+        try await backend.prepare { _ in }
         try await backend.start { _ in }
 
         let format = AVAudioFormat(standardFormatWithSampleRate: 16_000, channels: 1)!
@@ -320,7 +320,7 @@ import Testing
         let engine = FakeEngine()
         let backend = StreamingASRBackend(name: "Test", engine: engine)
         let emitted = ChunkLog()
-        try await backend.prepare(locale: Locale(identifier: "en-US")) { _ in }
+        try await backend.prepare { _ in }
         try await backend.start { emitted.append($0) }
 
         engine.partial?("Please keep the final word")
@@ -341,7 +341,7 @@ import Testing
         let backend = StreamingASRBackend(name: "Test", engine: engine)
         let emitted = ChunkLog()
 
-        try await backend.prepare(locale: Locale(identifier: "en-US")) { _ in }
+        try await backend.prepare { _ in }
         try await backend.start { emitted.append($0) }
         engine.partial?("Already committed.")
         engine.partial?("Already committed. tail")

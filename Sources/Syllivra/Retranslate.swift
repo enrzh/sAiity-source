@@ -111,27 +111,14 @@ final class Retranslator {
             return
         }
         #endif
-        // `makeTranslator()` never returns nil today — both cases construct
-        // one — so the old `guard let` here was unreachable and the real
-        // failure went unhandled: with no weights on disk, prepare() quietly
-        // starts a 1.86 GB download from a menu item that said "Translate",
-        // with the progress sink thrown away. Ask the two questions that can
-        // actually be answered before committing to anything.
-        guard let chosen = TranslationEngine.visibleSelection(TranslationEngine.selected) else {
-            onFinish(String(localized: "No translator chosen. Pick one under Settings → Captions."))
+        // With no weights on disk, prepare() would quietly start a 1.86 GB
+        // download from a menu item that said "Translate", with the progress
+        // sink thrown away. Refuse up front instead.
+        guard ModelRegistry.isInstalled(TranslationModel.asset) else {
+            onFinish(String(localized: "\(TranslationModel.title) is not downloaded yet. Fetch it under Settings → Models first."))
             return
         }
-        let installed = chosen.activeAssetID.map { id in
-            ModelRegistry.snapshot().first { $0.asset.id == id }?.isInstalled == true
-        } ?? false
-        guard installed else {
-            onFinish(String(localized: "\(chosen.displayName) is not downloaded yet. Fetch it under Settings → Models first."))
-            return
-        }
-        guard let engine = chosen.makeTranslator() else {
-            onFinish(String(localized: "No translator chosen. Pick one under Settings → Captions."))
-            return
-        }
+        let engine = TranslationModel.makeTranslator()
         await beginRun(engine: engine, session: session, target: target,
                       onProgress: onProgress, onFinish: onFinish)
     }

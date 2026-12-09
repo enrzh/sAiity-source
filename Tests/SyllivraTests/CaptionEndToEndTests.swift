@@ -51,7 +51,7 @@ struct CaptionEndToEndTests {
     private func recognise(_ samples: [Float]) async throws -> [Segment] {
         let collected = Collector()
         let backend = StreamingASRBackend(name: "e2e", engine: NemotronEngine())
-        try await backend.prepare(locale: Locale(identifier: "en-US")) { _ in }
+        try await backend.prepare { _ in }
         try await backend.start { chunk in collected.add(chunk) }
         let step = 3_200
         var offset = 0
@@ -89,8 +89,7 @@ struct CaptionEndToEndTests {
         let wav = dir.appendingPathComponent("en.wav")
         try #require(FileManager.default.fileExists(atPath: wav.path),
                      "missing \(wav.path)")
-        try #require(NemotronEngine.isDownloaded(chunkMs: NemotronEngine.selectedChunkMs),
-                     "the Nemotron tier is not installed")
+        try #require(SpeechModel.isInstalled(), "the speech model is not installed")
 
         let recognised = try await recognise(try Self.samples(wav))
         let text = CaptionTextMerger.join(recognised.map(\.text))

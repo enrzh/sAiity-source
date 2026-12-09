@@ -72,15 +72,4 @@ enum LanguageCatalog {
 
     static func language(_ code: String) -> AppLanguage { AppLanguage(code: code) }
 
-    /// Capability sets are static model metadata, not runtime work. Keep one
-    /// table so every picker and warning reads the same answer without
-    /// spawning async tasks or rescanning every engine for every row.
-    private static let supportedCodesByEngine: [TranslationEngine: Set<String>] = [
-        .madlad: MADLADLanguageProvider.canonicalCodes,
-    ]
-
-    static func supportedCodes(for engine: TranslationEngine) -> Set<String> {
-        supportedCodesByEngine[engine] ?? []
-    }
-
 }

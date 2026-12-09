@@ -182,8 +182,6 @@ import Testing
             #expect(throws: TranslationEngineError.self) { _ = try CaptionSpeakerTracker.installedEngine() }
         }
         #expect(CaptionSpeakerTracker.asset.id == "captions.speakers.lseend")
-        if case .remove(let url) = CaptionSpeakerTracker.asset.removal {
-            #expect(url.standardizedFileURL.path.hasPrefix(ModelRegistry.root.path + "/"))
-        }
+        #expect(CaptionSpeakerTracker.asset.directory.standardizedFileURL.path.hasPrefix(ModelRegistry.root.path + "/"))
     }
 }

@@ -3,8 +3,7 @@ import Foundation
 /// A text-to-text translator for committed caption lines.
 ///
 /// Deliberately narrow, mirroring `TranscriptionBackend`: prepare, translate,
-/// stop. That keeps every engine swappable without the caption pipeline knowing
-/// which one is running.
+/// stop. The seam tests replace the real model through.
 protocol Translating: AnyObject, Sendable {
     var name: String { get }
     /// Download/load whatever is needed. `progress` reports human-readable state.
@@ -246,7 +245,10 @@ enum TranslationTiming: String, CaseIterable, Sendable {
     case sentence
     case live
 
-    @Defaults(rawKey: "translationTiming") static var current: TranslationTiming = .sentence
+    static var current: TranslationTiming {
+        get { Preferences.shared.translationTiming }
+        set { Preferences.shared.translationTiming = newValue }
+    }
 
     var displayName: String {
         switch self {
@@ -256,101 +258,67 @@ enum TranslationTiming: String, CaseIterable, Sendable {
     }
 }
 
-/// Which translator to use.
-///
-/// MADLAD is the supported translator. A stored value naming a removed engine
-/// has no case and reads as unset.
-enum TranslationEngine: String, CaseIterable, Sendable, Codable {
-    case madlad
+/// The one translation model: MADLAD-400-3B-MT on MLX, through the vendored
+/// MADLADKit. Its files, its size, its languages and how to build it.
+enum TranslationModel {
+    static var title: String { String(localized: "Translation model") }
 
-    static let userSelectableCases: [TranslationEngine] = [.madlad]
-
-    static func visibleSelection(_ engine: TranslationEngine?) -> TranslationEngine? {
-        guard let engine, userSelectableCases.contains(engine) else { return nil }
-        return engine
+    /// MADLAD-400-3B on MLX: Apache-2.0, about 0.2 s per sentence once loaded
+    /// (measured), and it only ever translates.
+    static var summary: String {
+        String(localized: "Translates on this Mac. \(ModelRegistry.format(1_860 * 1_048_576)).")
     }
 
-    /// The chosen translator, or nothing. Same reasoning as `ASREngine.selected`:
-    /// defaulting to MADLAD badged a 1.86 GB model "in use" on a Mac that had
-    /// never downloaded it and had translation switched off.
-    static var selected: TranslationEngine? {
-        get {
-            visibleSelection(UserDefaults.standard.string(forKey: "translationEngine")
-                .flatMap(TranslationEngine.init(rawValue:)))
-        }
-        set {
-            if let value = visibleSelection(newValue) {
-                UserDefaults.standard.set(value.rawValue, forKey: "translationEngine")
-            } else {
-                UserDefaults.standard.removeObject(forKey: "translationEngine")
+    static func makeTranslator() -> Translating { MADLADTranslator() }
+
+    static var asset: ModelAsset {
+        ModelAsset(
+            id: AssetID.madlad,
+            family: .translation,
+            title: title,
+            detail: summary,
+            recommended: true,
+            licence: "Apache-2.0 (Google MADLAD-400) · huggingface.co/aufklarer",
+            advertisedBytes: 1_860 * 1_048_576,
+            directory: MADLADTranslator.modelsDirectory,
+            markers: ["int4/model.safetensors", "int4/tokenizer.json", "int4/config.json"],
+            install: { sink in try await MADLADTranslator.downloadWeights(progress: sink) },
+            isInUse: {
+                MADLADTranslator.isDownloaded() && Preferences.shared.translateTo != nil
+            })
+    }
+
+    // MARK: - Languages
+
+    /// Canonical BCP-47 codes the model can translate into. Static, so the
+    /// picker can answer "can it do Swahili?" before 1.86 GB of weights are on
+    /// disk.
+    static let canonicalCodes = MADLADLanguages.canonicalCodes
+
+    /// Canonical code → the exact string MADLAD wants. Nil when it cannot do
+    /// it. Pure and synchronous, so it is trivially testable — which matters,
+    /// because getting it wrong produces silence rather than an error.
+    ///
+    /// Resolution ladder, most specific first. MADLAD demands an exact vocab
+    /// token — `languageTokenId(for:)` throws `unsupportedLanguage` on anything
+    /// else — so guessing is not an option, but neither is refusing every
+    /// regional spelling macOS might hand us.
+    static func nativeCode(for canonical: String) -> String? {
+        if let alias = MADLADLanguages.aliases[canonical] { return alias }
+
+        let underscored = canonical.replacingOccurrences(of: "-", with: "_")
+        if MADLADLanguages.tokens.contains(underscored) { return underscored }
+
+        // Drop the region but keep the script: de-DE → de, sr-Cyrl-RS → sr_Cyrl.
+        var parts = underscored.split(separator: "_").map(String.init)
+        while parts.count > 1 {
+            parts.removeLast()
+            let candidate = parts.joined(separator: "_")
+            if let alias = MADLADLanguages.aliases[candidate.replacingOccurrences(of: "_", with: "-")] {
+                return alias
             }
+            if MADLADLanguages.tokens.contains(candidate) { return candidate }
         }
-    }
-
-    /// Suggested when nothing is chosen.
-    static let recommended: TranslationEngine = .madlad
-
-    /// The translator to build once one is needed. Guarded by `selected` at the
-    /// point translation is switched on.
-    static var effective: TranslationEngine {
-        visibleSelection(selected) ?? recommended
-    }
-
-    var displayName: String {
-        switch self {
-        case .madlad: return String(localized: "Translation model")
-        }
-    }
-
-    var summary: String {
-        switch self {
-        case .madlad:
-            // MADLAD-400-3B on MLX: Apache-2.0, about 0.2 s per sentence once
-            // loaded (measured), and it only ever translates.
-            return String(localized: "Translates on this Mac. \(ModelRegistry.format(1_860 * 1_048_576)).")
-        }
-    }
-
-    /// The weights' own terms.
-    var licence: String {
-        switch self {
-        case .madlad: return String(localized: "Apache-2.0 (Google MADLAD-400)")
-        }
-    }
-
-    func makeTranslator() -> Translating? {
-        switch self {
-        case .madlad: return MADLADTranslator()
-        }
-    }
-
-    /// The registry id of the files this engine would load right now.
-    var activeAssetID: String? {
-        switch self {
-        case .madlad: return AssetID.madlad
-        }
-    }
-
-    /// This engine's registry entries.
-    var assetDescriptors: [ModelAsset] {
-        switch self {
-        case .madlad:
-            return [ModelAsset(
-                id: AssetID.madlad,
-                family: .translation,
-                title: String(localized: "Translation model"),
-                detail: summary,
-                // Fastest of the downloadable translators, best quality, and
-                // the only one that only ever translates.
-                recommended: true,
-                licence: "Apache-2.0 (Google MADLAD-400) · huggingface.co/aufklarer",
-                advertisedBytes: 1_860 * 1_048_576,
-                storage: .directory(
-                    MADLADTranslator.modelsDirectory,
-                    markers: ["int4/model.safetensors", "int4/tokenizer.json", "int4/config.json"]),
-                removal: .remove(MADLADTranslator.modelsDirectory),
-                use: .whenTranslator(.madlad),
-                install: { sink in try await MADLADTranslator.downloadWeights(progress: sink) })]
-        }
+        return nil
     }
 }

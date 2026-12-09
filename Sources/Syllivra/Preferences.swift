@@ -13,13 +13,8 @@ import Observation
 /// has its own lock. Every accessor reports reads and writes to Observation,
 /// so a SwiftUI binding that reads through it invalidates on change.
 ///
-/// Settings owned by files that are not routed through here yet still read
-/// `UserDefaults.standard` with their own keys: `asrEngine`
-/// (`ASREngine.selected`), `translationEngine` (`TranslationEngine.selected`),
-/// `translationTiming` (`TranslationTiming.current`), `nemotronChunkMs`
-/// (`NemotronEngine.selectedChunkMs`) and the adaptive-policy metrics in
-/// `ASRAdaptivePolicy`. Sparkle's `SU…` keys, AppKit autosave keys and
-/// `LegacyDefaults` are deliberately not here either.
+/// Sparkle's `SU…` keys, AppKit autosave keys and `LegacyDefaults` are
+/// deliberately not here.
 @Observable
 final class Preferences: @unchecked Sendable {
     @ObservationIgnored let defaults: UserDefaults
@@ -63,6 +58,7 @@ final class Preferences: @unchecked Sendable {
         // Translation
         static let translateTo = "translateTo"
         static let recentTranslateTargets = "recentTranslateTargets"
+        static let translationTiming = "translationTiming"
 
         // Capture
         static let includeMicrophone = "includeMicrophone"
@@ -82,6 +78,8 @@ final class Preferences: @unchecked Sendable {
         static let onboardingResumeStep = "onboardingResumeStep"
         static let suppressMoveToApplications = "suppressMoveToApplications"
         static let settingsSidebarVisible = "syllivra.settings.sidebarVisible"
+        /// Sparkle's own key; Sparkle reads it directly.
+        static let automaticUpdateChecks = "SUEnableAutomaticChecks"
         /// Replaced by `captionIdentifySpeakers`; only ever removed.
         static let speakerLabelsEnabled = "speakerLabelsEnabled"
 
@@ -209,6 +207,17 @@ final class Preferences: @unchecked Sendable {
         set { write(\.translateTo) { $0.set(newValue, forKey: Key.translateTo) } }
     }
 
+    /// Whole sentences or live. Stored by raw value; an unrecognised value
+    /// reads as the default.
+    var translationTiming: TranslationTiming {
+        get {
+            read(\.translationTiming) {
+                $0.string(forKey: Key.translationTiming).flatMap(TranslationTiming.init(rawValue:)) ?? .sentence
+            }
+        }
+        set { write(\.translationTiming) { $0.set(newValue.rawValue, forKey: Key.translationTiming) } }
+    }
+
     /// Recently used translation targets, newest first. Written by earlier
     /// builds; read to seed the target pickers.
     var recentTranslateTargets: [String] {
@@ -321,6 +330,13 @@ final class Preferences: @unchecked Sendable {
     var suppressMoveToApplications: Bool {
         get { read(\.suppressMoveToApplications) { $0.bool(forKey: Key.suppressMoveToApplications) } }
         set { write(\.suppressMoveToApplications) { $0.set(newValue, forKey: Key.suppressMoveToApplications) } }
+    }
+
+    /// Sparkle checks for updates on its own. Sparkle reads the key itself,
+    /// so no updater API is needed.
+    var automaticUpdateChecks: Bool {
+        get { read(\.automaticUpdateChecks) { $0.bool(forKey: Key.automaticUpdateChecks) } }
+        set { write(\.automaticUpdateChecks) { $0.set(newValue, forKey: Key.automaticUpdateChecks) } }
     }
 
     /// The settings window's sidebar is shown. Defaults on.

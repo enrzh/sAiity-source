@@ -4451,35 +4451,6 @@
         }
       }
     },
-    "No translator chosen. Pick one under Settings → Captions.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kein Übersetzer gewählt. Wähle einen unter Einstellungen → Untertitel."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No hay traductor elegido. Elige uno en Ajustes → Subtítulos."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aucun traducteur choisi. Choisis-en un dans Réglages → Sous-titres."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "翻訳エンジンが選択されていません。設定→字幕で選択してください。"
-          }
-        }
-      }
-    },
     "Not Now": {
       "extractionState": "manual",
       "localizations": {
@@ -8047,33 +8018,6 @@
         "ja": { "stringUnit": { "state": "translated", "value": "翻訳が追いついていません。一部の行は翻訳されません。" } }
       }
     },
-    "Update speed": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Aktualisierung" } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Vitesse de mise à jour" } },
-        "es": { "stringUnit": { "state": "translated", "value": "Velocidad de actualización" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "更新速度" } }
-      }
-    },
-    "Words appear while someone is still speaking. Uses more power.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Wörter erscheinen, während noch gesprochen wird. Braucht mehr Energie." } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Les mots apparaissent pendant que la personne parle. Consomme plus d’énergie." } },
-        "es": { "stringUnit": { "state": "translated", "value": "Las palabras aparecen mientras alguien sigue hablando. Usa más energía." } },
-        "ja": { "stringUnit": { "state": "translated", "value": "話している途中で単語が表示されます。電力消費が増えます。" } }
-      }
-    },
-    "Updates every couple of seconds. Uses less power.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Aktualisiert alle paar Sekunden. Braucht weniger Energie." } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Mise à jour toutes les deux secondes environ. Consomme moins d’énergie." } },
-        "es": { "stringUnit": { "state": "translated", "value": "Se actualiza cada par de segundos. Usa menos energía." } },
-        "ja": { "stringUnit": { "state": "translated", "value": "数秒ごとに更新します。電力消費は少なめです。" } }
-      }
-    },
     "Follows the words as they come and may change. Saved transcripts keep the final translation.": {
       "extractionState": "manual",
       "localizations": {
@@ -8803,15 +8747,6 @@
         "ja": { "stringUnit": { "state": "translated", "value": "Syllivra — ライブ字幕" } }
       }
     },
-    "Speech model (faster)": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Sprachmodell (schneller)" } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Modèle vocal (plus rapide)" } },
-        "es": { "stringUnit": { "state": "translated", "value": "Modelo de voz (más rápido)" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "音声モデル（高速）" } }
-      }
-    },
     "Translation model": {
       "extractionState": "manual",
       "localizations": {
@@ -8828,15 +8763,6 @@
         "fr": { "stringUnit": { "state": "translated", "value": "Reconnaît de nombreuses langues et détecte celle qui est parlée. %@, reste sur ce Mac." } },
         "es": { "stringUnit": { "state": "translated", "value": "Reconoce muchos idiomas y detecta cuál se habla. %@, se queda en este Mac." } },
         "ja": { "stringUnit": { "state": "translated", "value": "多くの言語を認識し、話されている言語を自動で判別します。%@、このMacの中だけで動作します。" } }
-      }
-    },
-    "Captions appear about a second sooner. A separate %@ download.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Untertitel erscheinen etwa eine Sekunde früher. Eigener Download (%@)." } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Les sous-titres apparaissent environ une seconde plus tôt. Téléchargement séparé de %@." } },
-        "es": { "stringUnit": { "state": "translated", "value": "Los subtítulos aparecen un segundo antes. Descarga aparte de %@." } },
-        "ja": { "stringUnit": { "state": "translated", "value": "字幕が約1秒早く表示されます。別途%@のダウンロードが必要です。" } }
       }
     },
     "Translates on this Mac. %@.": {

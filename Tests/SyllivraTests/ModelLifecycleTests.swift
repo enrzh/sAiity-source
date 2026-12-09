@@ -25,14 +25,14 @@ extension SavedTranscriptOperationTests {
         let gate = ReleaseGate(), backend = FakeLifecycleBackend()
         backend.onRelease = { await gate.wait() }
         let pool = ASRBackendPool(makeBackend: { backend }, idleEvictionDelay: .milliseconds(5))
-        try await pool.prepare(locale: Locale(identifier: "en")) { _ in }
+        try await pool.prepare { _ in }
         let deadline = ContinuousClock.now + .seconds(2)
         while !gate.entered, ContinuousClock.now < deadline { await Task.yield() }
         try #require(gate.entered)
         #expect(!pool.isPrepared)
         var acquired = false
         let next = Task {
-            let lease = try await pool.acquire(locale: Locale(identifier: "en")) { _ in }
+            let lease = try await pool.acquire { _ in }
             acquired = true
             return lease
         }
@@ -49,14 +49,14 @@ extension SavedTranscriptOperationTests {
         let backend = FakeLifecycleBackend()
         let pool = ASRBackendPool(makeBackend: { backend }, idleEvictionDelay: .milliseconds(20))
         #expect(!pool.isPrepared)
-        let lease = try await pool.acquire(locale: Locale(identifier: "en")) { _ in }
+        let lease = try await pool.acquire { _ in }
         #expect(pool.isPrepared)
         await pool.release(lease, discard: false)
         let deadline = ContinuousClock.now + .seconds(2)
         while backend.releases < 1, ContinuousClock.now < deadline { await Task.yield() }
         #expect(backend.releases == 1, "an idle backend was never evicted")
         #expect(!pool.isPrepared)
-        let second = try await pool.acquire(locale: Locale(identifier: "en")) { _ in }
+        let second = try await pool.acquire { _ in }
         #expect(pool.isPrepared && backend.prepares == 2)
         await pool.release(second, discard: true)
         #expect(!pool.isPrepared && backend.releases == 2)
@@ -66,7 +66,6 @@ extension SavedTranscriptOperationTests {
         let runtime = TranslationRuntime()
         let translator = TranslationProcedureTests.Engine()
         runtime.active = translator
-        runtime.engine = .madlad
         runtime.ready = true
         runtime.preparedTarget = "de"
         runtime.beginUse()
@@ -86,7 +85,7 @@ extension SavedTranscriptOperationTests {
         let gate = ContinuationGate(), backend = FakeLifecycleBackend()
         backend.preparationGate = gate
         let pool = ASRBackendPool(makeBackend: { backend })
-        let loading = Task { try await pool.prepare(locale: Locale(identifier: "en")) { _ in } }
+        let loading = Task { try await pool.prepare { _ in } }
         let waitingUntil = ContinuousClock.now + .seconds(2)
         while !gate.entered, ContinuousClock.now < waitingUntil { await Task.yield() }
         try #require(gate.entered)
@@ -95,7 +94,7 @@ extension SavedTranscriptOperationTests {
         let deadline = ContinuousClock.now + .milliseconds(5)
         let expired = Task {
             try await LocalGeneration.$deadline.withValue(deadline) {
-                try await pool.acquire(locale: Locale(identifier: "en")) { _ in }
+                try await pool.acquire { _ in }
             }
         }
         try await Task.sleep(for: .milliseconds(15))
@@ -107,7 +106,7 @@ extension SavedTranscriptOperationTests {
             await pool.release(unexpected, discard: false)
         } catch { #expect(error is CancellationError) }
         #expect(backend.prepares == 1 && backend.releases == 0 && !pool.hasActiveLeaseForTests)
-        let lease = try await pool.acquire(locale: Locale(identifier: "en")) { _ in }
+        let lease = try await pool.acquire { _ in }
         await pool.release(lease, discard: true)
     }
     @Test("translator lifetime waits for every native user before allowing teardown")
@@ -132,13 +131,13 @@ extension SavedTranscriptOperationTests {
     func captionResourcesReturnLease() async throws {
         let backend = FakeLifecycleBackend()
         let resources = CaptionSessionResources(makeBackend: { backend })
-        resources.backend = try await resources.pool.acquire(locale: Locale(identifier: "en")) { _ in }
+        resources.backend = try await resources.pool.acquire { _ in }
         await resources.stopAudio()
         await resources.stopAudio()
         #expect(backend.stops == 1)
         #expect(backend.releases == 0)
         #expect(resources.backend == nil)
-        #expect(resources.pool.preparedForTests)
+        #expect(resources.pool.isPrepared)
         #expect(!resources.pool.hasActiveLeaseForTests)
         await resources.pool.invalidate()
     }
@@ -154,7 +153,7 @@ extension SavedTranscriptOperationTests {
 
         var inputFormat: AVAudioFormat? { get async { format } }
 
-        func prepare(locale: Locale,
+        func prepare(
                      progress: @escaping @Sendable (String) -> Void) async throws {
             prepares += 1
             if let preparationGate { await preparationGate.wait() }
@@ -187,8 +186,8 @@ extension SavedTranscriptOperationTests {
             },
             idleEvictionDelay: .seconds(5))
 
-        try await pool.prepare(locale: Locale(identifier: "en-US")) { _ in }
-        let captionBackend = try await pool.acquire(locale: Locale(identifier: "en-US")) { _ in }
+        try await pool.prepare { _ in }
+        let captionBackend = try await pool.acquire { _ in }
         await pool.release(captionBackend, discard: false)
 
         #expect(created == 1)
@@ -200,10 +199,10 @@ extension SavedTranscriptOperationTests {
     func activeLeaseIsExclusive() async throws {
         let pool = ASRBackendPool(makeBackend: { FakeLifecycleBackend() },
                                   idleEvictionDelay: .seconds(5))
-        let first = try await pool.acquire(locale: Locale(identifier: "en-US")) { _ in }
+        let first = try await pool.acquire { _ in }
 
         await #expect(throws: ASRBackendPool.Error.busy) {
-            _ = try await pool.acquire(locale: Locale(identifier: "en-US")) { _ in }
+            _ = try await pool.acquire { _ in }
         }
 
         await pool.release(first, discard: false)
@@ -214,7 +213,7 @@ extension SavedTranscriptOperationTests {
         let backend = FakeLifecycleBackend()
         let pool = ASRBackendPool(makeBackend: { backend },
                                   idleEvictionDelay: .seconds(5))
-        let lease = try await pool.acquire(locale: Locale(identifier: "en-US")) { _ in }
+        let lease = try await pool.acquire { _ in }
 
         await pool.invalidate()
 
@@ -228,7 +227,7 @@ extension SavedTranscriptOperationTests {
         let backend = FakeLifecycleBackend()
         let pool = ASRBackendPool(makeBackend: { backend },
                                   idleEvictionDelay: .milliseconds(100))
-        let lease = try await pool.acquire(locale: Locale(identifier: "en-US")) { _ in }
+        let lease = try await pool.acquire { _ in }
         await pool.release(lease, discard: false)
         for _ in 0..<40 {
             if backend.releases == 1 { break }

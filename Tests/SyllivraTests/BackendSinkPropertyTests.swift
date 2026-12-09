@@ -18,7 +18,7 @@ struct BackendSinkPropertyTests {
         var log: [(id: Int, tick: Int)] { lock.withLock { received } }
         var ids: [Int] { log.map(\.id) }
         var inputFormat: AVAudioFormat? { get async { nil } }
-        func prepare(locale: Locale, progress: @escaping @Sendable (String) -> Void) async throws {}
+        func prepare(progress: @escaping @Sendable (String) -> Void) async throws {}
         func start(onChunk: @escaping @Sendable (TranscriptChunk) -> Void) async throws {}
         func feed(_ buffer: AVAudioPCMBuffer) {
             let id = Int(buffer.floatChannelData![0][0])

@@ -25,9 +25,9 @@ struct CaptionLiveTranslationTests {
     }
 
     private func request(_ text: String, sentence: Int = 0, generation: Int = 1,
-                         target: String = "de", engine: TranslationEngine = .madlad) -> CaptionLiveTranslation.Request {
+                         target: String = "de") -> CaptionLiveTranslation.Request {
         .init(text: text, sentenceID: sentence, sessionGeneration: generation,
-              translatorGeneration: generation, source: "en", target: target, engine: engine)
+              translatorGeneration: generation, source: "en", target: target)
     }
 
     @MainActor private final class Gate {

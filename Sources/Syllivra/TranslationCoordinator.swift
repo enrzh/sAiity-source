@@ -58,7 +58,6 @@ final class TranslationCoordinator {
         let text: String
         let source: String
         let target: String
-        let engine: TranslationEngine
     }
 
     /// Stable caption translations are safe to reuse within one session. The
@@ -102,7 +101,7 @@ final class TranslationCoordinator {
             case .empty, .cancelled: return nil
             case .failed:
                 if self.runtime.generation == request.translatorGeneration {
-                    self.retireFailedTranslator(request.engine, reason: "live inference failed")
+                    self.retireFailedTranslator(reason: "live inference failed")
                 }
                 return nil
             }
@@ -118,7 +117,7 @@ final class TranslationCoordinator {
     /// A new caption session. A translator written off in an earlier session
     /// gets a fresh chance; nothing from the previous session's lines carries.
     func startSession() {
-        runtime.quarantined.removeAll()
+        runtime.quarantined = false
         runtime.failureBudget = TranslationFailureBudget()
         runtime.idleEviction.cancel()
         sentenceTasks.values.forEach { $0.cancel() }
@@ -195,17 +194,9 @@ final class TranslationCoordinator {
             // A newer choice landed while we were releasing. Let that one do the
             // loading rather than paying for a model already superseded.
             guard generation == self.runtime.generation else { return }
-            var attempted: Set<TranslationEngine> = []
-            let swapTarget = translationTarget(requestedTarget: nil)
-            while generation == self.runtime.generation,
-                  let selected = self.selectedTranslationEngine(target: swapTarget),
-                  !attempted.contains(selected) {
-                attempted.insert(selected)
-                self.runtime.engine = selected
-                self.runtime.active = selected.makeTranslator()
-                _ = await self.prepareTranslatorIfNeeded()
-                if self.runtime.ready || self.runtime.active != nil { return }
-            }
+            guard !self.runtime.quarantined else { return }
+            self.runtime.active = TranslationModel.makeTranslator()
+            _ = await self.prepareTranslatorIfNeeded()
         }
     }
 
@@ -276,17 +267,6 @@ final class TranslationCoordinator {
         requestedTarget ?? captionsTarget
     }
 
-    /// The engine to run, or nil once it has been quarantined this session.
-    private func selectedTranslationEngine(target: String? = nil) -> TranslationEngine? {
-        // Captions historically use the recommended engine when a target
-        // is enabled before the user has persisted a picker choice. Keep
-        // that default while still letting the runtime quarantine remove
-        // a broken engine for this session.
-        let preferred = TranslationEngine.visibleSelection(TranslationEngine.selected)
-            ?? .recommended
-        return runtime.quarantined.contains(preferred) ? nil : preferred
-    }
-
     private func translationTarget(requestedTarget: String?) -> String? {
         Self.translationTargetForPreparation(captionsTarget: translateTo,
                                              requestedTarget: requestedTarget)
@@ -305,15 +285,9 @@ final class TranslationCoordinator {
         guard let target = translationTarget(requestedTarget: requestedTarget) else {
             return false
         }
-        guard let selectedEngine = selectedTranslationEngine(target: target) else {
+        guard !runtime.quarantined else {
             // The one translator failed earlier; the next Start tries again.
             host?.translationStatus("Translation stopped after an error. Captions continue.")
-            return false
-        }
-        guard runtime.active == nil || runtime.engine == selectedEngine else {
-            // A different scoped choice is still in use. Let the caller replace
-            // it through the serialized swap path instead of releasing native
-            // state during inference.
             return false
         }
         // Preparation also crosses into MLX native state. Hold the same
@@ -323,8 +297,7 @@ final class TranslationCoordinator {
         defer { runtime.endUse() }
         let generation = runtime.generation
         if runtime.active == nil {
-            runtime.active = selectedEngine.makeTranslator()
-            runtime.engine = selectedEngine
+            runtime.active = TranslationModel.makeTranslator()
         }
         guard let engine = runtime.active else { return false }
         if runtime.retargetPreparedModel(to: target) {
@@ -343,14 +316,7 @@ final class TranslationCoordinator {
         let coldPrepare = !runtime.ready
         let prepareStarted = ContinuousClock.now
         let src = sourceLanguage ?? host?.preparationSourceLanguage ?? "en-US"
-        NSLog("Syllivra translator: selected=\(selectedEngine.rawValue) object=\(engine.name) src=\(src) dst=\(target)")
-        // Frozen BEFORE the await, like `target` above and for the same
-        // reason: the user can switch translator while
-        // prepare() runs, and reading `.effective` again at the end would
-        // pin this load's outcome on whichever asset happens to be selected
-        // then. A health record against a model that never ran is worse than
-        // none: it offers "Re-download" for a file that is perfectly fine.
-        let assetID = selectedEngine.activeAssetID
+        NSLog("Syllivra translator: object=\(engine.name) src=\(src) dst=\(target)")
         do {
             try await runtime.gate.run {
                 try await engine.prepare(from: src, to: target) { msg in
@@ -362,14 +328,13 @@ final class TranslationCoordinator {
             // suspended. Never mark that stale instance ready or let a caller
             // translate through it after the replacement has started.
             guard generation == runtime.generation,
-                  runtime.engine == selectedEngine,
                   runtime.active != nil else { return false }
             runtime.ready = true
             runtime.preparedTarget = target
             Diagnostics.recordTiming(operation: "translator.prepare",
                                      seconds: Diagnostics.elapsedSeconds(since: prepareStarted),
                                      cold: coldPrepare)
-            if let assetID { LoadHealth.clear(assetID) }
+            LoadHealth.clear(AssetID.madlad)
             host?.translationStatus("Translation on")
             return true
         } catch {
@@ -379,7 +344,7 @@ final class TranslationCoordinator {
             // that object alive is both wasted memory and unsafe for MLX.
             let failed = runtime.take()
             await runtime.stop(failed)
-            runtime.quarantined.insert(selectedEngine)
+            runtime.quarantined = true
             // Bytes on disk that refuse to load are damage worth remembering —
             // the Models page turns this into a "Re-download" the user can
             // actually connect to the error, instead of the same status-line
@@ -388,8 +353,8 @@ final class TranslationCoordinator {
             case is CancellationError: break
             case let e as URLError where e.code == .cancelled: break
             default:
-                if let assetID, LoadHealth.shouldRecordLoadFailure(error) {
-                    LoadHealth.recordFailureIfInstalled(assetID,
+                if LoadHealth.shouldRecordLoadFailure(error) {
+                    LoadHealth.recordFailureIfInstalled(AssetID.madlad,
                                                         reason: DiagnosticsRedactor.redact(error.localizedDescription))
                 }
             }
@@ -466,18 +431,16 @@ final class TranslationCoordinator {
     /// Retire a translator after repeated native inference failures. The
     /// current caller still holds its use lease, so teardown waits for that
     /// lease rather than releasing MLX state from inside inference.
-    private func retireFailedTranslator(_ engine: TranslationEngine,
-                                         reason: String) {
+    private func retireFailedTranslator(reason: String) {
         guard runtime.failureBudget.recordFailure() else {
-            NSLog("Syllivra translator %@ failed (%d/%d): %@",
-                  engine.rawValue, runtime.failureBudget.streak,
-                  runtime.failureBudget.threshold, reason)
+            NSLog("Syllivra translator failed (%d/%d): %@",
+                  runtime.failureBudget.streak, runtime.failureBudget.threshold, reason)
             return
         }
-        runtime.quarantined.insert(engine)
-        guard runtime.engine == engine else { return }
+        runtime.quarantined = true
+        guard runtime.active != nil else { return }
         let outgoing = runtime.take()
-        NSLog("Syllivra translator retired: engine=%@ reason=%@", engine.rawValue, reason)
+        NSLog("Syllivra translator retired: reason=%@", reason)
         host?.translationStatus("Translation stopped after an error. Captions continue.")
         Task { @MainActor [weak self, outgoing] in
             guard let self else { return }
@@ -545,14 +508,13 @@ final class TranslationCoordinator {
         // sentences with nothing to correct it.
         if alreadyInTargetLanguage(text) { return }
         let source = Self.captionSourceLanguage(for: text)
-        guard let target = translateTo, let engine = runtime.engine else { return }
+        guard let target = translateTo, runtime.active != nil else { return }
         let request = CaptionLiveTranslation.Request(text: text,
                                              sentenceID: sentenceID,
                                              sessionGeneration: sessionGeneration,
                                              translatorGeneration: runtime.generation,
                                              source: source,
-                                             target: target,
-                                             engine: engine)
+                                             target: target)
         liveTranslation.submit(request)
     }
 
@@ -561,7 +523,7 @@ final class TranslationCoordinator {
         return TranslationTiming.current == .live && captionState == .running
             && request.sessionGeneration == sessionGeneration
             && request.translatorGeneration == runtime.generation
-            && request.engine == runtime.engine && request.target == translateTo
+            && runtime.active != nil && request.target == translateTo
             && runtime.swap == nil && pendingTranslations == 0
             && request.sentenceID == display.sentenceID
             && !display.sentenceClosed && !display.isCleared(request.sentenceID)
@@ -631,7 +593,6 @@ final class TranslationCoordinator {
         // target changed from the menu bar mid-flight could translate a line
         // into one language and record another.
         let target = translateTo
-        let translationEngine = runtime.engine ?? TranslationEngine.effective
         let translationGeneration = runtime.generation
 
         // Backpressure: see maxPendingTranslations. `runtime.ready` is in the
@@ -651,8 +612,7 @@ final class TranslationCoordinator {
 
         let translationKey = CaptionTranslationKey(text: text,
                                                    source: srcCode,
-                                                   target: target ?? "",
-                                                   engine: translationEngine)
+                                                   target: target ?? "")
         let cachedTranslation = captionTranslationCache[translationKey]
 
         // Translate concurrently; the result is patched in by index.
@@ -685,7 +645,6 @@ final class TranslationCoordinator {
                 self.runtime.beginUse()
                 defer { self.runtime.endUse() }
                 guard let engine = self.runtime.active else { return nil }
-                let engineKind = self.runtime.engine
                 switch await self.runCaptionTranslation(text, fallbackSource: srcCode,
                                                         target: target, engine: engine) {
                 case .translated(let translated):
@@ -695,10 +654,7 @@ final class TranslationCoordinator {
                     // caption stands and the translator stays loaded.
                     return nil
                 case .failed:
-                    if let engineKind {
-                        self.retireFailedTranslator(engineKind,
-                                                    reason: "caption inference failed")
-                    }
+                    self.retireFailedTranslator(reason: "caption inference failed")
                     return nil
                 }
             }
@@ -709,8 +665,7 @@ final class TranslationCoordinator {
                 self.captionTranslationCache[translationKey] = out
             }
             if TestHooks.verboseLogging, cachedTranslation == nil {
-                NSLog("Syllivra translated engine=%@ chars=%d target=%@",
-                      self.runtime.engine?.rawValue ?? "unknown", out.count, target)
+                NSLog("Syllivra translated chars=%d target=%@", out.count, target)
             }
             deliver(out, target)
             return out
@@ -721,7 +676,7 @@ final class TranslationCoordinator {
     }
 
     #if SYLLIVRA_TEST_HOOKS
-    var quarantineForTests: Set<TranslationEngine> {
+    var quarantineForTests: Bool {
         get { runtime.quarantined }
         set { runtime.quarantined = newValue }
     }
@@ -730,14 +685,12 @@ final class TranslationCoordinator {
 
     func prepareForTests(_ translator: any Translating, target: String) async -> Bool {
         runtime.active = translator
-        runtime.engine = .madlad
         return await prepareTranslatorIfNeeded(requestedTarget: target, allowWithoutCaptions: true,
                                                sourceLanguage: "en")
     }
 
     func configureForTests(_ translator: any Translating, target: String) {
         runtime.active = translator
-        runtime.engine = .madlad
         runtime.ready = true
         translateTo = target
     }

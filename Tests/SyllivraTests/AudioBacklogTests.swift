@@ -95,7 +95,7 @@ import Testing
 
         init(name: String) { self.name = name }
         var inputFormat: AVAudioFormat? { get async { nil } }
-        func prepare(locale: Locale, progress: @escaping @Sendable (String) -> Void) async throws {}
+        func prepare(progress: @escaping @Sendable (String) -> Void) async throws {}
         func start(onChunk: @escaping @Sendable (TranscriptChunk) -> Void) async throws {}
         func feed(_ buffer: AVAudioPCMBuffer) { lock.withLock { _fed += 1 } }
         func flushPending() async {}

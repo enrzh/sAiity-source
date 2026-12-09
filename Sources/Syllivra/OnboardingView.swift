@@ -17,7 +17,6 @@ final class OnboardingModel {
 
     let state: AppState
     /// Sparkle reads its own `SUEnableAutomaticChecks` key from here.
-    @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let preferences: Preferences
     @ObservationIgnored private let probe: @MainActor () async -> Bool
     @ObservationIgnored private let requestPermission: @MainActor () -> Void
@@ -34,29 +33,24 @@ final class OnboardingModel {
          download: (@MainActor (ModelAsset) async -> Void)? = nil,
          startCaptions: @escaping @MainActor () -> Void = { CaptionSession.shared.startAfterSetup() }) {
         self.state = state
-        self.defaults = defaults
         self.preferences = Preferences(defaults: defaults)
         self.probe = probe
         self.requestPermission = requestPermission
-        self.isInstalled = isInstalled ?? { !ASREngine.nemotron.needsDownload }
+        self.isInstalled = isInstalled ?? { SpeechModel.isInstalled() }
         self.download = download ?? { await state.download($0) }
         self.startCaptions = startCaptions
-        wantsAutoUpdates = defaults.bool(forKey: "SUEnableAutomaticChecks")
+        wantsAutoUpdates = preferences.automaticUpdateChecks
         // Any stored step, including the old wizard's, means setup was under
         // way, typically before macOS's "Quit & Reopen".
         if preferences.onboardingResumeStep != nil { phase = .working }
     }
 
-    /// The speech-model tier this Mac would run.
-    var recognitionAsset: ModelAsset {
-        let all = ASREngine.nemotron.assetDescriptors
-        return all.first { $0.id == ASREngine.nemotron.activeAssetID } ?? all[0]
-    }
+    /// The speech model setup downloads.
+    var recognitionAsset: ModelAsset { SpeechModel.asset() }
 
     /// "Turn On Captions": ask for the permission and fetch the model at once.
     func begin() {
-        // Sparkle reads this defaults key itself; no updater API needed.
-        defaults.set(wantsAutoUpdates, forKey: "SUEnableAutomaticChecks")
+        preferences.automaticUpdateChecks = wantsAutoUpdates
         preferences.onboardingResumeStep = "working"
         phase = .working
         requestPermission()

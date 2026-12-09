@@ -115,7 +115,7 @@ struct ModelsView: View {
     /// download". The long model notes live in the tooltip.
     private func subtitle(_ status: AssetStatus) -> String {
         var parts: [String] = []
-        if status.asset.use.isSelected {
+        if status.asset.isInUse() {
             parts.append(status.isInstalled ? String(localized: "In use") : String(localized: "Selected, not downloaded"))
         } else if status.asset.recommended {
             parts.append(String(localized: "Recommended"))

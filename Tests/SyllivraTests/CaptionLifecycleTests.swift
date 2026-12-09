@@ -79,7 +79,7 @@ extension SavedTranscriptOperationTests {
             var prepares = 0
             var name: String { "counting" }
             var inputFormat: AVAudioFormat? { get async { nil } }
-            func prepare(locale: Locale, progress: @escaping @Sendable (String) -> Void) async throws {
+            func prepare(progress: @escaping @Sendable (String) -> Void) async throws {
                 prepares += 1
             }
             func start(onChunk: @escaping @Sendable (TranscriptChunk) -> Void) async throws {}
@@ -91,13 +91,6 @@ extension SavedTranscriptOperationTests {
 
         @Test("without Screen Recording, Start asks for it and loads no model")
         func missingPermissionStopsBeforeTheModel() async throws {
-            // The recognition engine is still read from the standard domain.
-            let defaults = UserDefaults.standard
-            let oldEngine = defaults.object(forKey: "asrEngine")
-            defer {
-                if let oldEngine { defaults.set(oldEngine, forKey: "asrEngine") }
-                else { defaults.removeObject(forKey: "asrEngine") }
-            }
             await withIsolatedPreferences { preferences in
                 preferences.onboardingCompletedVersion = Onboarding.currentVersion
                 var style = CaptionStyle.current
@@ -110,7 +103,6 @@ extension SavedTranscriptOperationTests {
                     ScreenRecordingPermission.probeOverride = nil
                     ScreenRecordingPermission.requestOverride = nil
                 }
-                ASREngine.selected = .nemotron
                 let app = CaptionPipeline()
                 let backend = PrepareCountingBackend()
                 app.useCaptionBackendForTests { backend }
@@ -129,7 +121,7 @@ extension SavedTranscriptOperationTests {
         final class OfflineBackend: TranscriptionBackend, @unchecked Sendable {
             var name: String { "offline" }
             var inputFormat: AVAudioFormat? { get async { nil } }
-            func prepare(locale: Locale, progress: @escaping @Sendable (String) -> Void) async throws {
+            func prepare(progress: @escaping @Sendable (String) -> Void) async throws {
                 throw URLError(.notConnectedToInternet)
             }
             func start(onChunk: @escaping @Sendable (TranscriptChunk) -> Void) async throws {}
@@ -139,13 +131,6 @@ extension SavedTranscriptOperationTests {
 
         @Test("Start offline says to check the connection instead of the raw URL error")
         func offlineStartNamesTheConnection() async throws {
-            // The recognition engine is still read from the standard domain.
-            let defaults = UserDefaults.standard
-            let oldEngine = defaults.object(forKey: "asrEngine")
-            defer {
-                if let oldEngine { defaults.set(oldEngine, forKey: "asrEngine") }
-                else { defaults.removeObject(forKey: "asrEngine") }
-            }
             await withIsolatedPreferences { preferences in
                 preferences.onboardingCompletedVersion = Onboarding.currentVersion
                 var style = CaptionStyle.current
@@ -157,7 +142,6 @@ extension SavedTranscriptOperationTests {
                     ScreenRecordingPermission.probeOverride = nil
                     ScreenRecordingPermission.requestOverride = nil
                 }
-                ASREngine.selected = .nemotron
                 let app = CaptionPipeline()
                 app.useCaptionBackendForTests { OfflineBackend() }
 
@@ -200,11 +184,11 @@ extension SavedTranscriptOperationTests {
                 let app = CaptionPipeline()
                 let prepared = await app.translation.prepareForTests(FailingTranslator(), target: "de")
                 #expect(!prepared)
-                #expect(app.translation.quarantineForTests == [.madlad])
+                #expect(app.translation.quarantineForTests)
                 #expect(app.statusLine == String(localized: "Translation stopped after an error. Captions continue."))
 
                 app.start()
-                #expect(app.translation.quarantineForTests.isEmpty)
+                #expect(!app.translation.quarantineForTests)
                 await app.resources.startTask?.value
             }
         }
@@ -259,7 +243,7 @@ extension SavedTranscriptOperationTests {
 
     @Test("Start refuses a download the disk cannot hold, before it begins")
     func diskShortfall() throws {
-        let asset = try #require(ASREngine.nemotron.assetDescriptors.first)
+        let asset = SpeechModel.asset()
         let required = try #require(asset.advertisedBytes)
         #expect(CaptionPipeline.diskShortfall(for: asset, available: required - 1)?
             .contains(ModelRegistry.format(required)) == true)
