@@ -249,10 +249,10 @@ import Testing
     @MainActor
     @Test("the menu bar icon says whether captions are running")
     func statusItemSaysWhetherCaptionsRun() {
-        #expect(AppDelegate.statusItemDescription(running: false, recording: false) == "Syllivra")
-        #expect(AppDelegate.statusItemDescription(running: true, recording: false)
+        #expect(StatusMenu.statusItemDescription(running: false, recording: false) == "Syllivra")
+        #expect(StatusMenu.statusItemDescription(running: true, recording: false)
                 == String(localized: "Syllivra, captions on"))
-        #expect(AppDelegate.statusItemDescription(running: true, recording: true)
+        #expect(StatusMenu.statusItemDescription(running: true, recording: true)
                 == String(localized: "Syllivra, recording"))
     }
 }

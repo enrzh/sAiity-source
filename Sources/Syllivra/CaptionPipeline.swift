@@ -99,7 +99,6 @@ final class CaptionPipeline {
     /// The session's lines and their opt-in on-disk copy.
     let recorder = TranscriptRecorder()
 
-
     @MainActor private func prepareCaptionSpeakers() {
         guard CaptionSpeakerTracker.enabled else { return }
         let generation = sessionGeneration
@@ -271,7 +270,6 @@ final class CaptionPipeline {
     /// Bumped by start(), so an async result from the previous session cannot
     /// patch a line of this one that happens to share an index.
     private var sessionGeneration = 0
-
 
     // Auto language detection. `autoLanguage` controls whether a confident
     // detection also SWITCHES the recogniser; the detected language is always
@@ -1182,7 +1180,6 @@ final class CaptionPipeline {
                      sentenceID: displayLifecycle.sentenceID)
     }
 
-
     private func emitSentence(_ text: String, chunk: TranscriptChunk, sentenceID: Int) {
 
         // Detection runs on the ACCUMULATED transcript, never a single line:
@@ -1257,7 +1254,6 @@ final class CaptionPipeline {
         recorder.record(chunk, index: idx, locale: srcCode, turn: turn,
                         translation: translationTask, target: target)
     }
-
 
     #if SYLLIVRA_TEST_HOOKS
     func detectLanguageForTests(_ code: String?) { detectedLanguage = code; setListeningStatus() }
