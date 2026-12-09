@@ -103,6 +103,7 @@ enum ScreenRecordingPermission {
         #if SAIITY_TEST_HOOKS
         if let requestOverride { requestOverride(); return }
         #endif
+        UserDefaults.standard.set(true, forKey: AppPermission.screenRecording.askedKey)
         CGRequestScreenCaptureAccess()
     }
 

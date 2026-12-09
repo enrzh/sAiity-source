@@ -17,9 +17,15 @@ final class PermissionMonitor {
         statuses[permission] ?? permission.status
     }
 
-    func refresh() {
+    func refresh() async {
         for permission in AppPermission.allCases {
-            let value = permission.status
+            var value = permission.status
+            // The preflight can stay false after the user allows access, until
+            // a relaunch. Only probe once asked: probing earlier may prompt.
+            if permission == .screenRecording, value == .off,
+               await ScreenRecordingPermission.probe() {
+                value = .granted
+            }
             if statuses[permission] != value { statuses[permission] = value }
         }
     }
@@ -27,7 +33,7 @@ final class PermissionMonitor {
     /// Runs for as long as the calling view's task does.
     func watch() async {
         while !Task.isCancelled {
-            refresh()
+            await refresh()
             try? await Task.sleep(for: .seconds(1))
         }
     }
@@ -52,7 +58,7 @@ struct PermissionRow: View {
             case .notAsked:
                 Button("Allow…") { permission.request() }
             case .off:
-                Button("Open Settings…") { permission.request() }
+                Button("Open System Settings") { permission.request() }
             }
         } label: {
             Text(verbatim: permission.title)

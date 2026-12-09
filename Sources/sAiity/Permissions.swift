@@ -49,9 +49,23 @@ enum AppPermission: String, CaseIterable, Identifiable, Sendable {
             default: .off
             }
         case .screenRecording:
-            CGPreflightScreenCaptureAccess() ? .granted : .off
+            Self.screenRecordingStatus(granted: CGPreflightScreenCaptureAccess(),
+                                       asked: wasAsked())
         }
     }
+
+    /// macOS cannot say whether it has prompted for Screen Recording, so the
+    /// app remembers its own request. Not asked yet means "Allow…" can still
+    /// show the system prompt.
+    static func screenRecordingStatus(granted: Bool, asked: Bool) -> Status {
+        granted ? .granted : (asked ? .off : .notAsked)
+    }
+
+    func wasAsked(defaults: UserDefaults = .standard) -> Bool {
+        defaults.bool(forKey: askedKey)
+    }
+
+    var askedKey: String { "permissionAsked.\(rawValue)" }
 
     /// Asks macOS, and from the second time on also opens the right list in
     /// System Settings.
@@ -72,8 +86,7 @@ enum AppPermission: String, CaseIterable, Identifiable, Sendable {
             }
             return
         }
-        let askedKey = "permissionAsked.\(rawValue)"
-        let askedBefore = defaults.bool(forKey: askedKey)
+        let askedBefore = wasAsked(defaults: defaults)
         defaults.set(true, forKey: askedKey)
         let granted: Bool
         switch self {

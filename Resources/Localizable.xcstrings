@@ -9609,15 +9609,6 @@
         "ja": { "stringUnit": { "state": "translated", "value": "1日に1回程度。音声、テキスト、識別子は送信しません。" } }
       }
     },
-    "Open Settings…": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Einstellungen öffnen …" } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Ouvrir les réglages…" } },
-        "es": { "stringUnit": { "state": "translated", "value": "Abrir ajustes…" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "設定を開く…" } }
-      }
-    },
     "Welcome to Syllivra": {
       "extractionState": "manual",
       "localizations": {
@@ -10273,6 +10264,15 @@
         "fr": { "stringUnit": { "state": "translated", "value": "Syllivra a besoin d’une autorisation pour entendre votre Mac. Autorisez-la dans « Enregistrement de l’écran et de l’audio du système »." } },
         "es": { "stringUnit": { "state": "translated", "value": "Syllivra necesita permiso para oír tu Mac. Permítelo en «Grabación de pantalla y audio del sistema»." } },
         "ja": { "stringUnit": { "state": "translated", "value": "Macの音声を聞くための許可が必要です。「画面収録とシステムオーディオ録音」で許可してください。" } }
+      }
+    },
+    "Open System Settings": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Systemeinstellungen öffnen" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Ouvrir Réglages Système" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Abrir Ajustes del Sistema" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "システム設定を開く" } }
       }
     }
   },
