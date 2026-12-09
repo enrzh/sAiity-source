@@ -924,6 +924,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // home. If the user says yes the process relaunches from
         // /Applications and nothing below this line matters for this one.
         MoveToApplications.offerIfNeeded()
+        LegacyDefaults.removeIfNeeded()
         // Apply the retention policy before anything can list transcripts, so
         // an expired session never appears and then vanishes — then keep
         // applying it, because this app is left running for weeks.

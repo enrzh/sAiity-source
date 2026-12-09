@@ -61,3 +61,30 @@ struct Defaults<Value>: Sendable where Value: Sendable {
         }
     }
 }
+
+/// Preferences of features this build no longer has: dictation, the Whisper,
+/// Qwen and Granite recognizers, and the GGUF cleanup models. Nothing reads
+/// them any more, but they stayed in existing users' preference files.
+/// Removed once, at launch.
+///
+/// `dictationVocabulary` and `dictationCorrections` are deliberately absent:
+/// the caption vocabulary is still stored under those names.
+enum LegacyDefaults {
+    static let versionKey = "legacyDefaultsCleanupVersion"
+    static let version = 1
+    static let removedKeys = [
+        "cleanupModelFile", "customLLMModels", "dictationBubbleStyle", "dictationChord",
+        "dictationCleanupEnabled", "dictationEnabled", "dictationNemotronChunkMs",
+        "dictationRealtimeText", "dictationRecognizer", "dictationStreamingEngine",
+        "dictationToastFrame", "dictationTranslateTo", "dictationTranslateToMigrated",
+        "dictationTranslationEngine", "qwenModelFile", "recentDictationTranslateTargets",
+        "translateDictation", "whisperDictationLocale", "whisperDictationModel",
+        "whisperDictationSelected",
+    ]
+
+    static func removeIfNeeded(from defaults: UserDefaults = .standard) {
+        guard defaults.integer(forKey: versionKey) < version else { return }
+        for key in removedKeys { defaults.removeObject(forKey: key) }
+        defaults.set(version, forKey: versionKey)
+    }
+}
