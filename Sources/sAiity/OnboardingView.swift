@@ -304,7 +304,6 @@ final class OnboardingWindowController: NSObject, NSWindowDelegate {
     }
 
     func windowWillClose(_ notification: Notification) {
-        (NSApp.delegate as? AppDelegate)?.cancelOnboardingTrial()
         // Closing without finishing is a decision, not a completion.
         if Onboarding.needsRun { Onboarding.dismiss() }
         ForegroundActivation.end()

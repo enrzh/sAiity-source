@@ -79,13 +79,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         start()
     }
 
-    func cancelOnboardingTrial() {
-        guard let model = onboardingTrialModel else { return }
-        onboardingTrialModel = nil
-        if model.trialBusy { stop() }
-        model.trialBusy = false
-    }
-
     #if SAIITY_TEST_HOOKS
     func startCaptionsForTests() { start() }
     var captionsActiveForTests: Bool { state.isActive }
