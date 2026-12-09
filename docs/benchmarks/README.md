@@ -53,7 +53,7 @@ sequence of the output. `expectedTranslations` is keyed by target language;
 strings) are scored as separate complete references. `scoring`
 (`language`, `wordUnit: "natural-language"`, `normalization: "nfc-grapheme-v1"`)
 selects language-aware word and grapheme scoring. The fields are defined in
-`Sources/Syllivra/CaptionBenchmarking.swift`.
+`Tests/SyllivraTests/CaptionBenchmarking.swift` (test target only; the app does not ship it).
 
 ### Run
 
