@@ -1801,18 +1801,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                          isFinal: true)
             return
         }
-        // Nothing chosen means nothing to run. This used to proceed on a
-        // defaulted engine and turn Start into consent for a 634 MB download the
-        // user had never been shown — the whole reason the selection is now
-        // allowed to be empty. Say what to do instead of doing it.
-        guard let chosen = ASREngine.selected else {
-            setStatus("No recognition model chosen — pick one in Settings → Models")
-            overlay.show(text: String(localized: "Choose a recognition model in Settings → Models."),
-                         isFinal: true)
-            return
-        }
-        // A chosen engine whose bytes are missing is a different case: the user
-        // picked it, so downloading is what they asked for — but say so first.
+        // There is one speech engine. Missing bytes mean Start downloads them,
+        // so say so first.
+        let chosen = ASREngine.effective
         if chosen.needsDownload {
             setStatus("Downloading \(chosen.displayName) before captions can start…")
         }

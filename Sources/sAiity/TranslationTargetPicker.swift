@@ -1,18 +1,14 @@
 import AppKit
 import SwiftUI
 
-/// Choose what captions are translated into, from what the selected engine can
+/// Choose what captions are translated into, from what the translator can
 /// actually do.
 ///
 /// The app used to offer two hardcoded lists that disagreed with each other —
 /// 12 languages in the menu bar, 16 in Settings — and no way to reach anything
 /// else. MADLAD alone can reach around 450, including the Asian and African
-/// languages that were simply unreachable before.
-///
-/// Languages the current engine cannot do are still listed, but in their own
-/// section with the engines that CAN do them offered as buttons. Hiding them
-/// would leave the user believing the app cannot translate their language;
-/// greying them out would say the same thing more quietly.
+/// languages that were simply unreachable before. There is one translator, so
+/// only its languages are listed.
 struct TranslationTargetPicker: View {
     @Bindable var state: AppState
     @Binding var target: String?
@@ -27,18 +23,9 @@ struct TranslationTargetPicker: View {
         LanguageCatalog.all.filter { $0.matches(query) }
     }
     private var available: [AppLanguage] { matches.filter { supported.contains($0.code) } }
-    private var elsewhere: [AppLanguage] { matches.filter { !supported.contains($0.code) } }
 
-    /// Whose language coverage this list reflects.
-    ///
-    /// With no translator chosen the sheet still has to list something, so it
-    /// previews the recommended one and says so in the subtitle — an empty list
-    /// would leave the user with no way to understand why.
-    private var configuredEngine: TranslationEngine? {
-        TranslationEngine.visibleSelection(state.translationEngine)
-    }
     private var engine: TranslationEngine {
-        configuredEngine ?? .recommended
+        TranslationEngine.visibleSelection(state.translationEngine) ?? .recommended
     }
 
     init(state: AppState,
@@ -51,9 +38,7 @@ struct TranslationTargetPicker: View {
 
     var body: some View {
         SheetShell(title: title,
-                   subtitle: configuredEngine == nil
-                       ? "\(engine.displayName) — recommended, not chosen yet"
-                       : "Using \(engine.displayName)",
+                   subtitle: "Using \(engine.displayName)",
                    width: 500, height: 560) {
             // A macOS .searchable installs into a toolbar, which a bare sheet
             // does not have — so the field is explicit.
@@ -100,12 +85,7 @@ struct TranslationTargetPicker: View {
                     ForEach(available) { row($0) }
                 }
             }
-            if !elsewhere.isEmpty {
-                Section("Needs a different translator") {
-                    ForEach(elsewhere) { unsupportedRow($0) }
-                }
-            }
-            if available.isEmpty && elsewhere.isEmpty {
+            if available.isEmpty {
                 Text("No language matches “\(query)”.")
                     .font(.callout).foregroundStyle(.secondary)
             }
@@ -135,91 +115,9 @@ struct TranslationTargetPicker: View {
         .padding(.vertical, 1)
     }
 
-    private func unsupportedRow(_ lang: AppLanguage) -> some View {
-        HStack {
-            Text(lang.displayName).foregroundStyle(.secondary)
-            Spacer()
-            AlternativeEngines(state: state, target: $target, language: lang,
-                               dismiss: { dismiss() })
-        }
-        .padding(.vertical, 1)
-    }
-
     private func loadSupported() {
         loading = true
         supported = LanguageCatalog.supportedCodes(for: engine)
         loading = false
-    }
-}
-
-/// Shown on the Captions page when the selected target is one the selected
-/// engine cannot reach — which is easy to arrive at, since the target survives
-/// an engine change. Offers the swap rather than only naming the problem.
-struct TargetUnsupportedNotice: View {
-    @Bindable var state: AppState
-    let target: String
-
-    @State private var engines: [TranslationEngine] = []
-
-    private var currentEngine: TranslationEngine {
-        TranslationEngine.visibleSelection(state.translationEngine) ?? .recommended
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Label("\(currentEngine.displayName) cannot translate into \(AppLanguage(code: target).displayName).",
-                  systemImage: "exclamationmark.triangle")
-                .font(.caption).foregroundStyle(Color.orange)
-            if engines.isEmpty {
-                Text("No available translator covers this language.")
-                    .font(.caption2).foregroundStyle(.secondary)
-            } else {
-                HStack(spacing: 6) {
-                    ForEach(engines, id: \.self) { e in
-                        Button("Use \(e.displayName)") { state.translationEngine = e }
-                            .controlSize(.small)
-                    }
-                }
-            }
-        }
-        .task(id: "\(target)|\(currentEngine.rawValue)") {
-            engines = await LanguageCatalog.engines(supporting: target)
-                .filter { $0 != currentEngine }
-        }
-    }
-}
-
-/// The engines that can translate into a language the current one cannot, as
-/// one-tap switches. Loaded per row on appear, because the answer depends on an
-/// async query to Apple's framework.
-private struct AlternativeEngines: View {
-    @Bindable var state: AppState
-    @Binding var target: String?
-    let language: AppLanguage
-    let dismiss: () -> Void
-
-    @State private var engines: [TranslationEngine] = []
-
-    private var configuredEngine: TranslationEngine? {
-        TranslationEngine.visibleSelection(state.translationEngine)
-    }
-
-    var body: some View {
-        HStack(spacing: 6) {
-            ForEach(engines, id: \.self) { e in
-                Button("Use \(e.displayName)") {
-                    // Set both at once: switching the engine and then hunting
-                    // for the language again is the failure this replaces.
-                    state.translationEngine = e
-                    target = language.code
-                    dismiss()
-                }
-                .controlSize(.small)
-            }
-        }
-        .task {
-            engines = await LanguageCatalog.engines(supporting: language.code)
-                .filter { $0 != configuredEngine }
-        }
     }
 }

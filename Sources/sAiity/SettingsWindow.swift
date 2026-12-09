@@ -104,11 +104,18 @@ final class AppState {
             out.append(c)
         }
         add(current)
-        (UserDefaults.standard.stringArray(forKey: defaultsKey) ?? []).forEach(add)
-        Locale.preferredLanguages.prefix(4).forEach {
-            add(Locale(identifier: $0).language.languageCode?.identifier)
+        // Only languages the translator can produce; the current target is
+        // kept so the picker still shows what is stored.
+        let supported = LanguageCatalog.supportedCodes(for: .recommended)
+        func addSupported(_ c: String?) {
+            guard let c, supported.contains(c) else { return }
+            add(c)
         }
-        ["en", "de"].forEach(add)
+        (UserDefaults.standard.stringArray(forKey: defaultsKey) ?? []).forEach(addSupported)
+        Locale.preferredLanguages.prefix(4).forEach {
+            addSupported(Locale(identifier: $0).language.languageCode?.identifier)
+        }
+        ["en", "de"].forEach(addSupported)
         return Array(out.prefix(8))
     }
 
@@ -172,7 +179,6 @@ final class AppState {
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 self.adoptTarget(t)
-                Task { await self.refreshTargetSupport() }
             }
         }
         transcriptObserver = NotificationCenter.default.addObserver(
@@ -617,19 +623,6 @@ final class AppState {
     /// "All languages…" item, which is why it lives on shared state.
     var showTranslationPicker = false
 
-    /// Whether the selected engine can reach the selected target. Recomputed on
-    /// every change to either, because a stored target outlives an engine swap.
-    var targetSupportedByEngine = true
-
-    func refreshTargetSupport() async {
-        guard let t = translateTo else { targetSupportedByEngine = true; return }
-        // Ask the engine that would actually run. Reporting "unsupported" when
-        // nothing is chosen produced a flatly false claim — "MADLAD cannot
-        // translate into English" — from an engine the user had not picked.
-        let asked = translationEngine ?? .recommended
-        targetSupportedByEngine = LanguageCatalog.supportedCodes(for: asked).contains(t)
-    }
-
     func refresh() async {
         if let task = refreshTask {
             await task.value
@@ -654,7 +647,6 @@ final class AppState {
         translationEngine = TranslationEngine.visibleSelection(TranslationEngine.selected)
         // Was missing, so a target picked from the menu bar never appeared here.
         adoptTarget(UserDefaults.standard.string(forKey: "translateTo"))
-        await refreshTargetSupport()
         // The inventory is cached after its first pass. Model mutations call
         // `refreshModelsAsync(force: true)` explicitly, while ordinary window
         // reveals should not walk a multi-gigabyte tree again.

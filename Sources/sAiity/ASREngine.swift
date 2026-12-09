@@ -36,9 +36,8 @@ enum ASREngine: String, CaseIterable, Sendable {
     /// filled radio.
     static let recommended: ASREngine = .nemotron
 
-    /// The engine the pipeline runs. Only reached once `selected` is non-nil —
-    /// `AppDelegate.start()` refuses to begin otherwise — so the fallback here
-    /// keeps the backend types non-optional without ever deciding anything.
+    /// The engine the pipeline runs. There is only one, so an unset selection
+    /// still runs it; Start downloads it when its files are missing.
     static var effective: ASREngine { selected ?? recommended }
 
     var displayName: String {
@@ -68,26 +67,6 @@ enum ASREngine: String, CaseIterable, Sendable {
         switch self {
         case .nemotron:
             return !NemotronEngine.isDownloaded(chunkMs: NemotronEngine.selectedChunkMs)
-        }
-    }
-
-    /// Declared source coverage, independent of installation and measured quality.
-    /// The pinned Nemotron library does not expose a complete static code
-    /// set here. Automatic recognition alone does not establish that set.
-    var coverage: LanguageCoverage {
-        switch self {
-        case .nemotron: return .unknown
-        }
-    }
-
-    /// Whether source support is declared. False for unknown coverage means
-    /// unconfirmed, not known unsupported; callers must check `coverage` before
-    /// warning that an engine cannot recognize a language.
-    func canHear(_ bcp47: String) -> Bool {
-        let base = bcp47.split(separator: "-").first.map(String.init) ?? bcp47
-        switch coverage {
-        case .unknown: return false
-        case .only(let codes): return codes.contains(base)
         }
     }
 
@@ -147,11 +126,4 @@ enum ASREngine: String, CaseIterable, Sendable {
             }
         }
     }
-}
-
-/// Declared source languages, not installation or measured recognition quality.
-enum LanguageCoverage: Sendable {
-    /// No complete source code set is available from the pinned declarations.
-    case unknown
-    case only(Set<String>)
 }

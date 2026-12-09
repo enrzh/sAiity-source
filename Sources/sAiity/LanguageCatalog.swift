@@ -83,10 +83,4 @@ enum LanguageCatalog {
         supportedCodesByEngine[engine] ?? []
     }
 
-    /// Which engines can translate into this language, in the app's own
-    /// recommendation order. Used to offer a way forward instead of greying a
-    /// row out and saying nothing.
-    static func engines(supporting code: String) async -> [TranslationEngine] {
-        TranslationEngine.userSelectableCases.filter { supportedCodes(for: $0).contains(code) }
-    }
 }

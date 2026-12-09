@@ -1,8 +1,8 @@
 import AppKit
 import SwiftUI
 
-/// Live captions for what the Mac plays: start them, choose the speech model
-/// and translation, and set how the caption bubble looks.
+/// Live captions for what the Mac plays: start them, get the speech model,
+/// choose a translation, and set how the caption bubble looks.
 struct CaptionsView: View {
     @Bindable var state: AppState
     var onDetailVisibilityChanged: (Bool) -> Void = { _ in }
@@ -21,9 +21,6 @@ struct CaptionsView: View {
         .formStyle(.grouped)
         .task { await permissions.watch() }
         .task { await state.refreshModelsAsync() }
-        .task(id: "\(state.translateTo ?? "")|\(state.translationEngine?.rawValue ?? "none")") {
-            await state.refreshTargetSupport()
-        }
         .onReceive(NotificationCenter.default.publisher(for: Diagnostics.changed)) { _ in
             diagnosticsRevision += 1
         }
@@ -76,33 +73,14 @@ struct CaptionsView: View {
             ForEach(permissions.missingForCaptions()) { permission in
                 PermissionRow(permission: permission, status: permissions.status(permission))
             }
-            Picker(selection: $state.engine) {
-                Text("Not set").tag(Optional<ASREngine>.none)
-                ForEach(ASREngine.userSelectableCases, id: \.self) { engine in
-                    Text(verbatim: engine.displayName).tag(Optional(engine))
-                }
+            Picker(selection: $state.nemotronTier) {
+                Text("Balanced").tag(2240)
+                Text("Realtime").tag(1120)
             } label: {
-                Text("Speech model")
-                Text(verbatim: state.engine?.shortSummary
-                     ?? String(localized: "Choose a model. \(ASREngine.recommended.displayName) is recommended."))
-            }
-            .help(state.engine?.summary ?? ASREngine.recommended.summary)
-            if state.engine == .nemotron {
-                Picker(selection: $state.nemotronTier) {
-                    Text("Balanced").tag(2240)
-                    Text("Realtime").tag(1120)
-                } label: {
-                    Text("Update speed")
-                    Text(state.nemotronTier == 1120
-                         ? "Words appear while someone is still speaking. Uses more power."
-                         : "Updates every couple of seconds. Uses less power.")
-                }
-            }
-            if let engine = state.engine, case .only(let codes) = engine.coverage {
-                let names = codes.sorted()
-                    .map { Locale.current.localizedString(forLanguageCode: $0) ?? $0 }
-                Text("Recognises \(names.joined(separator: ", ")) only.")
-                    .foregroundStyle(.orange)
+                Text("Update speed")
+                Text(state.nemotronTier == 1120
+                     ? "Words appear while someone is still speaking. Uses more power."
+                     : "Updates every couple of seconds. Uses less power.")
             }
             ForEach(recognitionAssets, id: \.id) { asset in
                 RequiredModelRow(state: state, asset: asset)
@@ -110,10 +88,11 @@ struct CaptionsView: View {
         }
     }
 
+    /// There is one speech engine, so its row shows even before anything is
+    /// downloaded or selected.
     private var recognitionAssets: [ModelAsset] {
-        guard let engine = state.engine else { return [] }
-        return engine.assetDescriptors.filter {
-            engine != .nemotron || $0.id == AssetID.nemotron(chunkMs: state.nemotronTier)
+        ASREngine.nemotron.assetDescriptors.filter {
+            $0.id == AssetID.nemotron(chunkMs: state.nemotronTier)
         }
     }
 
@@ -140,10 +119,7 @@ struct CaptionsView: View {
                                  recent: state.recentTargetsForMenu) {
                 state.showTranslationPicker = true
             }
-            if let target = state.translateTo {
-                if !state.targetSupportedByEngine {
-                    TargetUnsupportedNotice(state: state, target: target)
-                }
+            if state.translateTo != nil {
                 if let id = translationEngine.activeAssetID,
                    let asset = translationEngine.assetDescriptors.first(where: { $0.id == id }) {
                     RequiredModelRow(state: state, asset: asset)
@@ -243,14 +219,6 @@ struct CaptionsView: View {
                         }
                     }
                 }
-                Picker("Translate with", selection: Binding(
-                    get: { translationEngine },
-                    set: { state.translationEngine = $0 })) {
-                    ForEach(TranslationEngine.userSelectableCases, id: \.self) { engine in
-                        Text(engine.displayName).tag(engine)
-                    }
-                }
-                .help(translationEngine.summary)
                 LabeledContent {
                     Button("Edit…") { showsVocabulary = true }
                 } label: {

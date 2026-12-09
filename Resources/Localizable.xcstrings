@@ -1614,35 +1614,6 @@
         }
       }
     },
-    "%@ cannot translate into %@.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ kann nicht nach %@ übersetzen."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ no puede traducir al %@."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ ne peut pas traduire vers %@."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@は%@に翻訳できません。"
-          }
-        }
-      }
-    },
     "%@ is not downloaded yet. Fetch it under Settings → Models first.": {
       "extractionState": "manual",
       "localizations": {
@@ -1697,35 +1668,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "ダウンロード容量: %@"
-          }
-        }
-      }
-    },
-    "%@ — recommended, not chosen yet": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ – empfohlen, noch nicht gewählt"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ — recomendado, aún sin elegir"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ — recommandé, pas encore choisi"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ — 推奨、未選択"
           }
         }
       }
@@ -2731,35 +2673,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "保存済みのすべての文字起こしを入れるフォルダを選択します。"
-          }
-        }
-      }
-    },
-    "Choose a recognition model in Settings → Models.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wähle unter Einstellungen → Modelle ein Erkennungsmodell."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Elige un modelo de reconocimiento en Ajustes → Modelos."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choisissez un modèle de reconnaissance dans Réglages → Modèles."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "「設定」→「モデル」で認識モデルを選択してください。"
           }
         }
       }
@@ -5209,34 +5122,6 @@
         }
       }
     },
-    "Needs a different translator": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Braucht einen anderen Übersetzer"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Necesita otro traductor"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nécessite un autre traducteur"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "別の翻訳エンジンが必要"
-          }
-        }
-      }
-    },
     "Nemotron": {
       "extractionState": "manual",
       "shouldTranslate": false
@@ -5324,35 +5209,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nemotronの準備ができました。"
-          }
-        }
-      }
-    },
-    "No available translator covers this language.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kein verfügbarer Übersetzer deckt diese Sprache ab."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ningún traductor disponible cubre este idioma."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aucun traducteur disponible ne couvre cette langue."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "この言語に対応する翻訳エンジンがありません。"
           }
         }
       }
@@ -5527,35 +5383,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "権限"
-          }
-        }
-      }
-    },
-    "No recognition model chosen — pick one in Settings → Models": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kein Erkennungsmodell gewählt – wähle eines unter Einstellungen → Modelle"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ningún modelo de reconocimiento elegido — elige uno en Ajustes → Modelos"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aucun modèle de reconnaissance choisi — choisissez-en un dans Réglages → Modèles"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "認識モデルが未選択です — 「設定」→「モデル」で選択してください"
           }
         }
       }
@@ -7764,34 +7591,6 @@
         }
       }
     },
-    "Use %@": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ verwenden"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Usar %@"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Utiliser %@"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@を使用"
-          }
-        }
-      }
-    },
     "Using %@": {
       "extractionState": "manual",
       "localizations": {
@@ -9400,35 +9199,6 @@
         }
       }
     },
-    "Translate with": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Übersetzen mit"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Traducir con"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Traduire avec"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "翻訳エンジン"
-          }
-        }
-      }
-    },
     "Downloaded": {
       "extractionState": "manual",
       "localizations": {
@@ -9600,15 +9370,6 @@
         "ja": { "stringUnit": { "state": "translated", "value": "Macで再生中の内容を、このMac上だけでテキスト表示します。" } }
       }
     },
-    "Choose a model. %@ is recommended.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Wähle ein Modell. Empfohlen: %@." } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Choisissez un modèle. %@ est recommandé." } },
-        "es": { "stringUnit": { "state": "translated", "value": "Elige un modelo. Se recomienda %@." } },
-        "ja": { "stringUnit": { "state": "translated", "value": "モデルを選択してください。おすすめは%@です。" } }
-      }
-    },
     "Translation is falling behind; some lines stay untranslated.": {
       "extractionState": "manual",
       "localizations": {
@@ -9643,15 +9404,6 @@
         "fr": { "stringUnit": { "state": "translated", "value": "Mise à jour toutes les deux secondes environ. Consomme moins d’énergie." } },
         "es": { "stringUnit": { "state": "translated", "value": "Se actualiza cada par de segundos. Usa menos energía." } },
         "ja": { "stringUnit": { "state": "translated", "value": "数秒ごとに更新します。電力消費は少なめです。" } }
-      }
-    },
-    "Recognises %@ only.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Erkennt nur %@." } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Reconnaît uniquement : %@." } },
-        "es": { "stringUnit": { "state": "translated", "value": "Solo reconoce %@." } },
-        "ja": { "stringUnit": { "state": "translated", "value": "%@のみ認識します。" } }
       }
     },
     "Follows the words as they come and may change. Saved transcripts keep the final translation.": {

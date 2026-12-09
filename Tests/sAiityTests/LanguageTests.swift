@@ -88,10 +88,10 @@ struct LanguageTests {
     }
 
     @Test("A language no engine can do is never offered as if it could be")
-    func everyOfferedLanguageHasAnEngine() async {
+    func everyOfferedLanguageHasAnEngine() {
+        let supported = LanguageCatalog.supportedCodes(for: .recommended)
         for lang in LanguageCatalog.all.prefix(60) {
-            let engines = await LanguageCatalog.engines(supporting: lang.code)
-            #expect(!engines.isEmpty, "\(lang.code) is listed but no engine can translate it")
+            #expect(supported.contains(lang.code), "\(lang.code) is listed but no engine can translate it")
         }
     }
 

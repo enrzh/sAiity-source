@@ -4,15 +4,6 @@ import Testing
 @testable import sAiity
 
 @Suite struct SettingsStateHonestyTests {
-    @Test("Multilingual recognition never promises arbitrary source codes")
-    func multilingualCoverageIsNotUniversal() {
-        for engine in ASREngine.allCases {
-            for code in ["xx-YY", "zz", "", "auto"] {
-                #expect(!engine.canHear(code), "\(engine) must not declare source coverage for \(code)")
-            }
-        }
-    }
-
     @Test("Automatic recognition stays Auto independently of exposed audio language evidence")
     func automaticModeDoesNotPromiseAudioTag() {
         #expect(SettingsStateHonesty.languageLabel(for: .nemotron) == "Auto")
