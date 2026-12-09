@@ -1,7 +1,6 @@
 import Foundation
 import MLX
 import MLXNN
-import AudioCommon
 import os.log
 
 private let log = OSLog(subsystem: "com.soniqo.madlad", category: "MLX")

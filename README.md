@@ -99,7 +99,7 @@ The `saiity://` scheme accepts the verbs `toggle`, `start`, `stop`, `copy`, `cop
 - System audio is captured with ScreenCaptureKit, gated by the Screen & System Audio Recording permission. Syllivra's own audio is excluded from the capture.
 - The microphone is opened only while **Include my microphone** is on. The usage description in `Info.plist` and the audio-input entitlement exist for that setting alone. There is no camera access.
 - Recognition, translation, speaker labels and transcripts run on the Mac. Audio is not written to disk.
-- Network access, as far as the app's own code goes: model downloads from huggingface.co (Nemotron, MADLAD-400-3B and the speaker-identification model), started by a Download button in Setup, Captions or Models, or by a session that needs a selected model that is missing (the code downloads Nemotron and MADLAD in that case), and Sparkle update checks against the feed `https://enrzh.github.io/sAiity/appcast.xml`. Automatic update checks are off until you choose them; **Check for Updates…** in the menu checks on request. The app code contains no other network calls. The downloads themselves are made by the FluidAudio and speech-swift libraries.
+- Network access, as far as the app's own code goes: model downloads from huggingface.co (Nemotron, MADLAD-400-3B and the speaker-identification model), started by a Download button in Setup, Captions or Models, or by a session that needs a selected model that is missing (the code downloads Nemotron and MADLAD in that case), and Sparkle update checks against the feed `https://enrzh.github.io/sAiity/appcast.xml`. Automatic update checks are off until you choose them; **Check for Updates…** in the menu checks on request. The app code contains no other network calls. The Nemotron and speaker-identification downloads are made by the FluidAudio library; the MADLAD download is made by the app's own `HubFileDownloader` (`Vendor/MADLADKit/HubFileDownloader.swift`).
 - Diagnostics (Settings → General → **Save Diagnostics…**) write a text file with timings and settings for bug reports, without your words.
 
 Data lives under `~/Library/Application Support/de.aiity.saiity/`: `Models/` for downloaded weights and `Sessions/` for transcripts. Settings → Models can delete each model, all models, interrupted downloads and old model files (see Troubleshooting).
@@ -222,7 +222,7 @@ reports can be sent through [aiity.de](https://aiity.de).
 
 ## Credits
 
-The app uses FluidAudio (Nemotron on CoreML), speech-swift (downloader and the MADLAD runtime, vendored in `Vendor/MADLADKit` under its Apache-2.0 licence), mlx-swift, swift-transformers and Sparkle. The build writes the licence texts of its package checkouts into the app bundle as `Credits.txt`; Settings → General → **Show Credits…** displays it. Model weights are not part of the app and carry their own terms, shown per model on the Models page.
+The app uses FluidAudio (Nemotron on CoreML), the MADLAD runtime from speech-swift (vendored in `Vendor/MADLADKit` under its Apache-2.0 licence; the package itself is no longer a dependency), mlx-swift, swift-transformers and Sparkle. The build writes the licence texts of its package checkouts into the app bundle as `Credits.txt`; Settings → General → **Show Credits…** displays it. Model weights are not part of the app and carry their own terms, shown per model on the Models page.
 
 ## Release
 

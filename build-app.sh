@@ -203,7 +203,7 @@ if [ -n "$GIT_VERSION" ]; then
 fi
 
 # Third-party notices. The binary statically links Apache-2.0 code (FluidAudio,
-# MLX, swift-transformers, speech-swift). Apache-2.0 section 4 and the MIT notice
+# MLX, swift-transformers, the vendored MADLADKit). Apache-2.0 section 4 and the MIT notice
 # clause both require these to travel with the binary — so they are assembled
 # from the actual checkouts rather than transcribed by hand, which would go
 # stale the first time a dependency changed.

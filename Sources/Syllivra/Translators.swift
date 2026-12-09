@@ -1,10 +1,9 @@
-import AudioCommon
 import Foundation
 import MADLADKit
 
-/// MADLAD-400-3B-MT — a T5 encoder-decoder run on MLX via
-/// `soniqo/speech-swift`, the only Swift package that compiles a dedicated
-/// seq2seq translation model on this toolchain (verified: green build, 0 errors).
+/// MADLAD-400-3B-MT — a T5 encoder-decoder run on MLX through the vendored
+/// `MADLADKit` (from `soniqo/speech-swift`, the only Swift package that
+/// compiled a dedicated seq2seq translation model on this toolchain).
 ///
 /// Apache-2.0 weights, so unlike NLLB it can ship. int4 is 1.86 GB; int8 is
 /// 3.33 GB. Decoding is memory-bandwidth-bound at roughly 0.8–1.1 GB read per
@@ -19,10 +18,8 @@ final class MADLADTranslator: Translating, @unchecked Sendable {
         ModelRegistry.root.appendingPathComponent("madlad", isDirectory: true)
     }
 
-    /// The five files of the int4 variant. Naming them explicitly matters:
-    /// `downloadWeights` only skips its implicit `*.safetensors` glob when the
-    /// list already contains one, and without that it also pulls int8 — 3.33 GB
-    /// nobody asked for on top of the 1.86 GB we want.
+    /// The five files of the int4 variant, named explicitly so the 3.33 GB int8
+    /// copy in the same repository is never fetched.
     private static let weightFiles = [
         "int4/model.safetensors",
         "int4/config.json",
@@ -33,11 +30,11 @@ final class MADLADTranslator: Translating, @unchecked Sendable {
 
     /// Fetch without loading, for the Models page.
     static func downloadWeights(progress: @escaping ProgressSink) async throws {
-        try await HuggingFaceDownloader.downloadWeights(
+        try await HubFileDownloader().download(
             modelId: MADLADKit.MADLADTranslator.defaultModelId,
+            files: weightFiles,
             to: modelsDirectory,
-            additionalFiles: weightFiles,
-            progressHandler: { f in
+            progress: { f in
                 progress(DownloadProgress(fraction: f, note: String(localized: "Downloading translation model…")))
             })
     }
@@ -92,20 +89,11 @@ final class MADLADTranslator: Translating, @unchecked Sendable {
         }
         if translator != nil { return }
 
-        // Two defects in speech-swift's loader shape this, both verified against
-        // the library in isolation:
-        //
-        //  1. `progressHandler` is a plain non-@Sendable closure, so it inherits
-        //     the caller's actor isolation — and the loader invokes it from a
-        //     background thread. Under the Swift 6 runtime that is a hard
-        //     isolation assertion: SIGTRAP inside dispatch_assert_queue, with no
-        //     Swift error to catch. Passing nil is what makes the load survive.
-        //  2. `offlineMode` looks for the weights at the cache ROOT while
-        //     they are downloaded to `int4/`, so it reports a cache miss on a
-        //     complete download.
-        //
-        // Going through `fromLocal` once the weights are on disk sidesteps both,
-        // and skips the network entirely on every later launch.
+        // Loading goes through `fromLocal` once the weights are on disk, which
+        // skips the network entirely on every later launch. Its
+        // `progressHandler` is a plain non-@Sendable closure that the loader
+        // may call from a background thread; under the Swift 6 runtime that is
+        // an isolation assertion (SIGTRAP, no Swift error to catch), so pass nil.
         // Bound MLX's buffer pool before the first allocation goes through it.
         // Left at its default the pool will grow to a large fraction of physical
         // RAM and never shrink, which is how this app came to hold ~2 GB it was

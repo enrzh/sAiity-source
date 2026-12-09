@@ -9,21 +9,14 @@ let package = Package(
     dependencies: [
         // Nemotron is a genuinely streaming RNN-T on CoreML/ANE.
         .package(url: "https://github.com/FluidInference/FluidAudio.git", exact: "0.15.5"),
-        // MADLAD-400-3B-MT (T5 seq2seq) on MLX — the only Swift package that
-        // compiles a dedicated translation model on this toolchain.
-        // Pin the known-good revision. speech-swift still pins mlx-swift-lm to
-        // its main branch transitively; the CI package-resolution check keeps
-        // that drift visible until the upstream package publishes a release.
-        .package(url: "https://github.com/soniqo/speech-swift",
-                 revision: "37c99dd856cfacfe952b2e48ecdb3c9dedc77625"),
-        // The repository-owned MADLAD tokenizer uses this existing transitive pin.
+        // MADLAD-400-3B-MT (T5 seq2seq) runs on MLX through the vendored
+        // Vendor/MADLADKit; its downloader is repository-owned too.
+        // The repository-owned MADLAD tokenizer uses its Tokenizers product.
         .package(url: "https://github.com/huggingface/swift-transformers", exact: "1.3.3"),
-        // Already here transitively, under speech-swift. Declared explicitly so
-        // the app can import MLX and bound its buffer pool: MLX caches freed GPU
-        // buffers and its default ceiling is a fraction of physical RAM, which on
-        // a 16 GB Mac means MADLAD's gigabytes are never returned to the system.
-        // Pinned to the version speech-swift already resolves, so adding this
-        // changes what we can call, not what gets built.
+        // MLX, for the MADLAD runtime and to bound its buffer pool: MLX caches
+        // freed GPU buffers and its default ceiling is a fraction of physical
+        // RAM, which on a 16 GB Mac means MADLAD's gigabytes are never returned
+        // to the system.
         .package(url: "https://github.com/ml-explore/mlx-swift", exact: "0.31.6"),
         // In-app updates. Without this a shipped build can never be fixed after
         // the fact — a bad bug would live forever on every Mac that has it.
@@ -36,9 +29,6 @@ let package = Package(
             dependencies: [
                 .product(name: "FluidAudio", package: "FluidAudio"),
                 "MADLADKit",
-                // For HuggingFaceDownloader: fetching MADLAD's weights without
-                // also loading 1.86 GB into memory, which fromPretrained does.
-                .product(name: "AudioCommon", package: "speech-swift"),
                 .product(name: "MLX", package: "mlx-swift"),
                 .product(name: "Sparkle", package: "Sparkle"),
             ],
@@ -55,7 +45,6 @@ let package = Package(
                 dependencies: [.product(name: "MLX", package: "mlx-swift"),
                                .product(name: "MLXNN", package: "mlx-swift"),
                                .product(name: "MLXFast", package: "mlx-swift"),
-                               .product(name: "AudioCommon", package: "speech-swift"),
                                .product(name: "Tokenizers", package: "swift-transformers")],
                 path: "Vendor/MADLADKit", exclude: ["README.md", "LICENSE"],
                 swiftSettings: [.swiftLanguageMode(.v5)]),
