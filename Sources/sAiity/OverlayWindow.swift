@@ -445,9 +445,15 @@ final class BubbleContentView: NSView {
         return NSCursor.perform(sel)?.takeUnretainedValue() as? NSCursor
     }
 
+    /// Reduce Motion shows and hides the controls without a fade.
+    static func controlFadeDuration(reduceMotion: Bool) -> TimeInterval {
+        reduceMotion ? 0 : 0.14
+    }
+
     private func setControls(visible: Bool) {
         NSAnimationContext.runAnimationGroup { ctx in
-            ctx.duration = 0.14
+            ctx.duration = Self.controlFadeDuration(
+                reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
             ctx.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
             ctx.allowsImplicitAnimation = true
             copyButton.animator().alphaValue = visible ? 1 : 0

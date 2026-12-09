@@ -725,6 +725,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             // out from under a loading engine is exactly as bad as under a
             // running one, so `starting` counts as busy.
             CaptionSession.shared.setRunning(state.occupiesResources, stopping: state == .stopping)
+            if state.isActive != oldValue.isActive { updateStatusItemIcon() }
             // And the Captions pane's Start/Stop button reads this, so its label
             // cannot disagree with what the menu bar item says — both come from
             // here. Hopped to the main actor because this class is not isolated
@@ -1558,6 +1559,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// Recording adds a red dot rather than swapping the glyph. The app icon is
     /// colour art, so there is no filled/outline pair to switch between, and a
     /// dot is what the rest of the app already uses for this.
+    /// What VoiceOver says for the menu bar icon: whether captions run, and
+    /// whether they are being recorded.
+    static func statusItemDescription(running: Bool, recording: Bool) -> String {
+        if recording { return String(localized: "Syllivra, recording") }
+        return running ? String(localized: "Syllivra, captions on") : "Syllivra"
+    }
+
     private func updateStatusItemIcon() {
         let side: CGFloat = 18
         let recording = overlay.isRecording
@@ -1583,7 +1591,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // Never a template: templates are flattened to a silhouette, which would
         // throw away the whole point of using the app icon.
         img.isTemplate = source == nil
-        img.accessibilityDescription = recording ? String(localized: "Syllivra, recording") : "Syllivra"
+        img.accessibilityDescription = Self.statusItemDescription(running: state.isActive,
+                                                                  recording: recording)
         // There is no status item before launch finishes — the quit flush ends
         // recording, and ending recording repaints the icon.
         guard let statusItem else { return }

@@ -238,3 +238,21 @@ import Testing
         window.orderOut(nil)
     }
 }
+
+@Suite struct BubbleAccessibilityTests {
+    @Test("Reduce Motion shows and hides the bubble controls without a fade")
+    func reduceMotionSkipsFade() {
+        #expect(BubbleContentView.controlFadeDuration(reduceMotion: true) == 0)
+        #expect(BubbleContentView.controlFadeDuration(reduceMotion: false) > 0)
+    }
+
+    @MainActor
+    @Test("the menu bar icon says whether captions are running")
+    func statusItemSaysWhetherCaptionsRun() {
+        #expect(AppDelegate.statusItemDescription(running: false, recording: false) == "Syllivra")
+        #expect(AppDelegate.statusItemDescription(running: true, recording: false)
+                == String(localized: "Syllivra, captions on"))
+        #expect(AppDelegate.statusItemDescription(running: true, recording: true)
+                == String(localized: "Syllivra, recording"))
+    }
+}
