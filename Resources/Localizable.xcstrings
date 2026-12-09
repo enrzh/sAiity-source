@@ -163,15 +163,6 @@
         "ja": { "stringUnit": { "state": "translated", "value": "634 MB。自動認識で字幕を継続的に更新します。アダプターは音声から最初に検出した言語を取得できますが、対応する入力言語の全一覧はここでは公開されていません。" } }
       }
     },
-    "automatic recognition": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "automatische Erkennung" } },
-        "fr": { "stringUnit": { "state": "translated", "value": "reconnaissance automatique" } },
-        "es": { "stringUnit": { "state": "translated", "value": "reconocimiento automático" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "自動認識" } }
-      }
-    },
     "Captions are running.": {
       "extractionState": "manual",
       "localizations": {
@@ -1217,18 +1208,6 @@
         }
       }
     },
-    "the selected languages": {
-      "extractionState": "manual",
-      "shouldTranslate": false
-    },
-    "%@ only recognises %@. This sounds like %@ — switch engine in Settings → Captions.": {
-      "extractionState": "manual",
-      "shouldTranslate": false
-    },
-    "%@ recognises %@ only — this sounds like %@": {
-      "extractionState": "manual",
-      "shouldTranslate": false
-    },
     "Setup": {
       "extractionState": "manual",
       "localizations": {
@@ -1689,35 +1668,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ はまだダウンロードされていません。先に「設定 → モデル」で取得してください。"
-          }
-        }
-      }
-    },
-    "%@ only": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "nur %@"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Solo %@"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ uniquement"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@のみ"
           }
         }
       }
@@ -10224,6 +10174,15 @@
         "fr": { "stringUnit": { "state": "translated", "value": "La traduction s’est arrêtée après une erreur. Les sous-titres continuent." } },
         "es": { "stringUnit": { "state": "translated", "value": "La traducción se detuvo tras un error. Los subtítulos continúan." } },
         "ja": { "stringUnit": { "state": "translated", "value": "エラーのため翻訳を停止しました。字幕は続行します。" } }
+      }
+    },
+    "Listening": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Hört zu" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "À l’écoute" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Escuchando" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "聞き取り中" } }
       }
     }
   },

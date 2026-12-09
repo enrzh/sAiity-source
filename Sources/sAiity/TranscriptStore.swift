@@ -363,6 +363,9 @@ actor TranscriptStore {
         }
         index += 1
         meta?.lineCount = index
+        if meta?.locale == Self.unknownLocale, locale != Self.unknownLocale, !locale.isEmpty {
+            meta?.locale = locale
+        }
         // Keep the session listing roughly honest even if the app never gets a
         // clean shutdown; a full rewrite per line would be wasteful.
         if index % 20 == 0 {
@@ -500,6 +503,14 @@ actor TranscriptStore {
             return (id[..<dash], serial)
         }
         return (id[...], 1)
+    }
+
+    /// A session's language before any line has been identified.
+    nonisolated static let unknownLocale = "auto"
+
+    /// The first identified line language, or unknown.
+    nonisolated static func sessionLocale(of segments: [Segment]) -> String {
+        segments.first { $0.loc != unknownLocale && !$0.loc.isEmpty }?.loc ?? unknownLocale
     }
 
     /// Save an in-memory transcript as a normal library session. This is used

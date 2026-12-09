@@ -162,3 +162,29 @@ extension SavedTranscriptOperationTests {
         }
     }
 }
+
+extension SavedTranscriptOperationTests {
+    @MainActor @Suite(.serialized)
+    struct ListeningStatusTests {
+        @Test("the status says Listening, and names a language only once it is detected")
+        func listeningStatusIsHonest() {
+            let oldStyle = CaptionStyle.current
+            var style = oldStyle
+            style.hidden = true
+            CaptionStyle.current = style
+            let app = AppDelegate()
+            defer {
+                app.setCaptionStateForTests(.idle)
+                CaptionStyle.current = oldStyle
+            }
+            app.setCaptionStateForTests(.running)
+            app.captureStateChangedForTests(.audible)
+            #expect(app.captionStatusForTests == String(localized: "Listening"))
+            app.detectLanguageForTests("de")
+            let german = Locale.current.localizedString(forLanguageCode: "de") ?? "de"
+            #expect(app.captionStatusForTests == String(localized: "Listening · \(german)"))
+            app.captureStateChangedForTests(.audible)
+            #expect(app.captionStatusForTests == String(localized: "Listening · \(german)"))
+        }
+    }
+}

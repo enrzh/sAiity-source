@@ -399,6 +399,27 @@ struct TranscriptStoreTests {
         }
     }
 
+    @Test("a recorded session takes its language from the first identified line, not a fixed locale")
+    func recordedSessionLocaleFollowsSpeech() async throws {
+        try await TranscriptTestLibrary.withTemporaryDirectory { root in
+            let store = TranscriptStore()
+            try await store.begin(locale: TranscriptStore.unknownLocale, translateTo: nil)
+            try await store.append(chunk("1 2 3", 0, 1), locale: "auto", translation: nil, translateTo: nil)
+            try await store.append(chunk("Guten Morgen", 1, 2), locale: "de", translation: nil, translateTo: nil)
+            try await store.append(chunk("Good morning", 2, 3), locale: "en", translation: nil, translateTo: nil)
+            try await store.end()
+            #expect(TranscriptStore.list(in: root).first?.meta.locale == "de")
+        }
+    }
+
+    @Test("a saved session's language is its first identified line")
+    func savedSessionLocale() {
+        let lines = [Segment(i: 0, t0: 0, t1: 1, text: "42", loc: "auto"),
+                     Segment(i: 1, t0: 1, t1: 2, text: "Bonjour", loc: "fr")]
+        #expect(TranscriptStore.sessionLocale(of: lines) == "fr")
+        #expect(TranscriptStore.sessionLocale(of: [lines[0]]) == TranscriptStore.unknownLocale)
+    }
+
     @Test("DUP7 rename rejects active recording without changing or closing it")
     func dup7RenameRejectsActiveRecording() async throws {
         try await TranscriptTestLibrary.withTemporaryDirectory { root in

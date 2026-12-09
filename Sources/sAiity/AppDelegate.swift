@@ -81,6 +81,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     #if SAIITY_TEST_HOOKS
     func startCaptionsForTests() { start() }
+    func captureStateChangedForTests(_ audio: SystemAudioCapture.State) { captureStateChanged(audio) }
+    func detectLanguageForTests(_ code: String?) { detectedLanguage = code; setListeningStatus() }
     var translatorQuarantineForTests: Set<TranslationEngine> {
         get { translationRuntime.quarantined }
         set { translationRuntime.quarantined = newValue }
@@ -1454,7 +1456,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let library = TranscriptStore.sessionsDir
         let translations = captionTranslationTasks
         let targets = captionTranslationTargets
-        let locale = locale.identifier(.bcp47)
         let target = translateTo
         let startedAt = subtitleSessionStartedAt ?? Date()
         for index in segments.indices {
@@ -1469,6 +1470,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return nil
         }
         let savedSegments = segments
+        let locale = detectedLanguage ?? TranscriptStore.sessionLocale(of: segments)
         let work = Task.detached(priority: .userInitiated) {
             Result { try TranscriptStore.saveSession(savedSegments, locale: locale,
                                                       translateTo: target,
@@ -1493,7 +1495,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func beginRecording() async {
         recordingGeneration += 1
         let generation = recordingGeneration
-        let locale = locale.identifier(.bcp47)
+        // Unknown until speech is heard; the store adopts the first line's.
+        let locale = detectedLanguage ?? TranscriptStore.unknownLocale
         let target = translateTo
         let task = Task { @MainActor [previous = transcriptWriteChain] in
             await previous?.value
@@ -1972,7 +1975,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 // Stop may have arrived while capture or recording was starting.
                 try Task.checkCancellation()
                 state = .running
-                setStatus("Listening · \(Self.coverageNote())")
+                setListeningStatus()
                 // ASR must be visible while the optional translator warms up.
                 overlay.show(text: String(localized: "listening…"), isFinal: false)
                 // The global hotkey gives no feedback a screen reader can
@@ -2045,17 +2048,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    /// Acts on a confirmed language change.
-    ///
-    /// Switching the recogniser is deliberately conservative. The locale is more
-    /// a decoding hint than a model selector — the de-* and en-* transcribers
-    /// share one multilingual model, and English audio transcribes verbatim
-    /// through a German locale — so a restart usually buys nothing and costs a
-    /// gap in the captions. We only switch when a model for the detected
-    /// language is genuinely installed and differs from the current one.
-    /// Report the detected language. With a single multilingual engine there
-    /// is nothing to switch — the value's real job is telling the translator
-    /// what the source language actually is.
     /// Schedule one pause commit at a time. A capture callback can arrive
     /// again while the previous watermark is still draining; the newest gap is
     /// the only boundary worth committing.
@@ -2098,47 +2090,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         closeSentence()
     }
 
-    /// What the running engine can hear, said up front.
-    ///
-    /// This has to be proactive, because the reactive check cannot work for the
-    /// case that matters: an English-only engine fed German does not emit
-    /// German, it emits English-shaped gibberish ("decuts on shout altem
-    /// fenster" — measured). The text detector reads that as English and never
-    /// fires, and an English-only engine has no audio-level language
-    /// identification to ask.
-    /// So the constraint is stated when captions start, not discovered later.
-    private static func coverageNote() -> String {
-        switch ASREngine.effective.coverage {
-        case .unknown:
-            return String(localized: "automatic recognition")
-        case .only(let codes):
-            let names = codes.sorted().map {
-                Locale.current.localizedString(forLanguageCode: $0) ?? $0
-            }
-            return String(localized: "\(names.joined(separator: ", ")) only")
-        }
-    }
-
-    private func languageDetected(_ code: String) {
-        let name = Locale.current.localizedString(forLanguageCode: code) ?? code
-        // An engine that cannot hear this language does not fail — it produces
-        // fluent nonsense, which looks like the app working badly rather than
-        // being pointed at the wrong model. Say so plainly.
-        let engine = ASREngine.effective
-        if case .only = engine.coverage, !engine.canHear(code) {
-            let supported: String
-            if case .only(let codes) = engine.coverage {
-                supported = codes.sorted().map {
-                    Locale.current.localizedString(forLanguageCode: $0) ?? $0
-                }.joined(separator: ", ")
-            } else {
-                supported = String(localized: "the selected languages")
-            }
-            setStatus("\(engine.displayName) recognises \(supported) only — this sounds like \(name)")
-            overlay.show(text: String(localized: "\(engine.displayName) only recognises \(supported). This sounds like \(name) — switch engine in Settings → Captions."),
-                         isFinal: true)
+    /// "Listening", plus the spoken language once it is actually detected.
+    /// Never the recogniser's locale hint: that is fixed and says nothing
+    /// about the audio.
+    private func setListeningStatus() {
+        guard let code = detectedLanguage else {
+            setStatus("Listening")
             return
         }
+        let name = Locale.current.localizedString(forLanguageCode: code) ?? code
         setStatus("Listening · \(name)")
     }
 
@@ -2256,10 +2216,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if TestHooks.verboseLogging {
             NSLog("sAiity capture state: \(audio)")
         }
-        let tag = AppLanguage(code: locale.identifier(.bcp47)).displayName
         switch audio {
         case .audible:
-            setStatus("Listening · \(tag)")
+            setListeningStatus()
         case .silent:
             // Utterance boundary: commit the volatile tail so it reaches the
             // transcript and the translator.
@@ -2541,7 +2500,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 NSLog("sAiity detected language: \(changed)")
             }
             detectedLanguage = changed
-            languageDetected(changed)
+            setListeningStatus()
         } else if detectedLanguage == nil {
             // The text detector needs 60 characters and two agreeing readings.
             // Nemotron identifies the language from the audio itself and has an
@@ -2555,7 +2514,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                       let audio = await backend.detectedLanguage() else { return }
                 let code = audio.split(separator: "-").first.map(String.init) ?? audio
                 self.detectedLanguage = code
-                self.languageDetected(code)
+                self.setListeningStatus()
             }
         }
 
