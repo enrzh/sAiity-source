@@ -9420,6 +9420,42 @@
         "es": { "stringUnit": { "state": "translated", "value": "Inicia los subtítulos desde el icono de Syllivra en la barra de menús." } },
         "ja": { "stringUnit": { "state": "translated", "value": "メニューバーのSyllivraアイコンから字幕を開始できます。" } }
       }
+    },
+    "Couldn't download the speech model. Check your internet connection, then start captions again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Das Sprachmodell konnte nicht geladen werden. Prüfe die Internetverbindung und starte die Untertitel erneut." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Impossible de télécharger le modèle vocal. Vérifiez votre connexion Internet, puis relancez les sous-titres." } },
+        "es": { "stringUnit": { "state": "translated", "value": "No se pudo descargar el modelo de voz. Comprueba la conexión a internet y vuelve a iniciar los subtítulos." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "音声モデルをダウンロードできませんでした。インターネット接続を確認してから、字幕をもう一度開始してください。" } }
+      }
+    },
+    "The speech model needs to be downloaded again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Das Sprachmodell muss neu geladen werden." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Le modèle vocal doit être retéléchargé." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Hay que volver a descargar el modelo de voz." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "音声モデルを再ダウンロードする必要があります。" } }
+      }
+    },
+    "Captions could not start. Try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Die Untertitel konnten nicht starten. Versuche es erneut." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Impossible de démarrer les sous-titres. Réessayez." } },
+        "es": { "stringUnit": { "state": "translated", "value": "No se pudieron iniciar los subtítulos. Inténtalo de nuevo." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "字幕を開始できませんでした。もう一度お試しください。" } }
+      }
+    },
+    "Open Storage Settings": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Speichereinstellungen öffnen" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Ouvrir les réglages de stockage" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Abrir ajustes de almacenamiento" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "ストレージ設定を開く" } }
+      }
     }
   },
   "version": "1.0"

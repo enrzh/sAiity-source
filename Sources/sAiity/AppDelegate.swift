@@ -36,6 +36,72 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     })
     private var engine = ASREngine.effective
 
+    /// The one thing to do about the last failed start, offered in the menu.
+    enum StartFailureAction: Equatable {
+        case openPrivacySettings, openStorageSettings, redownloadSpeechModel
+    }
+    private var failureAction: StartFailureAction? {
+        didSet { if failureAction != oldValue { scheduleMenuRebuild() } }
+    }
+
+    /// What a failed start says, and the single action that fixes it. Nil
+    /// action: starting captions again is the fix, and the menu offers that.
+    static func startFailure(for error: Error,
+                             speechModelDamaged: Bool) -> (message: String, action: StartFailureAction?) {
+        if error is ScreenRecordingPermission.Missing {
+            return (error.localizedDescription, .openPrivacySettings)
+        }
+        if isOffline(error) {
+            return (String(localized: "Couldn't download the speech model. Check your internet connection, then start captions again."), nil)
+        }
+        if speechModelDamaged {
+            return (String(localized: "The speech model needs to be downloaded again."), .redownloadSpeechModel)
+        }
+        if case BackendError.notPrepared = error {
+            return (String(localized: "Captions could not start. Try again."), nil)
+        }
+        return (String(localized: "Error: \(error.localizedDescription)"), nil)
+    }
+
+    private static func isOffline(_ error: Error) -> Bool {
+        let offline: Set<Int> = [NSURLErrorNotConnectedToInternet, NSURLErrorNetworkConnectionLost,
+                                 NSURLErrorCannotFindHost, NSURLErrorCannotConnectToHost,
+                                 NSURLErrorTimedOut, NSURLErrorDataNotAllowed,
+                                 NSURLErrorInternationalRoamingOff, NSURLErrorDNSLookupFailed]
+        var current: NSError? = error as NSError
+        while let e = current {
+            if e.domain == NSURLErrorDomain, offline.contains(e.code) { return true }
+            current = e.userInfo[NSUnderlyingErrorKey] as? NSError
+        }
+        return false
+    }
+
+    /// The download Start would begin, refused up front when the disk cannot
+    /// hold it, with the same words as the Settings download button.
+    static func diskShortfall(for asset: ModelAsset, available: Int64?) -> String? {
+        guard let required = asset.advertisedBytes, let available, available < required else { return nil }
+        return String(localized: "Not enough free space for \(asset.title). Need about \(ModelRegistry.format(required)); only \(ModelRegistry.format(available)) is available.")
+    }
+
+    @objc private func performFailureAction() {
+        switch failureAction {
+        case .openPrivacySettings:
+            AppPermission.screenRecording.openSettings()
+        case .openStorageSettings:
+            if let url = URL(string: "x-apple.systempreferences:com.apple.settings.Storage") {
+                NSWorkspace.shared.open(url)
+            }
+        case .redownloadSpeechModel:
+            let asset = ASREngine.effective.assetDescriptors.first { $0.id == ASREngine.effective.activeAssetID }
+            failureAction = nil
+            if let asset {
+                Task { @MainActor in await SettingsWindowController.state.redownload(asset) }
+            }
+        case nil:
+            break
+        }
+    }
+
     /// Setup has the model and the permission; begin the first session.
     func startCaptionsAfterSetup() {
         if state == .idle { start() }
@@ -1182,6 +1248,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let s = NSMenuItem(title: statusLine, action: nil, keyEquivalent: "")
         s.isEnabled = false
         menu.addItem(s)
+        if let failureAction {
+            let title = switch failureAction {
+            case .openPrivacySettings: String(localized: "Open System Settings")
+            case .openStorageSettings: String(localized: "Open Storage Settings")
+            case .redownloadSpeechModel: String(localized: "Re-download")
+            }
+            menu.addItem(NSMenuItem(title: title, action: #selector(performFailureAction), keyEquivalent: ""))
+        }
         menu.addItem(.separator())
         if Onboarding.needsRun {
             let setup = NSMenuItem(title: String(localized: "Finish setup…"),
@@ -1773,7 +1847,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             OnboardingWindowController.shared.show(state: SettingsWindowController.state)
             return
         }
+        failureAction = nil
         if chosen.needsDownload {
+            if let asset = chosen.assetDescriptors.first(where: { $0.id == chosen.activeAssetID }),
+               let shortfall = Self.diskShortfall(for: asset, available: ModelRegistry.availableDiskBytes()) {
+                setStatus(localized: shortfall)
+                overlay.show(text: shortfall, isFinal: true)
+                failureAction = .openStorageSettings
+                return
+            }
             setStatus("Downloading \(chosen.displayName) before captions can start…")
         }
         state = .starting
@@ -1994,12 +2076,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 // and a bare "Error" in the menu is then the only thing a failed
                 // first download says. Put the reason where it is always visible.
                 // After the teardown, so nothing it does overwrites the reason.
-                if error is ScreenRecordingPermission.Missing {
-                    setStatus(localized: msg)
-                } else {
-                    setStatus("Error: \(msg)")
-                }
-                overlay.show(text: msg, isFinal: true)
+                let failure = Self.startFailure(for: error,
+                                                speechModelDamaged: LoadHealth.all[asrAssetID] != nil)
+                setStatus(localized: failure.message)
+                failureAction = failure.action
+                overlay.show(text: failure.message, isFinal: true)
                 NSLog("sAiity start failed: \(msg)")
             }
         }

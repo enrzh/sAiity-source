@@ -197,3 +197,36 @@ extension SavedTranscriptOperationTests {
         }
     }
 }
+
+@MainActor
+@Suite struct StartFailureTests {
+    @Test("an offline download says to check the connection, also when wrapped")
+    func offlineMessage() {
+        let offline = String(localized: "Couldn't download the speech model. Check your internet connection, then start captions again.")
+        #expect(AppDelegate.startFailure(for: URLError(.notConnectedToInternet), speechModelDamaged: false)
+                == (offline, nil))
+        let wrapped = NSError(domain: "FluidAudio", code: 7,
+                              userInfo: [NSUnderlyingErrorKey: URLError(.networkConnectionLost) as NSError])
+        #expect(AppDelegate.startFailure(for: wrapped, speechModelDamaged: false).message == offline)
+    }
+
+    @Test("each start failure names exactly the one action that fixes it")
+    func oneActionPerFailure() {
+        #expect(AppDelegate.startFailure(for: ScreenRecordingPermission.Missing(), speechModelDamaged: false).action
+                == .openPrivacySettings)
+        let damaged = AppDelegate.startFailure(for: NSError(domain: "x", code: 1), speechModelDamaged: true)
+        #expect(damaged == (String(localized: "The speech model needs to be downloaded again."), .redownloadSpeechModel))
+        #expect(AppDelegate.startFailure(for: BackendError.notPrepared, speechModelDamaged: false)
+                == (String(localized: "Captions could not start. Try again."), nil))
+    }
+
+    @Test("Start refuses a download the disk cannot hold, before it begins")
+    func diskShortfall() throws {
+        let asset = try #require(ASREngine.nemotron.assetDescriptors.first)
+        let required = try #require(asset.advertisedBytes)
+        #expect(AppDelegate.diskShortfall(for: asset, available: required - 1)?
+            .contains(ModelRegistry.format(required)) == true)
+        #expect(AppDelegate.diskShortfall(for: asset, available: required) == nil)
+        #expect(AppDelegate.diskShortfall(for: asset, available: nil) == nil)
+    }
+}
