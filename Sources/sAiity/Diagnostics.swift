@@ -78,17 +78,9 @@ enum CaptionPerformanceCopy {
     }
 }
 
-/// The caption-page choice for how soon a line can appear, and the pause
-/// readout beside it. The stored tier and the pause hold stay in milliseconds.
-/// This only changes the words a person reads.
+/// The pause readout beside the Pause-length slider. The pause hold stays in
+/// milliseconds; this only changes the words a person reads.
 enum CaptionLatencyCopy {
-    static func title(chunkMs: Int) -> String {
-        switch chunkMs {
-        case 1120: return String(localized: "About 1 second")
-        default: return String(localized: "About 2 seconds")
-        }
-    }
-
     /// 750 ms is 0.75 seconds, not 0.8. Keep a second decimal only when the
     /// tenth would hide it.
     static func pauseLength(milliseconds: Double) -> String {

@@ -155,14 +155,13 @@ final class AppState {
     }
     @ObservationIgnored private var loadHealthObserver: NSObjectProtocol?
 
-    @ObservationIgnored private var gapObserver: NSObjectProtocol?
     @ObservationIgnored private var targetObserver: NSObjectProtocol?
     @ObservationIgnored private var transcriptObserver: NSObjectProtocol?
 
     init() {
-        // Speaker identification was removed from the product. Drop its old
-        // preference so a stale value cannot look like an active hidden mode;
-        // downloaded weights and old transcript files are left untouched.
+        // The old speaker-labels switch was replaced by "Identify speakers"
+        // (captionIdentifySpeakers). Drop its stale preference so it cannot
+        // look like an active hidden mode.
         UserDefaults.standard.removeObject(forKey: "speakerLabelsEnabled")
         loadHealthObserver = NotificationCenter.default.addObserver(
             forName: LoadHealth.changed, object: nil, queue: .main) { [weak self] _ in
@@ -185,24 +184,6 @@ final class AppState {
             forName: .saiityTranscriptLibraryChanged, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor [weak self] in
                 await self?.refreshLibraryAsync(force: true)
-            }
-        }
-        gapObserver = NotificationCenter.default.addObserver(
-            forName: SystemAudioCapture.gapDiagnostics, object: nil,
-            queue: .main) { [weak self] note in
-            let floor = note.userInfo?["floor"] as? Float
-            let threshold = note.userInfo?["threshold"] as? Float
-            let fires = note.userInfo?["fires"] as? Int ?? 0
-            Task { @MainActor [weak self] in
-                guard let floor, let threshold else {
-                    self?.gapReadout = nil
-                    return
-                }
-                // Digital silence is RMS 0; clamp so the dB stays displayable.
-                self?.gapReadout = GapReadout(
-                    floorDb: Double(20 * log10(max(floor, 1e-8))),
-                    thresholdDb: Double(20 * log10(max(threshold, 1e-8))),
-                    fires: fires)
             }
         }
         enforceSettingsHonesty()
@@ -273,14 +254,6 @@ final class AppState {
         let name: String
     }
     var runningApps: [RunningApp] = []
-
-    /// Live speech-gap readout while a session runs, cleared when it stops.
-    struct GapReadout {
-        var floorDb: Double
-        var thresholdDb: Double
-        var fires: Int
-    }
-    var gapReadout: GapReadout?
 
     /// Whether a pause in speech ends a sentence, and how long a pause has to
     /// be. Mirrored here so the controls are bindings; the notification is what
@@ -619,8 +592,8 @@ final class AppState {
         translateTo = code
         applyingRemoteTarget = false
     }
-    /// The searchable target-language sheet. Also raised from the menu bar's
-    /// "All languages…" item, which is why it lives on shared state.
+    /// The searchable target-language sheet, on shared state so the
+    /// Translate-to row can raise it.
     var showTranslationPicker = false
 
     func refresh() async {

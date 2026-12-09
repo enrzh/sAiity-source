@@ -310,11 +310,8 @@ import Testing
             .localizedCaseInsensitiveContains("RTF"))
     }
 
-    @Test("caption latency choice uses plain time, not model jargon")
+    @Test("the pause readout uses plain time, not model jargon")
     func captionLatencyWording() {
-        #expect(CaptionLatencyCopy.title(chunkMs: 2240) == String(localized: "About 2 seconds"))
-        #expect(CaptionLatencyCopy.title(chunkMs: 1120) == String(localized: "About 1 second"))
-        #expect(CaptionLatencyCopy.title(chunkMs: 0) == String(localized: "About 2 seconds"))
         let pause = CaptionLatencyCopy.pauseLength(milliseconds: 750)
         #expect(pause.contains("0.75"))
         #expect(!pause.localizedCaseInsensitiveContains("ms"))

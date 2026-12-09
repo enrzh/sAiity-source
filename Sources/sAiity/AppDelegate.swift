@@ -2396,7 +2396,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
               CaptionStyle.current.showTranslation, !CaptionStyle.current.hidden else { return }
         // The close path skips lines already in the target language; making
         // the same call about the same text here keeps live mode from filling
-        // the row with an LLM's paraphrase of a line the close path then
+        // the row with a model's paraphrase of a line the close path then
         // deliberately refuses to translate — which would stand for two
         // sentences with nothing to correct it.
         if alreadyInTargetLanguage(text) { return }
@@ -2519,7 +2519,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
 
         // Skip TRANSLATION when the line is already in the target language —
-        // cheaper than asking any engine, and it silences an LLM's temptation
+        // cheaper than asking any engine, and it removes a model's temptation
         // to paraphrase. Only the translation: this used to `return`, which
         // silently dropped the line from the transcript as well, so a session
         // in the target language recorded nothing at all.

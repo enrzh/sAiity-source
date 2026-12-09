@@ -4,11 +4,6 @@ import Testing
 @testable import sAiity
 
 @Suite struct SettingsStateHonestyTests {
-    @Test("Automatic recognition stays Auto independently of exposed audio language evidence")
-    func automaticModeDoesNotPromiseAudioTag() {
-        #expect(SettingsStateHonesty.languageLabel(for: .nemotron) == "Auto")
-    }
-
     @Test("recommended recognition is selected only when its weights are on disk")
     func recommendedRecognitionStaysUnsetUntilInstalled() {
         let missing = SettingsStateHonesty.reconcile(
@@ -20,20 +15,6 @@ import Testing
             recognition: nil,
             recommendedRecognitionInstalled: true)
         #expect(installed.recognition == ASREngine.recommended)
-    }
-
-    @Test("caption language says Auto for automatic recognition even without an audio tag")
-    func languageLabelMatchesTheRecognizer() {
-        #expect(SettingsStateHonesty.languageLabel(for: nil) == "Not set")
-        #expect(SettingsStateHonesty.languageLabel(for: .nemotron) == "Auto")
-    }
-
-    @Test("no automatic selectable engine is labelled English only with unknown coverage")
-    func labelAgreesWithCoverage() {
-        for engine in ASREngine.userSelectableCases {
-            #expect(SettingsStateHonesty.languageLabel(for: engine) == "Auto",
-                    "\(engine) recognizes automatically but is labelled \(SettingsStateHonesty.languageLabel(for: engine))")
-        }
     }
 }
 
@@ -72,7 +53,6 @@ import Testing
             }
             #expect(state.style.showTranslation)
             #expect(CaptionStyle.current.showTranslation)
-            #expect(SettingsStateHonesty.languageLabel(for: state.engine) != "Any language")
         }
     }
 

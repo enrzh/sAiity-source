@@ -53,13 +53,6 @@ final class SystemAudioCapture: NSObject, SCStreamOutput, @unchecked Sendable {
         case stalled       // no buffers at all — the stream itself died
     }
 
-    /// Live speech-gap numbers for the Settings page, posted every 5 s of
-    /// audio while running (userInfo: floor, threshold, fires) and once with
-    /// no userInfo on stop. This is the slider's missing feedback: tuning the
-    /// pause length used to mean dragging blind and watching captions for a
-    /// minute to infer whether sentences now close at commas or not at all.
-    static let gapDiagnostics = Notification.Name("saiityGapDiagnostics")
-
     /// A pause in speech, as distinct from "nothing is playing".
     ///
     /// `.silent` needs two seconds of bit-exact zero, which is right for "the
@@ -329,10 +322,6 @@ final class SystemAudioCapture: NSObject, SCStreamOutput, @unchecked Sendable {
         // next session's. The stream is already stopped, so no buffer can be in
         // flight to race this.
         gapGate.reset()
-        // No userInfo = "the session ended, take the readout down".
-        DispatchQueue.main.async {
-            NotificationCenter.default.post(name: Self.gapDiagnostics, object: nil)
-        }
     }
 
     /// A healthy stream fires ~50×/s even in total silence, so *no* callback is
@@ -456,22 +445,13 @@ final class SystemAudioCapture: NSObject, SCStreamOutput, @unchecked Sendable {
         // film, most anime — can keep the RMS above the threshold through every
         // pause in speech, and then no sentence ever closes on a pause. The
         // floor actually reached says whether that is what is happening; it
-        // feeds the Settings readout next to the Pause-length slider (always)
-        // and the log (verbose builds), rather than leaving it to be guessed at.
-        if let sample = reading.diagnostics {
-            if debug {
-                let db = sample.floor > 0 ? 20 * log10(sample.floor) : -.infinity
-                NSLog(String(format:
-                    "sAiity gap: quietest RMS in 5s %.5f (%.1f dBFS), adaptive threshold %.5f (%.1f dBFS) — %@",
-                    sample.floor, db, sample.threshold, 20 * log10(sample.threshold),
-                    sample.floor < sample.threshold ? "crosses" : "NEVER crosses"))
-            }
-            DispatchQueue.main.async {
-                NotificationCenter.default.post(
-                    name: Self.gapDiagnostics, object: nil,
-                    userInfo: ["floor": sample.floor, "threshold": sample.threshold,
-                               "fires": sample.fires])
-            }
+        // feeds the log in verbose builds, rather than leaving it to be guessed at.
+        if debug, let sample = reading.diagnostics {
+            let db = sample.floor > 0 ? 20 * log10(sample.floor) : -.infinity
+            NSLog(String(format:
+                "sAiity gap: quietest RMS in 5s %.5f (%.1f dBFS), adaptive threshold %.5f (%.1f dBFS) — %@",
+                sample.floor, db, sample.threshold, 20 * log10(sample.threshold),
+                sample.floor < sample.threshold ? "crosses" : "NEVER crosses"))
         }
         if let range = reading.speechStarted {
             if debug { NSLog("sAiity speech: started samples=%@", "\(range)") }
