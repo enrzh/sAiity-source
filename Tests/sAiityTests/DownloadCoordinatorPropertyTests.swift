@@ -25,6 +25,8 @@ struct DownloadCoordinatorPropertyTests {
         func leave(_ id: String) { lock.withLock { active[id, default: 0] -= 1 } }
         var maxConcurrent: Int { lock.withLock { peak.values.max() ?? 0 } }
         var anyActive: Bool { lock.withLock { active.values.contains { $0 > 0 } } }
+        /// Unlike `anyActive` this stays true, so a slow poll cannot miss short work.
+        var anyStarted: Bool { lock.withLock { !runs.isEmpty } }
     }
 
     struct Caller {
@@ -129,7 +131,7 @@ struct DownloadCoordinatorPropertyTests {
             let slow = Caller(id: "a", joinAfter: 0, cancelAfter: nil,
                               workMicros: random.int(in: 3_000...10_000), honoursCancel: false, fails: false)
             let leaver = Task { try await coordinator.run("a", Self.work(slow, log: log)) }
-            let entered = await psEventually { log.anyActive }
+            let entered = await psEventually { log.anyStarted }
             try require(entered, "work never started")
             leaver.cancel()
             _ = try? await leaver.value
