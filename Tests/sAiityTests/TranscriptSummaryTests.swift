@@ -4,10 +4,6 @@ import Testing
 
 @testable import sAiity
 
-// These suites exercise one process-wide CaptionSession and its model deletion
-// guards. Serialize them together rather than racing their arrange/assert steps.
-@Suite(.serialized) struct SavedTranscriptOperationTests {}
-
 extension SavedTranscriptOperationTests {
 
 @MainActor

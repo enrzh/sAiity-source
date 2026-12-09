@@ -1,6 +1,28 @@
 import Foundation
 import NaturalLanguage
 
+/// Compiled regular expressions, keyed by pattern.
+///
+/// `NSRegularExpression` is immutable and documented as safe to use from
+/// multiple threads, so the only thing to protect is the map itself. Cleanup
+/// runs off the main actor and `validate` is called from more than one task, so
+/// the lock is not optional.
+final class RegexCache: @unchecked Sendable {
+    private let lock = NSLock()
+    private var storage: [String: NSRegularExpression?] = [:]
+
+    func expression(for pattern: String) -> NSRegularExpression? {
+        lock.lock()
+        defer { lock.unlock() }
+        if let cached = storage[pattern] { return cached }
+        // A pattern that fails to compile is cached as a miss too, so a bad
+        // literal costs one attempt rather than one per call.
+        let compiled = try? NSRegularExpression(pattern: pattern)
+        storage[pattern] = compiled
+        return compiled
+    }
+}
+
 /// Detects which language is actually being spoken, from the transcript text.
 ///
 /// Why text and not audio: the Speech framework exposes **no** public
