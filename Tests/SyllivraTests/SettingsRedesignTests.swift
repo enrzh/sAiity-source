@@ -81,3 +81,25 @@ struct ModelRowSubtitleTests {
         #expect(TranscriptsView.languageName("zz-not-a-language-zz").isEmpty == false)
     }
 }
+
+@MainActor
+struct SetupDownloadRowTests {
+    @Test("setup's download row: percent, bytes of total, and the total before bytes arrive")
+    func downloadRow() {
+        let total: Int64 = 664_100_000
+        let row = SetupDownloadRow(progress: DownloadProgress(fraction: 0.4, note: "", completed: 265_640_000,
+                                                              total: total),
+                                   advertisedBytes: total)
+        #expect(row.fraction == 0.4)
+        #expect(row.percent == 0.4.formatted(.percent.precision(.fractionLength(0))))
+        #expect(row.detail == String(localized: "\(ModelRegistry.format(265_640_000)) of \(ModelRegistry.format(total))"))
+
+        let starting = SetupDownloadRow(progress: nil, advertisedBytes: total)
+        #expect(starting.fraction == nil)
+        #expect(starting.percent == nil)
+        #expect(starting.detail == ModelRegistry.format(total))
+
+        let overshoot = SetupDownloadRow(progress: DownloadProgress(fraction: 1.2, note: ""), advertisedBytes: nil)
+        #expect(overshoot.fraction == 1)
+    }
+}

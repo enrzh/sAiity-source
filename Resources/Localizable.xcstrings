@@ -1,6 +1,87 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "%@ of %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "%1$@ von %2$@" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "%1$@ sur %2$@" } },
+        "es": { "stringUnit": { "state": "translated", "value": "%1$@ de %2$@" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "%2$@中%1$@" } }
+      }
+    },
+    "Setting up captions…": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Untertitel werden eingerichtet …" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Configuration des sous-titres…" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Configurando los subtítulos…" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "字幕を設定中…" } }
+      }
+    },
+    "Syllivra listens to what your Mac plays and shows it as captions. macOS asks once for Screen & System Audio Recording.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Syllivra hört, was dein Mac abspielt, und zeigt es als Untertitel. macOS fragt einmal nach „Bildschirm- & Systemaudioaufnahme“." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Syllivra écoute ce que lit votre Mac et l’affiche en sous-titres. macOS demande une fois l’accès « Enregistrement de l’écran et de l’audio système »." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Syllivra escucha lo que reproduce tu Mac y lo muestra como subtítulos. macOS pide una vez el permiso «Grabación de pantalla y audio del sistema»." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "SyllivraはMacで再生中の音声を聞き取り、字幕として表示します。macOSから「画面収録とシステムオーディオ録音」の許可を一度だけ求められます。" } }
+      }
+    },
+    "Everything runs on this Mac. No audio, video or text ever leaves it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Alles läuft auf diesem Mac. Kein Ton, kein Video und kein Text verlässt ihn." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Tout s’exécute sur ce Mac. Aucun son, aucune vidéo ni aucun texte n’en sort." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Todo se ejecuta en este Mac. Ningún audio, vídeo ni texto sale de él." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "すべてこのMac上で動作します。音声、映像、テキストが外部に送られることはありません。" } }
+      }
+    },
+    "Try Again": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Erneut versuchen" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Réessayer" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Reintentar" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "再試行" } }
+      }
+    },
+    "Speech model download": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Download des Sprachmodells" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Téléchargement du modèle vocal" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Descarga del modelo de voz" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "音声モデルのダウンロード" } }
+      }
+    },
+    "Captions appear in a bubble near the bottom of the screen. Drag it anywhere.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Untertitel erscheinen in einer Blase unten am Bildschirm. Du kannst sie überallhin ziehen." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Les sous-titres apparaissent dans une bulle en bas de l’écran. Faites-la glisser où vous voulez." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Los subtítulos aparecen en una burbuja en la parte inferior de la pantalla. Arrástrala adonde quieras." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "字幕は画面下部のバブルに表示されます。好きな場所へドラッグできます。" } }
+      }
+    },
+    "Stop, hide or translate them from the Syllivra icon in the menu bar, or press %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Über das Syllivra-Symbol in der Menüleiste stoppst, versteckst oder übersetzt du sie – oder drücke %@." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Arrêtez-les, masquez-les ou traduisez-les depuis l’icône Syllivra de la barre des menus, ou appuyez sur %@." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Detenlos, ocúltalos o tradúcelos desde el icono de Syllivra en la barra de menús, o pulsa %@." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "メニューバーのSyllivraアイコンから停止・非表示・翻訳ができます。%@ キーでも操作できます。" } }
+      }
+    },
+    "Stop, hide or translate them from the Syllivra icon in the menu bar.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Über das Syllivra-Symbol in der Menüleiste stoppst, versteckst oder übersetzt du sie." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Arrêtez-les, masquez-les ou traduisez-les depuis l’icône Syllivra de la barre des menus." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Detenlos, ocúltalos o tradúcelos desde el icono de Syllivra en la barra de menús." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "メニューバーのSyllivraアイコンから停止・非表示・翻訳ができます。" } }
+      }
+    },
     "Download interrupted": {
       "extractionState": "manual",
       "localizations": {

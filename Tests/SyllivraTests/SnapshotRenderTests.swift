@@ -92,49 +92,8 @@ struct SnapshotRenderTests {
 
     private enum SetupScene: String, CaseIterable {
         case start, downloading, done, error
-        // Replicas: the real view reads the live macOS permission, which a
-        // test cannot force, so these re-compose its working step.
-        case permissionNeeded = "permission-needed-replica", permissionOff = "permission-off-replica",
-             waitingForPermission = "model-ready-permission-needed-replica"
-    }
-
-    /// OnboardingView's working step with a chosen permission state (header,
-    /// form and footer metrics copied; the icon is a stand-in).
-    private struct SetupWorkingReplica: View {
-        let state: AppState
-        let status: AppPermission.Status
-        let installed: Bool
-        var body: some View {
-            VStack(spacing: 0) {
-                VStack(spacing: 6) {
-                    Image(systemName: "app.fill").resizable().frame(width: 64, height: 64)
-                    Text("Live subtitles for anything your Mac is playing.")
-                        .font(.title2.weight(.semibold)).multilineTextAlignment(.center)
-                }
-                .frame(maxWidth: 460).padding(.top, 24).padding(.bottom, 4)
-                Form {
-                    Section {
-                        PermissionRow(permission: .screenRecording, status: status)
-                        let asset = SpeechModel.asset()
-                        LabeledContent {
-                            if installed {
-                                Text("Downloaded").foregroundStyle(.secondary)
-                            } else if let st = state.assets.first(where: { $0.asset.id == asset.id }) {
-                                AssetControl(state: state, status: st, prominent: true)
-                            }
-                        } label: {
-                            Text("Speech model")
-                            Text(verbatim: ModelRegistry.format(asset.advertisedBytes ?? 0))
-                        }
-                    }
-                }
-                .formStyle(.grouped)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                Divider()
-                HStack { Spacer() }.padding(.horizontal, 20).padding(.vertical, 14)
-            }
-            .frame(width: 560, height: 480)
-        }
+        case permissionNeeded = "permission-needed", permissionOff = "permission-off",
+             waitingForPermission = "model-ready-permission-needed"
     }
 
     private func setupShot(_ scene: SetupScene, _ mode: Snapshot.Mode) throws {
@@ -145,6 +104,7 @@ struct SnapshotRenderTests {
                                         probe: { false }, requestPermission: {},
                                         isInstalled: { false }, download: { _ in }, startCaptions: {})
             let speech = SpeechModel.asset()
+            var permission: AppPermission.Status = .notAsked
             switch scene {
             case .start:
                 break
@@ -152,10 +112,11 @@ struct SnapshotRenderTests {
                 model.phase = .working
             case .permissionOff:
                 // macOS was asked once and the answer was no: the row offers System Settings.
-                preferences.setPermissionAsked(.screenRecording)
+                permission = .off
                 model.phase = .working
             case .downloading:
                 model.phase = .working
+                permission = .granted
                 state.activeDownload = speech.id
                 let total = speech.advertisedBytes ?? 1_000_000_000
                 state.downloadProgress = DownloadProgress(fraction: 0.4, note: "Downloading…",
@@ -164,21 +125,11 @@ struct SnapshotRenderTests {
                 model.phase = .done
             case .error:
                 model.phase = .working
+                permission = .granted
                 state.modelError = "Could not download the speech model: the network connection was lost."
             }
-            let replica: (AppPermission.Status, Bool)? = switch scene {
-            case .permissionNeeded: (.notAsked, false)
-            case .permissionOff: (.off, false)
-            case .waitingForPermission: (.notAsked, true)
-            default: nil
-            }
-            let view: NSView
-            if let (status, installed) = replica {
-                view = Snapshot.host(SetupWorkingReplica(state: state, status: status, installed: installed),
-                                     size: CGSize(width: 560, height: 480))
-            } else {
-                view = Snapshot.host(OnboardingView(model: model, onFinish: {}), size: CGSize(width: 560, height: 480))
-            }
+            let view = Snapshot.host(OnboardingView(model: model, onFinish: {}, permissionOverride: permission),
+                                     size: OnboardingView.size)
             let rep = Snapshot.windowShot(of: view, title: "Set up Syllivra", mode: mode,
                                           styleMask: [.titled, .closable])
             #expect(Snapshot.contentFraction(of: rep) > 0.02, "blank setup render: \(scene)")
