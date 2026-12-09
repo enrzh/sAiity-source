@@ -58,3 +58,20 @@ final class CaptionSession {
         await releaseModels?()
     }
 }
+
+/// Where the capture session is in its lifecycle.
+///
+/// A Bool could not express `starting`, and that gap was the bug: `start()`
+/// set `running = true` and then did the real work — model load, possibly a
+/// 634 MB download — in a Task nobody held. `stop()` flipped the flag and
+/// tore down a backend that had not started yet, and the start Task
+/// afterwards went right on to bring up the audio stream. The result was
+/// system audio being captured, with the recording indicator lit, while the
+/// menu said "Start captions".
+enum CaptionSessionState: Equatable {
+    case idle, starting, running, stopping
+
+    /// What the menu offers, and what a caller may do next.
+    var isActive: Bool { self == .starting || self == .running }
+    var occupiesResources: Bool { self != .idle }
+}

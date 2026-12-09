@@ -454,3 +454,11 @@ public enum Diagnostics {
         }
     }
 }
+
+extension Diagnostics {
+    /// Seconds from `start` to now, in the unit `recordTiming` takes.
+    nonisolated static func elapsedSeconds(since start: ContinuousClock.Instant) -> Double {
+        let elapsed = start.duration(to: .now).components
+        return Double(elapsed.seconds) + Double(elapsed.attoseconds) / 1e18
+    }
+}

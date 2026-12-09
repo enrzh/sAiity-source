@@ -113,14 +113,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func captureStateChangedForTests(_ audio: SystemAudioCapture.State) { captureStateChanged(audio) }
     func detectLanguageForTests(_ code: String?) { detectedLanguage = code; setListeningStatus() }
     var translatorQuarantineForTests: Set<TranslationEngine> {
-        get { translationRuntime.quarantined }
-        set { translationRuntime.quarantined = newValue }
+        get { translation.quarantineForTests }
+        set { translation.quarantineForTests = newValue }
     }
     func prepareCaptionTranslatorForTests(_ translator: any Translating, target: String) async -> Bool {
-        translationRuntime.active = translator
-        translationRuntime.engine = .madlad
-        return await prepareTranslatorIfNeeded(requestedTarget: target, allowWithoutCaptions: true,
-                                               sourceLanguage: "en")
+        await translation.prepareForTests(translator, target: target)
     }
     func useCaptionBackendForTests(_ make: @escaping () -> TranscriptionBackend) {
         captionResources = CaptionSessionResources(makeBackend: make)
@@ -148,13 +145,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func renderCaptionForTests(_ chunk: TranscriptChunk) { renderCaptionText(chunk.text, chunk: chunk) }
     var captionHistoryForTests: [CaptionHistoryEntry] { overlay.historyEntriesForTests }
     func configureCaptionTranslatorForTests(_ translator: any Translating, target: String) {
-        translationRuntime.active = translator
-        translationRuntime.engine = .madlad
-        translationRuntime.ready = true
-        translateTo = target
+        translation.configureForTests(translator, target: target)
     }
     func waitForCaptionTranslationsForTests() async {
-        let pending = Array(captionTranslationTasks.values)
+        let pending = Array(translation.sentenceTasks.values)
         for task in pending { _ = await task.value }
         overlay.orderOut(nil)
     }
@@ -187,6 +181,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             self.updateStatusItemIcon()
         }
         recorder.onStatus = { [weak self] text in self?.setStatus(text) }
+        translation.host = self
     }
 
     @MainActor private func prepareCaptionSpeakers() {
@@ -308,429 +303,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
               // unlink. It reports through the same global flag captions do, so
               // the check belongs here as much as in the window.
               !CaptionSession.shared.isProcessingTranscript,
-              translationRuntime.swap == nil,
-              translationRuntime.users == 0 else { return false }
+              translation.isQuiescent else { return false }
         await releaseModels()
         return true
     }
 
-    private let translationRuntime = TranslationRuntime()
+    /// The caption translator. See `TranslationCoordinator`.
+    private let translation = TranslationCoordinator()
     /// The one gate every native translation call passes through, including
     /// re-translating a saved transcript, which runs with no caption session.
-    /// MADLAD's Metal runtime is not safe to overlap.
-    var translationInferenceGate: TranslationInferenceGate { translationRuntime.gate }
+    var translationInferenceGate: TranslationInferenceGate { translation.inferenceGate }
 
-    /// Serialises translator replacement, and lets a superseded swap bow out.
-    ///
-    /// Replacing the translator means releasing gigabytes and loading gigabytes.
-    /// Every change — menu-bar target, Settings target, translation engine —
-    /// used to fire that off immediately and unserialised, so
-    /// clicking through a few languages while one load was in flight started a
-    /// fresh multi-gigabyte load per click, each holding its own copy alive.
-
-    /// Release the current translator, then build and prepare its replacement.
-    ///
-    /// Order matters: the outgoing model is released *before* the incoming one
-    /// is constructed, so the peak is one model rather than two.
-    @MainActor
-    private func swapTranslator() {
-        guard !CaptionSession.shared.isRemovingModels else { return }
-        liveTranslation.invalidate()
-        captionTranslationTasks.values.forEach { $0.cancel() }
-        captionTranslationTasks.removeAll()
-        captionTranslationTargets.removeAll()
-        translationRuntime.idleEviction.cancel()
-        translationRuntime.generation += 1
-        let generation = translationRuntime.generation
-        translationRuntime.swap = Task { @MainActor [weak self, previous = translationRuntime.swap] in
-            defer {
-                if let self, self.translationRuntime.generation == generation {
-                    self.translationRuntime.swap = nil
-                    self.kickLiveTranslation(of: self.sentence.liveText,
-                                             sentenceID: self.displayLifecycle.sentenceID)
-                }
-            }
-            await previous?.value
-            guard let self else { return }
-            await self.translationRuntime.waitUntilIdle()
-            let outgoing = self.translationRuntime.take()
-            await self.translationRuntime.stop(outgoing)
-            // A newer choice landed while we were releasing. Let that one do the
-            // loading rather than paying for a model already superseded.
-            guard generation == self.translationRuntime.generation else { return }
-            var attempted: Set<TranslationEngine> = []
-            let swapTarget = translationTarget(requestedTarget: nil)
-            while generation == self.translationRuntime.generation,
-                  let selected = self.selectedTranslationEngine(target: swapTarget),
-                  !attempted.contains(selected) {
-                attempted.insert(selected)
-                self.translationRuntime.engine = selected
-                self.translationRuntime.active = selected.makeTranslator()
-                _ = await self.prepareTranslatorIfNeeded()
-                if self.translationRuntime.ready || self.translationRuntime.active != nil { return }
-            }
-        }
-    }
-
-    /// Hand back everything the translator holds, without disturbing the
-    /// session. Used when the system is short of memory.
-    @MainActor
-    private func unloadTranslator(reason: String) async {
-        translationRuntime.idleEviction.cancel()
-        await translationRuntime.waitUntilIdle()
-        let outgoing = translationRuntime.take()
-        await translationRuntime.stop(outgoing)
-        MemoryPolicy.releaseCaches()
-        NSLog("Syllivra memory: released translator (\(reason)) — \(MemoryPolicy.describeFootprint())")
-    }
-
-    /// The system is short of memory. Give some back before it starts killing
-    /// processes — quite possibly this one, mid-session.
-    @MainActor
-    private func handleMemoryPressure(_ level: MemoryPolicy.Pressure) {
-        previewMemoryPressure = level != .normal
-        // Cached transcript text is the cheapest thing in the process to give
-        // back — it is re-readable from disk, unlike a loaded model. It costs
-        // a slower next search and nothing else, so it goes first and on any
-        // pressure at all.
-        if level != .normal { SegmentCache.shared.invalidate() }
-        switch level {
-        case .normal:
-            // Pressure passed. Put translation back, if pressure is what took
-            // it away — a spike that lasts seconds should not disable a feature
-            // for the rest of the session, which is exactly what the first
-            // version of this did. Measured on a busy Mac: one critical event
-            // during a build, and translation was off until the app restarted.
-            guard translationSuspendedByMemory else { return }
-            translationSuspendedByMemory = false
-            guard state.isActive, translateTo != nil else { return }
-            NSLog("Syllivra memory: pressure normal — restoring translation")
-            Task { @MainActor in
-                await prepareTranslatorIfNeeded()
-            }
-        case .warning:
-            // Pooled buffers only. Nothing the user can perceive.
-            MemoryPolicy.releaseCaches()
-        case .critical:
-            // Captions are the point of the app; translation is the expensive
-            // extra. Shedding it keeps the session alive instead of losing it,
-            // and it is said out loud rather than left to look like translation
-            // quietly breaking.
-            // `translationRuntime.active` is non-nil even when no weights are loaded, so
-            // readiness is the only honest test of whether there is anything
-            // here worth shedding.
-            translationRuntime.idleEviction.cancel()
-            guard translationRuntime.ready else {
-                MemoryPolicy.releaseCaches()
-                return
-            }
-            translationSuspendedByMemory = true
-            Task { @MainActor in
-                await unloadTranslator(reason: "system memory pressure")
-                if state.isActive {
-                    setStatus("Translation paused — the Mac is short of memory. It comes back on its own.")
-                }
-            }
-        }
-    }
-
-    /// True while translation is off *because of* memory pressure, so the
-    /// recovery in `.normal` only undoes what pressure did — it must not switch
-    /// translation on for someone who never asked for it.
-    private var translationSuspendedByMemory = false
-
-    /// A requested target wins; otherwise caption preparation falls back to the
-    /// captions preference.
     static func translationTargetForPreparation(captionsTarget: String?,
                                                 requestedTarget: String?) -> String? {
-        requestedTarget ?? captionsTarget
-    }
-
-    /// The engine to run, or nil once it has been quarantined this session.
-    private func selectedTranslationEngine(target: String? = nil) -> TranslationEngine? {
-        // Captions historically use the recommended engine when a target
-        // is enabled before the user has persisted a picker choice. Keep
-        // that default while still letting the runtime quarantine remove
-        // a broken engine for this session.
-        let preferred = TranslationEngine.visibleSelection(TranslationEngine.selected)
-            ?? .recommended
-        return translationRuntime.quarantined.contains(preferred) ? nil : preferred
-    }
-
-    private func translationTarget(requestedTarget: String?) -> String? {
-        Self.translationTargetForPreparation(captionsTarget: translateTo,
-                                             requestedTarget: requestedTarget)
-    }
-
-    /// Load (and if necessary download) the selected translator. This was the
-    /// missing link: the translator object was constructed but `prepare()` was
-    /// never called, so MADLAD never downloaded its weights and
-    /// `translate()` quietly returned nil forever.
-    @MainActor
-    @discardableResult
-    private func prepareTranslatorIfNeeded(requestedTarget: String? = nil,
-                                           allowWithoutCaptions: Bool = false,
-                                           sourceLanguage: String? = nil) async -> Bool {
-        guard !CaptionSession.shared.isRemovingModels else { return false }
-        translationRuntime.idleEviction.cancel()
-        guard let target = translationTarget(requestedTarget: requestedTarget) else {
-            return false
-        }
-        guard let selectedEngine = selectedTranslationEngine(target: target) else {
-            // The one translator failed earlier; the next Start tries again.
-            setStatus("Translation stopped after an error. Captions continue.")
-            return false
-        }
-        guard translationRuntime.active == nil || translationRuntime.engine == selectedEngine else {
-            // A different scoped choice is still in use. Let the caller replace
-            // it through the serialized swap path instead of releasing native
-            // state during inference.
-            return false
-        }
-        // Preparation also crosses into MLX native state. Hold the same
-        // lifetime lease as inference so a target/engine swap cannot release
-        // the object while its async load is suspended.
-        translationRuntime.beginUse()
-        defer { translationRuntime.endUse() }
-        let generation = translationRuntime.generation
-        if translationRuntime.active == nil {
-            translationRuntime.active = selectedEngine.makeTranslator()
-            translationRuntime.engine = selectedEngine
-        }
-        guard let engine = translationRuntime.active else { return false }
-        if translationRuntime.retargetPreparedModel(to: target) {
-            return true
-        }
-        // Loading is deferred until a session is actually running, deliberately.
-        // Choosing a target used to load the model there and then — 1.9 GB for
-        // MADLAD — and hold it for as long as the
-        // app was open, with captions stopped and nothing to translate. That was
-        // the largest block of memory this app held for no reason at all.
-        // start() calls this again once the session is up.
-        guard allowWithoutCaptions || state.isActive else {
-            setStatus("Translation: \(AppLanguage(code: target).displayName) — loads on start")
-            return false
-        }
-        let coldPrepare = !translationRuntime.ready
-        let prepareStarted = ContinuousClock.now
-        let src = sourceLanguage ?? detectedLanguage ?? locale.identifier(.bcp47)
-        NSLog("Syllivra translator: selected=\(selectedEngine.rawValue) object=\(engine.name) src=\(src) dst=\(target)")
-        // Frozen BEFORE the await, like `target` above and for the same
-        // reason: the user can switch translator while
-        // prepare() runs, and reading `.effective` again at the end would
-        // pin this load's outcome on whichever asset happens to be selected
-        // then. A health record against a model that never ran is worse than
-        // none: it offers "Re-download" for a file that is perfectly fine.
-        let assetID = selectedEngine.activeAssetID
-        do {
-            try await translationRuntime.gate.run {
-                try await engine.prepare(from: src, to: target) { msg in
-                    NSLog("Syllivra translator progress: \(msg)")
-                    Task { @MainActor in self.setStatus(localized: msg) }
-                }
-            }
-            // A settings change can replace the model while prepare() is
-            // suspended. Never mark that stale instance ready or let a caller
-            // translate through it after the replacement has started.
-            guard generation == translationRuntime.generation,
-                  translationRuntime.engine == selectedEngine,
-                  translationRuntime.active != nil else { return false }
-            translationRuntime.ready = true
-            translationRuntime.preparedTarget = target
-            Diagnostics.recordTiming(operation: "translator.prepare",
-                                     seconds: elapsedSeconds(since: prepareStarted),
-                                     cold: coldPrepare)
-            if let assetID { LoadHealth.clear(assetID) }
-            setStatus("Translation on")
-            return true
-        } catch {
-            translationRuntime.ready = false
-            // A native loader can leave a partially constructed model object
-            // behind before throwing. Drop it before the next attempt; keeping
-            // that object alive is both wasted memory and unsafe for MLX.
-            let failed = translationRuntime.take()
-            await translationRuntime.stop(failed)
-            translationRuntime.quarantined.insert(selectedEngine)
-            // Bytes on disk that refuse to load are damage worth remembering —
-            // the Models page turns this into a "Re-download" the user can
-            // actually connect to the error, instead of the same status-line
-            // failure on every future session.
-            switch error {
-            case is CancellationError: break
-            case let e as URLError where e.code == .cancelled: break
-            default:
-                if let assetID, LoadHealth.shouldRecordLoadFailure(error) {
-                    LoadHealth.recordFailureIfInstalled(assetID,
-                                                        reason: DiagnosticsRedactor.redact(error.localizedDescription))
-                }
-            }
-            setStatus("Translation stopped after an error. Captions continue.")
-            NSLog("Syllivra translator prepare failed: \(error.localizedDescription)")
-            return false
-        }
-    }
-
-    /// What one caption translation attempt produced.
-    ///
-    /// The distinction matters: an empty result is ordinary model behaviour
-    /// and must not cost the user their translator, while a thrown error means
-    /// something is actually wrong.
-    private enum CaptionTranslationOutcome {
-        case translated(String)
-        /// The model ran and declined to produce anything for this line.
-        case empty
-        /// The call itself failed — a native error, not a quiet answer.
-        case failed
-        case cancelled
-    }
-
-    /// One caption translation, with its timing recorded and the three outcomes
-    /// kept apart.
-    ///
-    /// The previous shape was `try? await … , !out.isEmpty`, which flattened
-    /// "threw" and "returned nothing" into one branch and retired the engine for
-    /// both. That is the harshest possible response to a routine result:
-    /// there is nothing to switch to once MADLAD is quarantined, and MADLAD is
-    /// the only selectable engine — so a caption
-    /// like "Hello." that the model declines to translate ends translation for
-    /// the whole app lifetime, while the status line still claims it is running.
-    private func runCaptionTranslation(_ text: String,
-                                       fallbackSource: String,
-                                       target: String,
-                                       engine: any Translating) async -> CaptionTranslationOutcome {
-        let started = ContinuousClock.now
-        defer {
-            Diagnostics.recordTiming(operation: "captions.translation",
-                                     seconds: elapsedSeconds(since: started),
-                                     cold: false)
-        }
-        do {
-            let out = try await translationRuntime.gate.run {
-                try await Self.translateCaptionText(text,
-                                                     fallbackSource: fallbackSource,
-                                                     target: target,
-                                                     engine: engine)
-            }
-            // A nil from here is "nothing to translate" (no language spans) or
-            // the model declining this line — both routine. Only a throw from
-            // the native call counts against the failure budget.
-            guard let out, !out.isEmpty else { return .empty }
-            // A single success clears the budget: the failure budget is about
-            // sustained failure, not a running total across the session.
-            translationRuntime.failureBudget.recordSuccess()
-            return .translated(out)
-        } catch is CancellationError {
-            return .cancelled
-        } catch {
-            NSLog("Syllivra caption translation failed: %@",
-                  DiagnosticsRedactor.redact(error.localizedDescription))
-            return .failed
-        }
-    }
-
-    /// Consecutive failed inferences before a translator is written off.
-    ///
-    /// The original intent — stop hammering an engine that is not working — is
-    /// worth keeping, but a single bad inference must not be enough. See
-    /// `TranslationFailureBudget` for why retiring MADLAD is terminal.
-
-    /// Retire a translator after repeated native inference failures. The
-    /// current caller still holds its use lease, so teardown waits for that
-    /// lease rather than releasing MLX state from inside inference.
-    private func retireFailedTranslator(_ engine: TranslationEngine,
-                                         reason: String) {
-        guard translationRuntime.failureBudget.recordFailure() else {
-            NSLog("Syllivra translator %@ failed (%d/%d): %@",
-                  engine.rawValue, translationRuntime.failureBudget.streak,
-                  translationRuntime.failureBudget.threshold, reason)
-            return
-        }
-        translationRuntime.quarantined.insert(engine)
-        guard translationRuntime.engine == engine else { return }
-        let outgoing = translationRuntime.take()
-        NSLog("Syllivra translator retired: engine=%@ reason=%@", engine.rawValue, reason)
-        setStatus("Translation stopped after an error. Captions continue.")
-        Task { @MainActor [weak self, outgoing] in
-            guard let self else { return }
-            await self.translationRuntime.waitUntilIdle()
-            await self.translationRuntime.stop(outgoing)
-        }
-    }
-
-    private func elapsedSeconds(since start: ContinuousClock.Instant) -> Double {
-        let elapsed = start.duration(to: .now).components
-        return Double(elapsed.seconds) + Double(elapsed.attoseconds) / 1e18
-    }
-
-    /// Keep a prepared translator warm across a short pause, but do not let an
-    /// idle menu-bar app retain gigabytes indefinitely. The eligibility check is
-    /// repeated by `IdleEviction` at the deadline, so a late phase transition
-    /// cannot unload a translator that became useful again.
-    @MainActor
-    private func scheduleTranslatorEvictionIfIdle() {
-        guard translationRuntime.ready,
-              state == .idle,
-              translationRuntime.swap == nil,
-              !liveTranslationBusy,
-              pendingTranslations == 0,
-              translationRuntime.users == 0 else { return }
-        // The translator holds about 2 GB. A restart within half a minute stays
-        // warm; after that the memory matters more than the reload.
-        translationRuntime.idleEviction.schedule(
-            after: .seconds(30),
-            shouldEvict: { [weak self] in
-                guard let self else { return false }
-                return self.translationRuntime.ready
-                    && self.state == .idle
-                    && self.translationRuntime.swap == nil
-                    && !self.liveTranslationBusy
-                    && self.pendingTranslations == 0
-                    && self.translationRuntime.users == 0
-            },
-            evict: { [weak self] in
-                guard let self else { return }
-                await self.unloadTranslator(reason: "idle grace period")
-            })
+        TranslationCoordinator.translationTargetForPreparation(captionsTarget: captionsTarget,
+                                                               requestedTarget: requestedTarget)
     }
 
 #if SYLLIVRA_TEST_HOOKS
-    var translatorEvictionScheduledForTests: Bool {
-        translationRuntime.idleEviction.isScheduledForTests
-    }
-
-    var translatorReadyForTests: Bool { translationRuntime.ready }
-
-    func armTranslatorEvictionForTests(after delay: Duration) {
-        translationRuntime.ready = true
-        translationRuntime.idleEviction.schedule(
-            after: delay,
-            shouldEvict: { [weak self] in self?.translationRuntime.ready ?? false },
-            evict: { [weak self] in
-                await self?.unloadTranslator(reason: "test idle grace period")
-            })
-    }
-
-    func handleMemoryPressureForTests(_ level: MemoryPolicy.Pressure) {
-        handleMemoryPressure(level)
-    }
+    var translatorEvictionScheduledForTests: Bool { translation.evictionScheduledForTests }
+    var translatorReadyForTests: Bool { translation.readyForTests }
+    func armTranslatorEvictionForTests(after delay: Duration) { translation.armEvictionForTests(after: delay) }
+    func handleMemoryPressureForTests(_ level: MemoryPolicy.Pressure) { translation.handleMemoryPressure(level) }
 #endif
 
-    /// Where the capture session is in its lifecycle.
-    ///
-    /// A Bool could not express `starting`, and that gap was the bug: `start()`
-    /// set `running = true` and then did the real work — model load, possibly a
-    /// 634 MB download — in a Task nobody held. `stop()` flipped the flag and
-    /// tore down a backend that had not started yet, and the start Task
-    /// afterwards went right on to bring up the audio stream. The result was
-    /// system audio being captured, with the recording indicator lit, while the
-    /// menu said "Start captions".
-    enum SessionState: Equatable {
-        case idle, starting, running, stopping
-
-        /// What the menu offers, and what a caller may do next.
-        var isActive: Bool { self == .starting || self == .running }
-        var occupiesResources: Bool { self != .idle }
-    }
+    typealias SessionState = CaptionSessionState
 
     private var state: SessionState = .idle {
         didSet {
@@ -756,12 +353,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// main-actor sentence state.
 
     private var locale = Locale(identifier: "en-US")
-    /// BCP-47, nil = off. Persisted — it was previously an in-memory var, so the
-    /// chosen target silently reset to "off" on every launch, which is one of the
-    /// two reasons translation appeared not to work at all.
-    private var translateTo: String? = UserDefaults.standard.string(forKey: "translateTo") {
-        didSet { UserDefaults.standard.set(translateTo, forKey: "translateTo") }
-    }
     private var statusLine = String(localized: "Captions off")
     /// A rebuild was requested and not yet done. Held while the status menu is
     /// tracking and honoured in `menuDidClose`.
@@ -780,38 +371,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// be dimmed rather than cleared, and cleared only once it is two sentences
     /// behind. Nil when the row is empty.
     private var shownTranslationID: Int?
-    /// Live-mode translation of the still-open sentence: single-flight with
-    /// latest-wins, because neither translator can be cancelled mid-decode —
-    /// queueing every clause would fall permanently behind, and what matters is
-    /// only ever the newest text.
-    private var liveTranslationBusy: Bool { liveTranslation.isBusy }
-    private var previewMemoryPressure = false
-    private lazy var liveTranslation = CaptionLiveTranslation(
-        resourceLimited: { [weak self] in
-            CaptionLiveTranslation.systemResourceLimited || self?.previewMemoryPressure == true
-        },
-        isCurrent: { [weak self] request in self?.isCurrentLiveTranslation(request) == true },
-        translate: { [weak self] request in
-            guard let self, self.isCurrentLiveTranslation(request),
-                  let engine = self.translationRuntime.active else { return nil }
-            self.translationRuntime.beginUse()
-            defer { self.translationRuntime.endUse() }
-            switch await self.runCaptionTranslation(request.text, fallbackSource: request.source,
-                                                   target: request.target, engine: engine) {
-            case .translated(let value): return value
-            case .empty, .cancelled: return nil
-            case .failed:
-                if self.translationRuntime.generation == request.translatorGeneration {
-                    self.retireFailedTranslator(request.engine, reason: "live inference failed")
-                }
-                return nil
-            }
-        },
-        display: { [weak self] text, request in
-            guard let self else { return }
-            self.overlay.showTranslation(text, forSentenceID: request.sentenceID)
-            self.shownTranslationID = request.sentenceID
-        })
 
     /// Identifies the sentence whose original is on screen right now.
     ///
@@ -828,32 +387,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// patch a line of this one that happens to share an index.
     private var sessionGeneration = 0
 
-    private struct CaptionTranslationKey: Hashable {
-        let text: String
-        let source: String
-        let target: String
-        let engine: TranslationEngine
-    }
-
-    /// Stable caption translations are safe to reuse within one session. The
-    /// key excludes the segment index deliberately: repeated ASR boundaries
-    /// should not invoke the same native model twice.
-    private var captionTranslationCache = BoundedCache<CaptionTranslationKey, String>(capacity: 64)
-    private var captionTranslationTasks: [Int: Task<String?, Never>] = [:]
-    private var captionTranslationTargets: [Int: String] = [:]
-
-    /// How many caption lines may be waiting on the translator at once.
-    ///
-    /// MADLAD serialises translation behind a lock and takes a second or two per
-    /// sentence. When speech outruns it there is nothing to stop the queue
-    /// growing for the length of the session: each waiting line pins its chunk
-    /// — including per-word timings — and occupies a thread in the cooperative
-    /// pool while it blocks on that lock. Past this many, lines go through
-    /// untranslated instead of joining a queue that is not going to drain. A
-    /// translation that lands a minute after the words were spoken is worth
-    /// nothing on screen anyway.
-    private static let maxPendingTranslations = 4
-    private var pendingTranslations = 0
 
     // Auto language detection. `autoLanguage` controls whether a confident
     // detection also SWITCHES the recogniser; the detected language is always
@@ -883,7 +416,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // this app can hold several gigabytes of models, and on a 16 GB machine
         // that is the difference between working and taking the Mac down with it.
         MemoryPolicy.startMonitoring { [weak self] level in
-            self?.handleMemoryPressure(level)
+            self?.translation.handleMemoryPressure(level)
         }
         // The pool owns the backend. The sink stays empty until a caption lease
         // has been acquired, so an idle app cannot keep an ASR model reachable.
@@ -964,7 +497,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             let t = note.userInfo?["target"] as? String
             Task { @MainActor [weak self] in
                 guard let self else { return }
-                self.translateTo = t
+                self.translation.translateTo = t
                 // Hold the row open for as long as translation is on, so the
                 // bubble does not change height every time a translation
                 // lands and clears.
@@ -974,7 +507,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 self.rebuildMenu()
                 // Releases the outgoing model before loading its replacement,
                 // and collapses a burst of changes into one load.
-                self.swapTranslator()
+                self.translation.swapTranslator()
             }
         }
 
@@ -1000,7 +533,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                                                queue: .main) { [weak self] _ in
             Task { @MainActor [weak self] in
                 guard let self else { return }
-                self.liveTranslation.invalidate()
+                self.translation.invalidateLiveTranslation()
                 self.kickLiveTranslation(of: self.sentence.liveText,
                                          sentenceID: self.displayLifecycle.sentenceID)
             }
@@ -1096,7 +629,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// Close the transcript cleanly on quit, otherwise the last lines are on
     /// disk but meta.json still says the session never ended.
     func applicationWillTerminate(_ note: Notification) {
-        liveTranslation.invalidate()
+        translation.invalidateLiveTranslation()
         // The backstop for a quit that never asked: closing the sentence is
         // idempotent, and `end()` returns on an already-closed handle. The real
         // flush happens in `applicationShouldTerminate`, which is where the
@@ -1390,9 +923,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         overlay.showTranscriptSaveStatus(String(localized: "Saving transcript…"))
         // The recorder freezes the tapped session and library before waiting
         // for translations.
-        switch await recorder.saveCopy(translations: captionTranslationTasks,
-                                       targets: captionTranslationTargets,
-                                       translateTo: translateTo,
+        switch await recorder.saveCopy(translations: translation.sentenceTasks,
+                                       targets: translation.sentenceTargets,
+                                       translateTo: translation.translateTo,
                                        detectedLanguage: detectedLanguage) {
         case .busy:
             return nil
@@ -1418,7 +951,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func beginRecording() async {
         // Unknown until speech is heard; the store adopts the first line's.
         await recorder.beginRecording(locale: detectedLanguage ?? TranscriptStore.unknownLocale,
-                                      translateTo: translateTo)
+                                      translateTo: translation.translateTo)
     }
 
     /// The menu-bar icon fills in while a transcript is being written, so the
@@ -1582,7 +1115,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// against the sentence ID means normal captions resume by themselves when
     /// the speaker starts the next one; there is no state to get stuck in.
     private func clearCaption() {
-        liveTranslation.invalidate()
+        translation.invalidateLiveTranslation()
         // Commit the current display state before hiding it. Volatile text is
         // cumulative, so it belongs after the settled parts and must not be
         // redisplayed by the next ASR revision.
@@ -1700,11 +1233,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         state = .starting
         // A translator written off in an earlier session gets a fresh chance.
-        translationRuntime.quarantined.removeAll()
-        translationRuntime.failureBudget = TranslationFailureBudget()
+        translation.startSession()
         captionResources.gapTask?.cancel()
         captionResources.gapTask = nil
-        translationRuntime.idleEviction.cancel()
         showedAnyCaption = false
         captionFirstTextLogged = false
         captionFirstFinalLogged = false
@@ -1713,18 +1244,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         captionCaptureStartedAt = nil
         clearCaptionInstant = nil
         overlay.reservesTranslationRow =
-            translateTo != nil && CaptionStyle.current.showTranslation
+            translation.translateTo != nil && CaptionStyle.current.showTranslation
         recorder.startSession()
         captionSpeakerTimeline = CaptionSpeakerTimeline()
         captionSentenceIDs.removeAll()
-        captionTranslationTasks.values.forEach { $0.cancel() }
-        captionTranslationTasks.removeAll()
-        captionTranslationTargets.removeAll()
-        captionTranslationCache.removeAll(keepingCapacity: true)
-        pendingTranslations = 0
         shownTranslationID = nil
         displayLifecycle = CaptionDisplayLifecycle()
-        liveTranslation.invalidate()
         // A recap flash from the previous session has nothing to restore into
         // this one; its generation guard would drop it anyway, but a pending
         // task that outlives its subject is worth ending outright.
@@ -1780,7 +1305,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                         }
                     }
                     Diagnostics.recordTiming(operation: "captions.asr.prepare",
-                                             seconds: self.elapsedSeconds(since: prepareStarted),
+                                             seconds: Diagnostics.elapsedSeconds(since: prepareStarted),
                                              cold: !self.captionWarmStart)
                     // Every await below is a place the user may have pressed
                     // Stop — prepare() alone can be a multi-gigabyte download.
@@ -1792,7 +1317,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                         Task { @MainActor [weak self] in self?.render(chunk) }
                     }
                     Diagnostics.recordTiming(operation: "captions.backend.start",
-                                             seconds: self.elapsedSeconds(since: backendStart),
+                                             seconds: Diagnostics.elapsedSeconds(since: backendStart),
                                              cold: !self.captionWarmStart)
                 } catch {
                     // The inner catch exists to scope damage-recording to the
@@ -1838,7 +1363,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     })
                 self.captionCaptureStartedAt = .now
                 Diagnostics.recordTiming(operation: "captions.capture.start",
-                                         seconds: self.elapsedSeconds(since: captureStart),
+                                         seconds: Diagnostics.elapsedSeconds(since: captureStart),
                                          cold: !self.captionWarmStart)
                 // Commit on a pause, which is what makes a finished sentence
                 // translate when the speaker stops rather than when a 3.5 s
@@ -1869,7 +1394,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     break
                 }
                 NSLog("Syllivra engine: started; preparing translator")
-                await prepareTranslatorIfNeeded()
+                await translation.prepareTranslatorIfNeeded()
                 kickLiveTranslation(of: sentence.liveText,
                                     sentenceID: displayLifecycle.sentenceID)
                 // Translator preparation may finish after the first caption.
@@ -1995,10 +1520,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         setStatus("Stopping…")
         overlay.clear()
         captionResources.startTask?.cancel()
-        translationRuntime.swap?.cancel()
+        translation.cancelSwap()
         await captionResources.stopCapture()
         if wasRunning { announce(String(localized: "Captions stopped")) }
-        await liveTranslation.stop()
+        await translation.stopLiveTranslation()
 
         // Cancel an in-flight start and WAIT for it. Cancellation alone is not
         // enough: the start Task may be suspended inside a model download, and
@@ -2011,8 +1536,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // A translator swap is fired and forgotten from the notification, so it
         // can be mid-load right now and would otherwise finish onto a session
         // that no longer exists.
-        await translationRuntime.swap?.value
-        translationRuntime.swap = nil
+        await translation.finishSwap()
 
         // Order inside: backend.stop() emits whatever was still volatile, and
         // closeSentence() catches the sentence it lands in, so the last thing
@@ -2023,7 +1547,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         await releaseSessionResources()
         overlay.clear()
         state = .idle
-        scheduleTranslatorEvictionIfIdle()
+        translation.scheduleTranslatorEvictionIfIdle()
         // The status said "Stopping…" for the whole teardown; say what is true
         // now that it has finished.
         setStatus("Captions off")
@@ -2047,8 +1571,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             refreshCaptionSpeakers()
         }
         closeSentence()
-        let translations = Array(captionTranslationTasks.values)
-        for translation in translations { _ = await translation.value }
+        await translation.waitForSentenceTranslations()
         await recorder.finishPendingWrites()
         await recorder.endRecording()
         MemoryPolicy.releaseCaches()
@@ -2067,7 +1590,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         await captionResources.speakerTracker?.stop()
         let pool = captionResources.pool
         await pool.replace(with: AppDelegate.makeActiveBackend(metricScope: { [weak pool] in pool?.metricScope ?? .captions }))
-        await unloadTranslator(reason: "model deletion")
+        await translation.unloadTranslator(reason: "model deletion")
     }
 
     /// Silence is not the same as a broken pipeline, and the UI must not let the
@@ -2122,7 +1645,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func recordCaptionTimings(_ chunk: TranscriptChunk) {
         if let startedAt = recorder.sessionStartedAt {
-            let elapsed = captionCaptureStartedAt.map { elapsedSeconds(since: $0) }
+            let elapsed = captionCaptureStartedAt.map { Diagnostics.elapsedSeconds(since: $0) }
                 ?? Date().timeIntervalSince(startedAt)
             if !captionFirstTextLogged {
                 NSLog("Syllivra caption timing: first-text %.3fs", elapsed)
@@ -2139,7 +1662,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 captionFirstFinalLogged = true
             }
             if chunk.isFinal, chunk.end > 0, let captureStarted = captionCaptureStartedAt {
-                let visibleLag = max(0, elapsedSeconds(since: captureStarted) - chunk.end)
+                let visibleLag = max(0, Diagnostics.elapsedSeconds(since: captureStarted) - chunk.end)
                 Diagnostics.recordTiming(operation: "captions.visible-lag",
                                          seconds: visibleLag,
                                          cold: !captionWarmStart)
@@ -2174,7 +1697,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             if !suppressed {
                 if let clearedAt = clearCaptionInstant {
                     Diagnostics.recordTiming(operation: "captions.clear-to-visible",
-                                             seconds: elapsedSeconds(since: clearedAt))
+                                             seconds: Diagnostics.elapsedSeconds(since: clearedAt))
                     clearCaptionInstant = nil
                 }
                 overlay.show(text: sentence.displayText(volatile: text),
@@ -2196,7 +1719,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if !suppressed {
             if let clearedAt = clearCaptionInstant {
                 Diagnostics.recordTiming(operation: "captions.clear-to-visible",
-                                         seconds: elapsedSeconds(since: clearedAt))
+                                         seconds: Diagnostics.elapsedSeconds(since: clearedAt))
                 clearCaptionInstant = nil
             }
             overlay.show(text: sentence.displayText, isFinal: true,
@@ -2231,53 +1754,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    /// Live-mode translation of the still-open sentence: display only, never
-    /// the transcript. Single-flight with latest-wins — neither translator can
-    /// be cancelled mid-decode, so queueing every clause would fall permanently
-    /// behind, and only the newest text is ever worth translating. A request
-    /// arriving while one runs replaces whatever was waiting, and the newest
-    /// waiter runs when the current one finishes.
-    @MainActor
     private func kickLiveTranslation(of text: String, sentenceID: Int) {
-        // `!sentenceClosed`: once the sentence closes, the authoritative
-        // translation from emitSentence owns the row. The display ID does not
-        // bump until the NEXT sentence renders, so the ID check alone
-        // leaves a window where a stale partial still passes.
-        guard TranslationTiming.current == .live, state == .running,
-              text.contains(where: { $0.isLetter || $0.isNumber }),
-              sentenceID == displayLifecycle.sentenceID,
-              !displayLifecycle.sentenceClosed,
-              !displayLifecycle.isCleared(sentenceID),
-              translateTo != nil, translationRuntime.ready, translationRuntime.swap == nil,
-              pendingTranslations == 0,
-              CaptionStyle.current.showTranslation, !CaptionStyle.current.hidden else { return }
-        // The close path skips lines already in the target language; making
-        // the same call about the same text here keeps live mode from filling
-        // the row with a model's paraphrase of a line the close path then
-        // deliberately refuses to translate — which would stand for two
-        // sentences with nothing to correct it.
-        if alreadyInTargetLanguage(text) { return }
-        let source = captionSourceLanguage(for: text)
-        guard let target = translateTo, let engine = translationRuntime.engine else { return }
-        let request = CaptionLiveTranslation.Request(text: text,
-                                             sentenceID: sentenceID,
-                                             sessionGeneration: sessionGeneration,
-                                             translatorGeneration: translationRuntime.generation,
-                                             source: source,
-                                             target: target,
-                                             engine: engine)
-        liveTranslation.submit(request)
-    }
-
-    private func isCurrentLiveTranslation(_ request: CaptionLiveTranslation.Request) -> Bool {
-        TranslationTiming.current == .live && state == .running
-            && request.sessionGeneration == sessionGeneration
-            && request.translatorGeneration == translationRuntime.generation
-            && request.engine == translationRuntime.engine && request.target == translateTo
-            && translationRuntime.swap == nil && pendingTranslations == 0
-            && request.sentenceID == displayLifecycle.sentenceID
-            && !displayLifecycle.sentenceClosed && !displayLifecycle.isCleared(request.sentenceID)
-            && CaptionStyle.current.showTranslation && !CaptionStyle.current.hidden
+        translation.kickLiveTranslation(of: text, sentenceID: sentenceID)
     }
 
     /// Hand the assembled sentence on: language detection, translation, and the
@@ -2291,7 +1769,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // A live partial queued behind the busy slot is now superseded: the
         // close translates the full sentence anyway, so re-kicking the queued
         // partial would translate the same words twice and race the result.
-        liveTranslation.invalidate()
+        translation.invalidateLiveTranslation()
         // Sentence-final is the natural throttle: volatile revisions would
         // queue faster than VoiceOver speech or a braille display can render.
         if UserDefaults.standard.bool(forKey: "announceCaptions") {
@@ -2301,42 +1779,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                      sentenceID: displayLifecycle.sentenceID)
     }
 
-    /// True when the line already reads as the target language. Shared by the
-    /// close path and live mode so both make the same call about the same
-    /// text. Under 12 characters detection is noise ("Ja." reads as Finnish),
-    /// so short lines never skip.
-    private func alreadyInTargetLanguage(_ text: String) -> Bool {
-        guard text.count >= 12, let target = translateTo else { return false }
-        return TranslationProcedure.isAlreadyInTarget(text, target: target)
-    }
-
-    private func captionSourceLanguage(for text: String) -> String {
-        LanguageDetector.sourceLanguage(in: text) ?? "auto"
-    }
-
-    /// Translate a mixed-language caption span by span. A dominant language is
-    /// still useful for short, single-language lines, but it must never be
-    /// passed as the source for an obviously mixed sentence.
-    ///
-    /// Nonisolated: span analysis costs ~20 ms a sentence and must not run on
-    /// the main thread, which is drawing the captions.
-    nonisolated private static func translateCaptionText(_ text: String,
-                                                         fallbackSource: String,
-                                                         target: String,
-                                                         engine: any Translating) async throws -> String? {
-        let spans = CaptionLanguageSpanDetector.analyze(
-            text,
-            fallbackLanguage: fallbackSource)
-        guard !spans.isEmpty else { return nil }
-        guard CaptionLanguageSpanDetector.isMixed(spans) else {
-            return try await TranslationProcedure.translate([.init(text: text, source: spans.first?.language ?? "auto")],
-                to: target, engine: engine)
-        }
-
-        return try await TranslationProcedure.translate(spans.map {
-            .init(text: $0.text, source: $0.language ?? "auto")
-        }, to: target, engine: engine)
-    }
 
     private func emitSentence(_ text: String, chunk: TranscriptChunk, sentenceID: Int) {
 
@@ -2365,130 +1807,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
         }
 
-        // Skip TRANSLATION when the line is already in the target language —
-        // cheaper than asking any engine, and it removes a model's temptation
-        // to paraphrase. Only the translation: this used to `return`, which
-        // silently dropped the line from the transcript as well, so a session
-        // in the target language recorded nothing at all.
-        var wantsTranslation = translateTo != nil
-        if wantsTranslation, alreadyInTargetLanguage(text) {
-            wantsTranslation = false
-        }
-
         // The segment claims its index NOW, synchronously — never after an
         // await. Each line's translation takes as long as the model takes, so
         // two in-flight lines routinely finish out of order; claiming the index
         // on completion wrote sentence B before sentence A, and every SRT
         // export of that session was permanently mis-ordered.
         let idx = recorder.lines.count
-        let generation = sessionGeneration
-
-        // Frozen here, not re-read after the awaits below. The translate task
-        // and the write chain both used to read the mutable `translateTo`, so a
-        // target changed from the menu bar mid-flight could translate a line
-        // into one language and record another.
-        let target = translateTo
-        let translationEngine = translationRuntime.engine ?? TranslationEngine.effective
-        let translationGeneration = translationRuntime.generation
-
-        // Backpressure: see maxPendingTranslations. `translationRuntime.ready` is in the
-        // test as well, so a line is not queued against a translator that has
-        // not loaded — it kept a slot and produced nothing.
-        let translating = wantsTranslation && translationRuntime.ready
-            && pendingTranslations < Self.maxPendingTranslations
-        if translating {
-            pendingTranslations += 1
-        } else if wantsTranslation {
-            if translationRuntime.ready {
-                CaptionSession.shared.setTranslationBacklogged(true)
-            }
-            NSLog("Syllivra translate: skipped, ready=\(translationRuntime.ready), \(pendingTranslations) queued")
-        }
-
-        // A turn break when ≥2 s of audio-clock silence sits between this
-        // sentence and the last — measured on the segments' own timestamps,
-        // so it needs no extra state and no acoustic guesswork.
-        let turn = idx > 0 && chunk.start - recorder.lines[idx - 1].t1 >= 2.0
 
         // `trLoc` is nil here on purpose. It is a record of OUTCOME, not of
         // intent, so only the site that assigns `tr` may assign it — otherwise
         // every line of a session whose translator failed to load claims a
         // translation that was never attempted. Session-level intent already
         // has a home in SessionMeta.translateTo.
-        let srcCode = captionSourceLanguage(for: text)
-        let translationKey = CaptionTranslationKey(text: text,
-                                                   source: srcCode,
-                                                   target: target ?? "",
-                                                   engine: translationEngine)
-        let cachedTranslation = translating ? captionTranslationCache[translationKey] : nil
-        recorder.appendLine(Segment(i: idx, t0: chunk.start, t1: chunk.end,
-                                    text: text, loc: srcCode,
-                                    tr: nil, trLoc: nil,
-                                    words: chunk.words.isEmpty ? nil : chunk.words,
-                                    turn: turn ? true : nil))
-        captionSentenceIDs[idx] = sentenceID
-        refreshCaptionSpeakers()
+        let srcCode = TranslationCoordinator.captionSourceLanguage(for: text)
 
-        // Translate concurrently; the result is patched in by index.
-        let translation: Task<String?, Never> = Task { @MainActor in
-            guard translating else { return nil }
-            defer {
-                // A task from the previous session can finish after the next
-                // session has reset the counter and reused this index. Do not
-                // decrement the new session or remove its cancellation entry.
-                if self.sessionGeneration == generation {
-                    self.pendingTranslations -= 1
-                    if self.pendingTranslations == 0 {
-                        CaptionSession.shared.setTranslationBacklogged(false)
-                    }
-                    self.captionTranslationTasks[idx] = nil
-                    self.captionTranslationTargets[idx] = nil
-                }
-                self.scheduleTranslatorEvictionIfIdle()
-            }
-            guard self.sessionGeneration == generation,
-                  self.translationRuntime.generation == translationGeneration,
-                  let target else { return nil }
-
-            let out: String
-            if let cachedTranslation {
-                // Cache hits still go through the same generation and overlay
-                // patch path as fresh inference. Returning early here used to
-                // save the translation on disk while leaving the live row stale.
-                out = cachedTranslation
-            } else {
-                self.translationRuntime.beginUse()
-                defer { self.translationRuntime.endUse() }
-                guard let engine = translationRuntime.active else { return nil }
-                let engineKind = translationRuntime.engine
-                switch await self.runCaptionTranslation(text, fallbackSource: srcCode,
-                                                        target: target, engine: engine) {
-                case .translated(let translated):
-                    out = translated
-                case .empty, .cancelled:
-                    // Nothing translated, but nothing is broken. The original
-                    // caption stands and the translator stays loaded.
-                    return nil
-                case .failed:
-                    if let engineKind {
-                        self.retireFailedTranslator(engineKind,
-                                                    reason: "caption inference failed")
-                    }
-                    return nil
-                }
-            }
-
-            guard self.sessionGeneration == generation,
-                  self.translationRuntime.generation == translationGeneration else { return nil }
-            if cachedTranslation == nil {
-                self.captionTranslationCache[translationKey] = out
-            }
-            if TestHooks.verboseLogging, cachedTranslation == nil {
-                NSLog("Syllivra translated engine=%@ chars=%d target=%@",
-                      translationRuntime.engine?.rawValue ?? "unknown", out.count, target)
-            }
+        // Translate concurrently; the result is patched in by index. The target
+        // is frozen here and handed to the write chain below, so a target
+        // changed mid-flight cannot translate a line into one language and
+        // record another.
+        let (translationTask, target) = translation.translateSentence(text, source: srcCode, index: idx) { out, target in
             self.recorder.patchTranslation(out, target: target, at: idx)
-
             // Patch every retained row; cleared and evicted rows stay absent.
             if !self.displayLifecycle.isCleared(sentenceID) {
                 let behind = self.displayLifecycle.sentenceID - sentenceID
@@ -2497,16 +1835,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     self.shownTranslationID = sentenceID
                 }
             }
-            return out
         }
-        if translating {
-            captionTranslationTasks[idx] = translation
-            captionTranslationTargets[idx] = target
-        }
+
+        // A turn break when ≥2 s of audio-clock silence sits between this
+        // sentence and the last — measured on the segments' own timestamps,
+        // so it needs no extra state and no acoustic guesswork.
+        let turn = idx > 0 && chunk.start - recorder.lines[idx - 1].t1 >= 2.0
+        recorder.appendLine(Segment(i: idx, t0: chunk.start, t1: chunk.end,
+                                    text: text, loc: srcCode,
+                                    tr: nil, trLoc: nil,
+                                    words: chunk.words.isEmpty ? nil : chunk.words,
+                                    turn: turn ? true : nil))
+        captionSentenceIDs[idx] = sentenceID
+        refreshCaptionSpeakers()
 
         // Persist original speech in order, behind every line claimed before
         // it. Synchronous: the recorder freezes everything the write needs now.
         recorder.record(chunk, index: idx, locale: srcCode, turn: turn,
-                        translation: translating ? translation : nil, target: target)
+                        translation: translationTask, target: target)
+    }
+}
+
+extension AppDelegate: TranslationCoordinatorHost {
+    var captionState: CaptionSessionState { state }
+    var preparationSourceLanguage: String { detectedLanguage ?? locale.identifier(.bcp47) }
+    var liveDisplay: CaptionDisplayLifecycle { displayLifecycle }
+    var liveSentenceText: String { sentence.liveText }
+    func translationStatus(_ text: String.LocalizationValue) { setStatus(text) }
+    func translationStatus(localized text: String) { setStatus(localized: text) }
+    func showLiveTranslation(_ text: String, sentenceID: Int) {
+        overlay.showTranslation(text, forSentenceID: sentenceID)
+        shownTranslationID = sentenceID
     }
 }
