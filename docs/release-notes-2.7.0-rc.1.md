@@ -1,5 +1,7 @@
 # sAiity 2.7.0-rc.1 — local release candidate
 
+> **Historical release notes.** Kept as the record of this version as it shipped. They describe features (press-to-talk dictation, other recognition and translation engines) that the current live-subtitles app no longer contains.
+
 This candidate improves reliability and makes everyday setup more direct. It is
 prepared locally from `codex/product-release-ready`, based on `44f8a6f`, with the
 implementation still uncommitted. It has not been published or offered by Sparkle.

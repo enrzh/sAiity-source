@@ -1,5 +1,7 @@
 # Syllivra 2.7.0
 
+> **Historical release notes.** Kept as the record of this version as it shipped. They describe features (press-to-talk dictation, other recognition and translation engines) that the current live-subtitles app no longer contains.
+
 Published release: https://github.com/enrzh/sAiity/releases/tag/v2.7.0 · Sparkle build 244.
 
 This release keeps the same bundle identifier, settings, downloaded models, transcripts, `saiity://` links and Sparkle update feed, so existing installs update in place. When installing from the DMG, quit the older version and replace its app bundle with Syllivra; keep only one installed copy.

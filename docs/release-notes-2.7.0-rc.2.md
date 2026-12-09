@@ -1,5 +1,7 @@
 # sAiity 2.7.0-rc.2 — local language and processing candidate
 
+> **Historical release notes.** Kept as the record of this version as it shipped. They describe features (press-to-talk dictation, other recognition and translation engines) that the current live-subtitles app no longer contains.
+
 This signed local candidate is based on the preserved `codex/product-release-ready`
 checkout at `44f8a6f`, with uncommitted PRR/PQL changes. It is not notarized or
 published, and it has not passed the real speech/device release gates.
