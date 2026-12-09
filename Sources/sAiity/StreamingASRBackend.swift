@@ -163,7 +163,7 @@ final class StreamingASRBackend: TranscriptionBackend, @unchecked Sendable {
     /// what is being said now. Dropping the oldest is strictly better than
     /// taking the machine down.
     private static let maxPendingSeconds: Double = 10
-    private var maxPendingSamples: Int { Int(engine.sampleRate * Self.maxPendingSeconds) }
+    private let maxPendingSamples: Int
 
     /// Guards `pump` itself. Overwriting the property is not the same as
     /// stopping the task, and two callers must not both believe they own it.
@@ -245,6 +245,7 @@ final class StreamingASRBackend: TranscriptionBackend, @unchecked Sendable {
          onBackpressure: (@Sendable (Double) -> Void)? = nil) {
         self.name = name
         self.engine = engine
+        self.maxPendingSamples = Int(engine.sampleRate * Self.maxPendingSeconds)
         self.onPerformance = onPerformance
         self.onMetrics = onMetrics
         self.onBackpressure = onBackpressure
@@ -293,15 +294,18 @@ final class StreamingASRBackend: TranscriptionBackend, @unchecked Sendable {
         // Reset the streaming state while retaining the loaded weights. This
         // covers both the first start and a start after an interrupted session.
         await engine.reset()
-        emit = onChunk
-        commitLock.withLock { reconciler.reset(now: Date()) }
+        // `emit` shares `commitLock`: flushPending may run while a session starts.
+        commitLock.withLock {
+            emit = onChunk
+            reconciler.reset(now: Date())
+        }
         // Same lock as the read-modify-write in `stampedFinal`: a callback from
         // a previous session can still be in flight when a new one starts.
         timingLock.withLock {
             sessionStart = Date()
             lastFinalEnd = 0
         }
-        pendingLock.withLock {
+        let staleDrains = pendingLock.withLock { () -> [AsyncStream<Void>.Continuation] in
             pending.removeAll(keepingCapacity: true)
             processing.removeAll(keepingCapacity: true)
             processedAudioSamples = 0
@@ -314,7 +318,12 @@ final class StreamingASRBackend: TranscriptionBackend, @unchecked Sendable {
             processingFailed = false
             audioClockEndSamples = 0
             acceptingAudio = true
+            // The stopped pump will never reach these targets; the new session's
+            // clock starts again at zero.
+            defer { pendingDrainContinuations.removeAll() }
+            return pendingDrainContinuations.values.flatMap { $0 }
         }
+        for continuation in staleDrains { continuation.finish() }
 
         await engine.setPartial { [weak self] text in
             guard let self else { return }
@@ -341,18 +350,20 @@ final class StreamingASRBackend: TranscriptionBackend, @unchecked Sendable {
                 for await _ in wakeStream {
                     guard let self else { return }
                     while !Task.isCancelled {
-                        let hasBatch = self.pendingLock.withLock { () -> Bool in
-                            guard !self.pending.isEmpty else { return false }
+                        let (hasBatch, closed) = self.pendingLock.withLock { () -> (Bool, Bool) in
+                            // Empty and closed in one step: a feed landing between
+                            // two checks would be cleared by stop() unprocessed.
+                            guard !self.pending.isEmpty else { return (false, !self.acceptingAudio) }
                             self.pending.drain(upTo: self.processingBatchSamples(
                                 pendingSamples: self.pending.count),
                                                into: &self.processing)
                             // Capture this clock with the batch under one lock;
                             // later drops belong to the next batch, not this one.
                             self.audioClockEndSamples = self.processedAudioSamples + self.droppedPendingSamples + self.processing.count
-                            return !self.processing.isEmpty
+                            return (!self.processing.isEmpty, false)
                         }
                         guard hasBatch else {
-                            if self.pendingLock.withLock({ !self.acceptingAudio }) { return }
+                            if closed { return }
                             break
                         }
                         let batchSamples = self.processing.count
@@ -382,6 +393,8 @@ final class StreamingASRBackend: TranscriptionBackend, @unchecked Sendable {
                 }
             }
         }
+        // Audio admitted above, before the wake stream existed, sent no wake.
+        pumpLock.withLock { wakeContinuation }?.yield(())
         sessionStarted = true
     }
 
@@ -495,7 +508,7 @@ final class StreamingASRBackend: TranscriptionBackend, @unchecked Sendable {
         // unavailable from an async context and becomes a hard error under the
         // Swift 6 language mode. Scoping it also makes it impossible to acquire
         // the lock and then suspend while holding it.
-        let output = commitLock.withLock { reconciler.flush() }
+        let (output, emit) = commitLock.withLock { (reconciler.flush(), self.emit) }
         if let text = output.finalText { emit?(stampedFinal(text)) }
     }
 
@@ -547,7 +560,7 @@ final class StreamingASRBackend: TranscriptionBackend, @unchecked Sendable {
         }
         await engine.reset()
         sessionStarted = false
-        emit = nil
+        commitLock.withLock { emit = nil }
     }
 
     func release() async {

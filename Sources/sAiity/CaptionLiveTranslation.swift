@@ -98,7 +98,9 @@ final class CaptionLiveTranslation {
                                          cold: false)
                 do { try await Task.sleep(for: wait) }
                 catch { return }
-                guard let request = self.pending else { return }
+                // A sleep that ended just before invalidate() does not throw; a
+                // cancelled task must leave the new pending request to its successor.
+                guard !Task.isCancelled, let request = self.pending else { return }
                 self.pending = nil
                 guard self.isCurrent(request) else { continue }
                 let began = ContinuousClock.now

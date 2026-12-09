@@ -47,6 +47,7 @@ actor DownloadCoordinator {
     private final class Transfer {
         var task: Task<Void, Error>?
         var waiters: [UUID: CheckedContinuation<Void, Error>] = [:]
+        var abandoned = false
     }
 
     private var transfers: [String: Transfer] = [:]
@@ -95,14 +96,20 @@ actor DownloadCoordinator {
         }
 
         let ticket = UUID()
-        try await withTaskCancellationHandler {
-            try await withCheckedThrowingContinuation { continuation in
-                // Runs synchronously in actor isolation, so `complete` cannot
-                // interleave between the lookup above and this registration.
-                transfer.waiters[ticket] = continuation
+        do {
+            try await withTaskCancellationHandler {
+                try await withCheckedThrowingContinuation { continuation in
+                    // Runs synchronously in actor isolation, so `complete` cannot
+                    // interleave between the lookup above and this registration.
+                    transfer.waiters[ticket] = continuation
+                }
+            } onCancel: {
+                Task { await self.leave(id, ticket) }
             }
-        } onCancel: {
-            Task { await self.leave(id, ticket) }
+        } catch where transfer.abandoned && !Task.isCancelled {
+            // Joined a transfer every earlier caller had already left; its
+            // cancellation (or the error it surfaced as) was theirs, not ours.
+            try await run(id, work)
         }
     }
 
@@ -128,7 +135,10 @@ actor DownloadCoordinator {
         // Nobody is waiting for these bytes any more, so stop paying for them.
         // The FluidAudio-backed assets manage their own per-file cache
         // directories.
-        if t.waiters.isEmpty { t.task?.cancel() }
+        if t.waiters.isEmpty {
+            t.abandoned = true
+            t.task?.cancel()
+        }
     }
 }
 
