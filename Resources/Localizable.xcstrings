@@ -1,6 +1,78 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Standard": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Standard" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Standard" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Estándar" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "標準" } }
+      }
+    },
+    "Solid": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Deckend" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Opaque" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Opaco" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "不透明" } }
+      }
+    },
+    "Glass": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Glas" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Verre" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Cristal" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "ガラス" } }
+      }
+    },
+    "Frosted dark glass. Works over most pictures.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Dunkles Milchglas. Passt zu den meisten Bildern." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Verre dépoli sombre. Convient à la plupart des images." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Cristal esmerilado oscuro. Funciona sobre casi cualquier imagen." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "暗いすりガラス。ほとんどの映像に合います。" } }
+      }
+    },
+    "An opaque box. The most legible over bright or busy pictures.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Ein deckender Kasten. Am besten lesbar über hellen oder unruhigen Bildern." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Un cadre opaque. Le plus lisible sur des images claires ou chargées." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Un recuadro opaco. El más legible sobre imágenes claras o recargadas." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "不透明なボックス。明るい映像や情報量の多い映像でも最も読みやすくなります。" } }
+      }
+    },
+    "Liquid Glass that lets the picture show through.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Liquid Glass, durch das das Bild durchscheint." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Liquid Glass qui laisse transparaître l’image." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Liquid Glass que deja ver la imagen." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "映像が透けて見える Liquid Glass。" } }
+      }
+    },
+    "Saving transcript": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Transkript wird gesichert" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Transcription en cours d’enregistrement" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Guardando transcripción" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "文字起こしを保存中" } }
+      }
+    },
+    "Save This Session": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Diese Sitzung sichern" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Enregistrer cette session" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Guardar esta sesión" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "このセッションを保存" } }
+      }
+    },
     "The speech model download did not finish. Check the connection and try again.": {
       "extractionState": "manual",
       "localizations": {

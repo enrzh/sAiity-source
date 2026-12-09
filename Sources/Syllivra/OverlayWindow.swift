@@ -88,6 +88,20 @@ final class AccessibleIconButton: NSImageView {
     /// `.nonactivatingPanel` gets nothing.
     private var keyboardFocusRing: CAShapeLayer?
 
+    /// Lay out by the frame, not by the symbol's alignment rect: each SF
+    /// Symbol has its own insets, which left the circles at uneven heights.
+    override var alignmentRectInsets: NSEdgeInsets { NSEdgeInsetsZero }
+
+    /// A soft circle behind the symbol, so the control reads as a button over
+    /// any picture rather than as a loose glyph.
+    override func draw(_ dirtyRect: NSRect) {
+        let side = min(bounds.width, bounds.height) - 1
+        let circle = NSRect(x: bounds.midX - side / 2, y: bounds.midY - side / 2, width: side, height: side)
+        NSColor.white.withAlphaComponent(0.16).setFill()
+        NSBezierPath(ovalIn: circle).fill()
+        super.draw(dirtyRect)
+    }
+
     override func accessibilityPerformPress() -> Bool {
         guard let onPress else { return false }
         onPress()
@@ -162,11 +176,11 @@ final class BubbleContentView: NSView {
         didSet { jumpButton.isHidden = !showsJumpToLatest }
     }
 
-    private let controlStripHeight: CGFloat = 38
+    private let controlStripHeight = Tokens.Bubble.controlStripHeight
     /// Matches OverlayWindow's cornerRadius. Content inset by the radius lines up
     /// with the point where the rounded edge becomes straight; anything less
     /// tucks the icon into the curve, which is what looked wrong.
-    static let cornerRadius: CGFloat = 22
+    static let cornerRadius: CGFloat = Tokens.Radius.bubble
     /// Arm interactivity slightly before the cursor reaches the visible control:
     /// there is a measurable few-ms race between the toggle and the click.
     private let armSlack: CGFloat = 12
@@ -185,12 +199,22 @@ final class BubbleContentView: NSView {
     private let jumpButton = AccessibleIconButton()
     private let transcriptStatus = NSButton(title: "", target: nil, action: nil)
     private var openTranscript: (() -> Void)?
+    /// "Saving transcript", with a red dot: on screen the whole time a
+    /// transcript is being written, not only on hover, because it is a
+    /// durable record of what is said.
+    private let recordingPill = NSStackView()
     private let recordDot = NSView()
+    private let recordLabel = NSTextField(labelWithString: String(localized: "Saving transcript"))
     private var copyFlashWork: DispatchWorkItem?
+    private var scrim: NSColor?
+    private var surfaceRadius: CGFloat = Tokens.Radius.bubble
 
     var isRecording = false {
-        didSet { recordDot.isHidden = !isRecording }
+        didSet { recordingPill.isHidden = !isRecording }
     }
+
+    /// The hover controls, in reading order. The test harness reveals them.
+    var hoverControls: [NSView] { [clearButton, copyButton, saveButton] }
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -198,69 +222,87 @@ final class BubbleContentView: NSView {
     }
     required init?(coder: NSCoder) { fatalError() }
 
-    private func setupControls() {
-        let cfg = NSImage.SymbolConfiguration(pointSize: 13, weight: .semibold)
-        copyButton.image = NSImage(systemSymbolName: "doc.on.doc",
-                                   accessibilityDescription: nil)?
-            .withSymbolConfiguration(cfg)
-        copyButton.contentTintColor = NSColor.white.withAlphaComponent(0.75)
-        copyButton.alphaValue = 0
-        copyButton.toolTip = String(localized: "Copy this line")
+    /// The minimum darkness under the text on translucent surfaces.
+    func applySurface(scrim: NSColor?, cornerRadius: CGFloat) {
+        self.scrim = scrim
+        surfaceRadius = cornerRadius
+        needsDisplay = true
+    }
 
-        saveButton.image = NSImage(systemSymbolName: "square.and.arrow.down",
-                                   accessibilityDescription: nil)?
-            .withSymbolConfiguration(cfg)
-        saveButton.contentTintColor = NSColor.white.withAlphaComponent(0.75)
-        saveButton.alphaValue = 0
-        saveButton.toolTip = String(localized: "Save transcript")
+    override func draw(_ dirtyRect: NSRect) {
+        guard let scrim else { return }
+        scrim.setFill()
+        NSBezierPath(roundedRect: bounds, xRadius: surfaceRadius, yRadius: surfaceRadius).fill()
+    }
+
+    private static func symbol(_ name: String) -> NSImage? {
+        let cfg = NSImage.SymbolConfiguration(pointSize: Tokens.Bubble.controlSymbolSize, weight: .semibold)
+        return NSImage(systemSymbolName: name, accessibilityDescription: nil)?.withSymbolConfiguration(cfg)
+    }
+
+    private static let controlTint = NSColor.white.withAlphaComponent(0.92)
+
+    private func setupControls() {
+        func configure(_ button: AccessibleIconButton, symbol: String, label: String, help: String) {
+            button.image = Self.symbol(symbol)
+            button.imageScaling = .scaleNone
+            button.setContentHuggingPriority(.defaultLow, for: .vertical)
+            button.setContentCompressionResistancePriority(.defaultLow, for: .vertical)
+            button.setContentHuggingPriority(.defaultLow, for: .horizontal)
+            button.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+            button.contentTintColor = Self.controlTint
+            button.alphaValue = 0
+            button.toolTip = help
+            button.setAccessibilityRole(.button)
+            button.setAccessibilityLabel(label)
+        }
+        // The bubble was a VoiceOver dead zone: image views and a bare NSView,
+        // no roles, no labels — a subtitle app whose own subtitles and controls
+        // a screen reader could not see.
+        configure(copyButton, symbol: "doc.on.doc", label: String(localized: "Copy this caption"),
+                  help: String(localized: "Copy this line"))
+        configure(saveButton, symbol: "square.and.arrow.down", label: String(localized: "Save This Session"),
+                  help: String(localized: "Save This Session"))
         saveButton.setAccessibilityHelp(String(localized: "Bubble history shows the latest 50 lines. Saving includes all committed lines."))
+        // Wipe what is on screen without stopping recognition — for the moment
+        // a caption is still sitting over something you want to see, or a line
+        // you would rather not leave on a shared screen.
+        configure(clearButton, symbol: "xmark", label: String(localized: "Clear the caption"),
+                  help: String(localized: "Clear the caption"))
+        configure(jumpButton, symbol: "arrow.down.to.line", label: String(localized: "Jump to latest"),
+                  help: String(localized: "Jump to latest"))
+        jumpButton.alphaValue = 1
+        jumpButton.isHidden = true
+        jumpButton.onPress = { [weak self] in self?.onJumpToLatest?() }
 
         transcriptStatus.isBordered = false
-        transcriptStatus.font = .systemFont(ofSize: 13)
-        transcriptStatus.contentTintColor = .white
+        transcriptStatus.font = .systemFont(ofSize: 12, weight: .medium)
+        transcriptStatus.contentTintColor = Self.controlTint
         transcriptStatus.isHidden = true
         transcriptStatus.target = self
         transcriptStatus.action = #selector(openSavedTranscript)
         transcriptStatus.cell?.lineBreakMode = .byTruncatingTail
         transcriptStatus.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
-        // Wipe what is on screen without stopping recognition — for the moment
-        // a caption is still sitting over something you want to see, or a line
-        // you would rather not leave on a shared screen.
-        clearButton.image = NSImage(systemSymbolName: "xmark.circle",
-                                    accessibilityDescription: nil)?
-            .withSymbolConfiguration(cfg)
-        clearButton.contentTintColor = NSColor.white.withAlphaComponent(0.75)
-        clearButton.alphaValue = 0
-        clearButton.toolTip = String(localized: "Clear the caption")
-
-        jumpButton.image = NSImage(systemSymbolName: "arrow.down.to.line", accessibilityDescription: nil)?
-            .withSymbolConfiguration(cfg)
-        jumpButton.contentTintColor = .white
-        jumpButton.isHidden = true
-        jumpButton.toolTip = String(localized: "Jump to latest")
-        jumpButton.setAccessibilityRole(.button)
-        jumpButton.setAccessibilityLabel(String(localized: "Jump to latest"))
-        jumpButton.onPress = { [weak self] in self?.onJumpToLatest?() }
-
         // Recording writes a durable, permanent record — it gets a marker on the
-        // one element guaranteed to be on screen.
+        // one element guaranteed to be on screen, and words, not only a dot.
         recordDot.wantsLayer = true
         recordDot.layer?.backgroundColor = NSColor.systemRed.cgColor
         recordDot.layer?.cornerRadius = 4
-        recordDot.isHidden = true
-
-        // The bubble was a VoiceOver dead zone: image views and a bare NSView,
-        // no roles, no labels — a subtitle app whose own subtitles and controls
-        // a screen reader could not see.
-        copyButton.setAccessibilityRole(.button)
-        copyButton.setAccessibilityLabel(String(localized: "Copy this caption"))
-        saveButton.setAccessibilityRole(.button)
-        saveButton.setAccessibilityLabel(String(localized: "Save transcript"))
-        clearButton.setAccessibilityRole(.button)
-        clearButton.setAccessibilityLabel(String(localized: "Clear the caption"))
-        recordDot.setAccessibilityRole(.image)
-        recordDot.setAccessibilityLabel(String(localized: "Recording a transcript"))
+        recordDot.widthAnchor.constraint(equalToConstant: 8).isActive = true
+        recordDot.heightAnchor.constraint(equalToConstant: 8).isActive = true
+        recordLabel.font = .systemFont(ofSize: 12, weight: .medium)
+        recordLabel.textColor = Self.controlTint
+        recordLabel.setAccessibilityElement(false)
+        recordingPill.orientation = .horizontal
+        recordingPill.spacing = 6
+        recordingPill.alignment = .centerY
+        recordingPill.addArrangedSubview(recordDot)
+        recordingPill.addArrangedSubview(recordLabel)
+        recordingPill.isHidden = true
+        recordingPill.setAccessibilityElement(true)
+        recordingPill.setAccessibilityRole(.staticText)
+        recordingPill.setAccessibilityLabel(String(localized: "Recording a transcript"))
 
         // The AX press and the mouse click share the same handlers, so the
         // two input paths cannot drift apart.
@@ -274,48 +316,38 @@ final class BubbleContentView: NSView {
             b.onAccessibilityFocus = { [weak self] in self?.setControls(visible: true) }
         }
 
-        for v in [copyButton, saveButton, clearButton, jumpButton, recordDot, transcriptStatus] {
+        for v in [copyButton, saveButton, clearButton, jumpButton, recordingPill, transcriptStatus] {
             v.translatesAutoresizingMaskIntoConstraints = false
             addSubview(v)
         }
-        // Two clusters, hard in the corners: status on the left, action on the
-        // right. Anything drifting toward the middle competes with the caption.
-        // Inset by the corner radius horizontally, and centre vertically in the
-        // control strip, so both icons sit on the same optical line as the
-        // straight part of the edge rather than crowding the curve.
-        let inset = Self.cornerRadius
-        NSLayoutConstraint.activate([
-            recordDot.widthAnchor.constraint(equalToConstant: 8),
-            recordDot.heightAnchor.constraint(equalToConstant: 8),
-            recordDot.leadingAnchor.constraint(equalTo: leadingAnchor, constant: inset + 2),
-            recordDot.centerYAnchor.constraint(equalTo: topAnchor, constant: controlStripHeight / 2),
-
+        // Two clusters, hard in the corners: status on the left, actions on
+        // the right. Anything drifting toward the middle competes with the
+        // caption. Inset so the controls sit where the rounded edge turns
+        // straight, centred in the control strip.
+        let inset = Tokens.Space.m
+        let size = Tokens.Bubble.controlSize
+        let gap = Tokens.Bubble.controlSpacing
+        let centerY = topAnchor
+        var constraints = [
+            recordingPill.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Tokens.Space.l),
+            recordingPill.centerYAnchor.constraint(equalTo: centerY, constant: controlStripHeight / 2),
             saveButton.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -inset),
-            saveButton.centerYAnchor.constraint(equalTo: recordDot.centerYAnchor),
-            saveButton.widthAnchor.constraint(equalToConstant: 16),
-            saveButton.heightAnchor.constraint(equalToConstant: 16),
-
-            copyButton.trailingAnchor.constraint(equalTo: saveButton.leadingAnchor,
-                                                  constant: -10),
-            copyButton.centerYAnchor.constraint(equalTo: recordDot.centerYAnchor),
-            copyButton.widthAnchor.constraint(equalToConstant: 16),
-            copyButton.heightAnchor.constraint(equalToConstant: 16),
-
-            // Immediately left of Copy, in the same right-hand action cluster.
-            clearButton.trailingAnchor.constraint(equalTo: copyButton.leadingAnchor,
-                                                  constant: -10),
-            clearButton.centerYAnchor.constraint(equalTo: recordDot.centerYAnchor),
-            clearButton.widthAnchor.constraint(equalToConstant: 16),
-            clearButton.heightAnchor.constraint(equalToConstant: 16),
-            jumpButton.trailingAnchor.constraint(equalTo: clearButton.leadingAnchor, constant: -12),
-            jumpButton.centerYAnchor.constraint(equalTo: recordDot.centerYAnchor),
-            jumpButton.widthAnchor.constraint(equalToConstant: 20),
-            jumpButton.heightAnchor.constraint(equalToConstant: 20),
-            transcriptStatus.leadingAnchor.constraint(greaterThanOrEqualTo: recordDot.trailingAnchor, constant: 12),
-            transcriptStatus.trailingAnchor.constraint(equalTo: jumpButton.leadingAnchor, constant: -12),
-            transcriptStatus.centerYAnchor.constraint(equalTo: recordDot.centerYAnchor),
-            transcriptStatus.heightAnchor.constraint(equalToConstant: 28),
-        ])
+            copyButton.trailingAnchor.constraint(equalTo: saveButton.leadingAnchor, constant: -gap),
+            clearButton.trailingAnchor.constraint(equalTo: copyButton.leadingAnchor, constant: -gap),
+            jumpButton.trailingAnchor.constraint(equalTo: clearButton.leadingAnchor, constant: -gap),
+            transcriptStatus.trailingAnchor.constraint(equalTo: jumpButton.leadingAnchor, constant: -Tokens.Space.xs),
+            transcriptStatus.leadingAnchor.constraint(greaterThanOrEqualTo: leadingAnchor, constant: Tokens.Space.l),
+            transcriptStatus.centerYAnchor.constraint(equalTo: centerY, constant: controlStripHeight / 2),
+            transcriptStatus.heightAnchor.constraint(equalToConstant: size),
+        ]
+        for b in [saveButton, copyButton, clearButton, jumpButton] {
+            constraints += [
+                b.widthAnchor.constraint(equalToConstant: size),
+                b.heightAnchor.constraint(equalToConstant: size),
+                b.centerYAnchor.constraint(equalTo: centerY, constant: controlStripHeight / 2),
+            ]
+        }
+        NSLayoutConstraint.activate(constraints)
     }
 
     func showTranscriptSaveStatus(_ message: String, open: (() -> Void)? = nil) {
@@ -345,10 +377,10 @@ final class BubbleContentView: NSView {
     /// Everything you can pick the bubble up by.
     private var dragRegion: NSRect { clickThroughText ? controlStrip : bounds }
 
-    private var copyRect: NSRect { copyButton.frame.insetBy(dx: -10, dy: -10) }
-    private var saveRect: NSRect { saveButton.frame.insetBy(dx: -10, dy: -10) }
-    private var clearRect: NSRect { clearButton.frame.insetBy(dx: -10, dy: -10) }
-    private var jumpRect: NSRect { jumpButton.isHidden ? .zero : jumpButton.frame.insetBy(dx: -4, dy: -4) }
+    private var copyRect: NSRect { copyButton.frame.insetBy(dx: -2, dy: -4) }
+    private var saveRect: NSRect { saveButton.frame.insetBy(dx: -2, dy: -4) }
+    private var clearRect: NSRect { clearButton.frame.insetBy(dx: -2, dy: -4) }
+    private var jumpRect: NSRect { jumpButton.isHidden ? .zero : jumpButton.frame.insetBy(dx: -2, dy: -4) }
 
     // MARK: - Tracking
 
@@ -506,17 +538,12 @@ final class BubbleContentView: NSView {
 
     private func flashCopied() {
         copyFlashWork?.cancel()
-        let cfg = NSImage.SymbolConfiguration(pointSize: 13, weight: .semibold)
-        copyButton.image = NSImage(systemSymbolName: "checkmark",
-                                   accessibilityDescription: nil)?
-            .withSymbolConfiguration(cfg)
+        copyButton.image = Self.symbol("checkmark")
         copyButton.contentTintColor = NSColor.systemGreen
         copyButton.setAccessibilityLabel(String(localized: "Copied"))
         let w = DispatchWorkItem { [weak self] in
-            self?.copyButton.image = NSImage(systemSymbolName: "doc.on.doc",
-                                             accessibilityDescription: nil)?
-                .withSymbolConfiguration(cfg)
-            self?.copyButton.contentTintColor = NSColor.white.withAlphaComponent(0.75)
+            self?.copyButton.image = Self.symbol("doc.on.doc")
+            self?.copyButton.contentTintColor = Self.controlTint
             self?.copyButton.setAccessibilityLabel(String(localized: "Copy this caption"))
         }
         copyFlashWork = w
@@ -551,7 +578,7 @@ private final class CaptionRowView: NSView {
         addSubview(original)
         addSubview(translation)
         addSubview(speaker)
-        speaker.font = .systemFont(ofSize: 12, weight: .medium)
+        speaker.font = .systemFont(ofSize: Tokens.Bubble.speakerFontSize, weight: .semibold)
         speaker.textColor = .secondaryLabelColor
         speaker.alignment = .center
         speaker.isHidden = true
@@ -633,6 +660,10 @@ private final class CaptionRowView: NSView {
         original.textColor = style.original.color
         speaker.textColor = style.original.color
         speaker.alphaValue = style.original.opacity * 0.75
+        // Translucent surfaces: a soft shadow keeps the letters' edges
+        // readable where a bright picture shows through the glass.
+        let shadow = BubbleLegibility.textShadow(for: style.glassStyle)
+        for text in [original, translation, speaker] { text.shadow = shadow }
         original.alphaValue = style.original.opacity
         original.maximumNumberOfLines = style.original.maxLines
         translation.font = style.translation.font
@@ -653,7 +684,19 @@ private final class CaptionRowView: NSView {
         apply(style: style,
               staleDim: entry.translationIsStale ? staleDim : 1,
               reserveTranslation: reserveTranslation)
+        // The reserved row says that a translation is on its way rather than
+        // sitting empty. A glyph, not a word: it reads the same in every
+        // language and VoiceOver skips it.
+        if (entry.translation ?? "").isEmpty, !translation.isHidden {
+            translation.stringValue = Self.pendingTranslation
+            translation.alphaValue = style.translation.opacity * 0.5
+            translation.setAccessibilityElement(false)
+        } else {
+            translation.setAccessibilityElement(true)
+        }
     }
+
+    static let pendingTranslation = "…"
 
     static func textHeight(_ text: String, font: NSFont, width: CGFloat,
                            maxLines: Int) -> CGFloat {
@@ -799,11 +842,11 @@ final class OverlayWindow: NSPanel {
         host.translatesAutoresizingMaskIntoConstraints = false
         host.addSubview(scrollView)
         NSLayoutConstraint.activate([
-            scrollView.leadingAnchor.constraint(equalTo: host.leadingAnchor, constant: 24),
-            scrollView.trailingAnchor.constraint(equalTo: host.trailingAnchor, constant: -24),
+            scrollView.leadingAnchor.constraint(equalTo: host.leadingAnchor, constant: Self.hPadding),
+            scrollView.trailingAnchor.constraint(equalTo: host.trailingAnchor, constant: -Self.hPadding),
             // Leave room for the control strip so hovering never covers the text.
-            scrollView.topAnchor.constraint(equalTo: host.topAnchor, constant: 34),
-            scrollView.bottomAnchor.constraint(equalTo: host.bottomAnchor, constant: -14),
+            scrollView.topAnchor.constraint(equalTo: host.topAnchor, constant: Self.topPadding),
+            scrollView.bottomAnchor.constraint(equalTo: host.bottomAnchor, constant: -Self.bottomPadding),
         ])
 
         contentView = surface
@@ -930,7 +973,8 @@ final class OverlayWindow: NSPanel {
         if st.autoResize || userWidth == nil {
             f.size.width = BubbleGeometry.autoWidth(visible: v.width,
                                                     fraction: CGFloat(st.widthFraction),
-                                                    margin: CGFloat(st.screenMargin))
+                                                    margin: CGFloat(st.screenMargin),
+                                                    cap: BubbleGeometry.readableWidth(fontSize: CGFloat(st.original.fontSize)))
         }
         // And the margin-aware clamp, not FrameStore's margin-blind one — that
         // one only caps at the screen edge, so it would happily restore a bubble
@@ -969,10 +1013,10 @@ final class OverlayWindow: NSPanel {
         sizeToFit(immediateShrink: true)
     }
 
-    private static let hPadding: CGFloat = 24      // each side
-    private static let topPadding: CGFloat = 34    // control strip
-    private static let bottomPadding: CGFloat = 14
-    private static let historyRowGap: CGFloat = 10
+    private static let hPadding = Tokens.Bubble.horizontalPadding   // each side
+    private static let topPadding = Tokens.Bubble.topPadding         // control strip
+    private static let bottomPadding = Tokens.Bubble.bottomPadding
+    private static let historyRowGap = Tokens.Bubble.pairGap
     /// Wide enough that the corner controls never collide with the text.
     private static var minWidth: CGFloat { BubbleGeometry.minWidth }
 
@@ -991,7 +1035,8 @@ final class OverlayWindow: NSPanel {
         }
         return BubbleGeometry.autoWidth(visible: visible.width,
                                         fraction: CGFloat(st.widthFraction),
-                                        margin: CGFloat(st.screenMargin))
+                                        margin: CGFloat(st.screenMargin),
+                                        cap: BubbleGeometry.readableWidth(fontSize: CGFloat(st.original.fontSize)))
     }
 
     /// Size the bubble to the caption — in BOTH axes.
@@ -1150,25 +1195,10 @@ final class OverlayWindow: NSPanel {
     /// set Reduce Transparency system-wide has answered the glass question for
     /// every app; the bubble does not get to overrule that.
     var effectiveStyle: CaptionStyle {
-        var st = preferences.captionStyle
         let a11y = NSWorkspace.shared
-        if a11y.accessibilityDisplayShouldReduceTransparency,
-           st.glassStyle != CaptionStyle.solidGlass {
-            st.glassStyle = CaptionStyle.solidGlass   // solid
-        }
-        if a11y.accessibilityDisplayShouldIncreaseContrast {
-            st.glassStyle = CaptionStyle.solidGlass
-            st.original.weight = max(st.original.weight, 0.3)
-            st.translation.weight = max(st.translation.weight, 0.3)
-            st.original.opacity = 1.0
-            st.translation.opacity = 1.0
-            // The volatile dim says "the engine may still revise this", but
-            // 0.72-alpha text on glass is exactly the legibility loss the
-            // setting exists to forbid. Contrast wins over the hint.
-            st.original.volatileOpacity = 1.0
-            st.translation.volatileOpacity = 1.0
-        }
-        return st
+        return preferences.captionStyle.adjusted(
+            reduceTransparency: a11y.accessibilityDisplayShouldReduceTransparency,
+            increaseContrast: a11y.accessibilityDisplayShouldIncreaseContrast)
     }
 
     /// The stale-translation dim factor. Increase Contrast lifts it for the
@@ -1176,6 +1206,21 @@ final class OverlayWindow: NSPanel {
     /// row says "previous sentence", and legibility outranks the hint.
     private var staleDim: CGFloat {
         NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast ? 1.0 : 0.55
+    }
+
+    /// The newest pair at full strength, earlier ones a step back, so the eye
+    /// lands on the line being spoken. Increase Contrast keeps every row at
+    /// full strength.
+    static func rowOpacity(isLatest: Bool, increaseContrast: Bool) -> CGFloat {
+        isLatest || increaseContrast ? 1 : Tokens.Bubble.historyOpacity
+    }
+
+    private func applyHistoryEmphasis() {
+        let latest = history.entries.last?.sentenceID
+        let contrast = NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
+        for (id, row) in rowViews {
+            row.alphaValue = Self.rowOpacity(isLatest: id == latest, increaseContrast: contrast)
+        }
     }
 
     func applyStyle(_ ignored: CaptionStyle) {
@@ -1197,6 +1242,7 @@ final class OverlayWindow: NSPanel {
                     && entry.sentenceID == history.entries.last?.sentenceID)
         }
 
+        applyHistoryEmphasis()
         surface.apply(style: st)
         // Both directions. Only the hide half existed, so un-hiding — which
         // now has its own global hot key — did nothing visible until the next
@@ -1502,6 +1548,7 @@ final class OverlayWindow: NSPanel {
            let row = rowViews[volatileSentenceID] {
             row.original.alphaValue = st.original.volatileOpacity
         }
+        applyHistoryEmphasis()
         // Every row is frame-managed, so this is a cheap invalidation rather
         // than an AppKit stack-layout pass that can re-enter on macOS 27.
         historyStack.needsLayout = true

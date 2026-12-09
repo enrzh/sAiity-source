@@ -16,10 +16,22 @@ enum BubbleGeometry {
 
     /// The automatic width: a fraction of the screen, always leaving the margin
     /// on both sides.
-    static func autoWidth(visible: CGFloat, fraction: CGFloat, margin: CGFloat) -> CGFloat {
+    ///
+    /// `cap` is the widest a bubble may get before its lines become too long
+    /// to read comfortably (`readableWidth`). It never pushes the bubble below
+    /// `minWidth`, and a width the user dragged is not capped at all.
+    static func autoWidth(visible: CGFloat, fraction: CGFloat, margin: CGFloat,
+                          cap: CGFloat = .greatestFiniteMagnitude) -> CGFloat {
         let m = max(0, margin)
         let usable = min(visible, max(minWidth, visible - m * 2))
-        return min(max(fraction * visible, minWidth), usable)
+        return min(max(min(fraction * visible, max(cap, minWidth)), minWidth), usable)
+    }
+
+    /// The bubble width at which a line of the original text is about
+    /// `Tokens.Bubble.maxLineEms` ems long, padding included. On a large
+    /// display the screen fraction alone gave 1600-point lines.
+    static func readableWidth(fontSize: CGFloat) -> CGFloat {
+        max(minWidth, fontSize * Tokens.Bubble.maxLineEms + Tokens.Bubble.horizontalPadding * 2)
     }
 
     /// A width the user chose by dragging. Honoured up to the full screen — "pull

@@ -38,6 +38,12 @@ final class BubbleSurfaceView: NSView {
             ? requested : CaptionStyle.regularGlass
         renderedStyle = next
 
+        // The scrim is drawn by the content view itself, inside whichever
+        // material hosts it, so every translucent surface gets the same
+        // minimum darkness under the text (see `BubbleLegibility`).
+        (content as? BubbleContentView)?.applySurface(scrim: BubbleLegibility.scrim(for: next),
+                                                     cornerRadius: style.cornerRadius)
+
         visual.layer?.cornerRadius = style.cornerRadius
         visual.layer?.masksToBounds = true
         visual.blendingMode = .behindWindow

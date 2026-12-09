@@ -27,6 +27,23 @@ struct BubbleGeometryTests {
         }
     }
 
+    @Test("A wide display does not stretch captions past a readable line length")
+    func autoWidthIsCappedForReading() {
+        let wide: CGFloat = 2560
+        let cap = BubbleGeometry.readableWidth(fontSize: 30)
+        let w = BubbleGeometry.autoWidth(visible: wide, fraction: 0.62, margin: 24, cap: cap)
+        #expect(w == cap, "62 % of \(wide) is \(wide * 0.62); the cap is \(cap)")
+        #expect(cap < wide * 0.62)
+        // Bigger text earns a wider bubble, never past the screen fraction.
+        #expect(BubbleGeometry.readableWidth(fontSize: 44) > cap)
+        let big = BubbleGeometry.autoWidth(visible: 1440, fraction: 0.62, margin: 24,
+                                           cap: BubbleGeometry.readableWidth(fontSize: 54))
+        #expect(big == 1440 * 0.62)
+        // A cap below the minimum never shrinks the bubble under it.
+        #expect(BubbleGeometry.autoWidth(visible: 1710, fraction: 0.62, margin: 24, cap: 10)
+                == BubbleGeometry.minWidth)
+    }
+
     @Test("An automatically sized bubble is never pinned to an edge")
     func autoWidthIsCentredWithRoomEitherSide() {
         let margin: CGFloat = 24

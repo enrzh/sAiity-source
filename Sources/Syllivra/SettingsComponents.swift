@@ -134,29 +134,25 @@ struct RequiredModelRow: View {
 
 // MARK: - Bubble appearance
 
-/// The bubble's look as one menu. The preview cards it replaces drew sample
-/// words in boxes too narrow to hold them, so they broke mid-word.
+/// The bubble's look as one menu. Every stored style resolves to one of the
+/// looks (`CaptionStyle.preset`), so the picker always names what is drawn.
 struct BubbleStylePicker: View {
     @Binding var style: CaptionStyle
 
-    private var selection: Binding<String> {
+    private var selection: Binding<BubbleStylePreset> {
         Binding(
-            get: { style.matchingPreset()?.rawValue ?? "" },
-            set: { raw in
-                guard let preset = BubbleStylePreset(rawValue: raw) else { return }
-                style = preset.applying(to: style)
-            })
+            get: { style.preset },
+            set: { preset in style = preset.applying(to: style) })
     }
 
     var body: some View {
-        Picker("Style", selection: selection) {
+        Picker(selection: selection) {
             ForEach(BubbleStylePreset.allCases, id: \.self) { preset in
-                Text(verbatim: preset.title).tag(preset.rawValue)
+                Text(verbatim: preset.title).tag(preset)
             }
-            if style.matchingPreset() == nil {
-                Divider()
-                Text("Custom").tag("")
-            }
+        } label: {
+            Text("Style")
+            Text(verbatim: style.preset.summary)
         }
     }
 }
@@ -165,26 +161,26 @@ struct BubbleStylePicker: View {
 struct BubbleTextSizeSlider: View {
     @Binding var style: CaptionStyle
 
-    private var range: ClosedRange<Double> {
-        16...54
-    }
+    static let range: ClosedRange<Double> = 16...54
 
     private var size: Binding<Double> {
         Binding(
             get: { style.original.fontSize },
-            set: { value in
-                var updated = style
-                updated.original.fontSize = value.rounded()
-                updated.translation.fontSize = value.rounded()
-                style = updated
-            })
+            set: { value in style = style.withTextSize(value) })
     }
 
     var body: some View {
         LabeledContent("Text size") {
-            HStack(spacing: 10) {
-                Slider(value: size, in: range)
-                    .frame(maxWidth: 220)
+            HStack(spacing: Tokens.Space.xs) {
+                Image(systemName: "textformat.size.smaller")
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+                Slider(value: size, in: Self.range)
+                    .frame(maxWidth: 200)
+                    .accessibilityValue(Text("\(Int(style.original.fontSize.rounded())) pt"))
+                Image(systemName: "textformat.size.larger")
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
                 Text("\(Int(style.original.fontSize.rounded())) pt")
                     .monospacedDigit()
                     .foregroundStyle(.secondary)

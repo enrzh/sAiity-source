@@ -28,8 +28,12 @@ struct TextStyle: Equatable, Codable, Sendable {
 
     static let original = TextStyle(fontSize: 30, weight: 0.3, colorHex: "FFFFFF",
                                     opacity: 1.0, volatileOpacity: 0.72, maxLines: 4)
-    static let translation = TextStyle(fontSize: 26, weight: 0.0, colorHex: "9FE8FF",
+    static let translation = TextStyle(fontSize: 26, weight: 0.0, colorHex: "CFEFFF",
                                        opacity: 1.0, volatileOpacity: 1.0, maxLines: 4)
+
+    /// The translation's size relative to the original's, kept when the text
+    /// size changes: the line read second is a step smaller.
+    static let translationScale = 26.0 / 30.0
 
     var color: NSColor { CaptionStyle.color(fromHex: colorHex) ?? .white }
     var font: NSFont { .systemFont(ofSize: fontSize, weight: .init(weight)) }
@@ -228,102 +232,196 @@ struct CaptionStyle: Equatable, Codable, Sendable {
         "This is a longer preview that checks wrapping, translation spacing, and mixed-script readability."
 }
 
+/// The bubble's looks. Each is a different *surface*, chosen for where the
+/// captions are read; none of them changes the text size, which is a setting
+/// of its own. Earlier versions offered Minimal, Readable and a clear
+/// material as well: Minimal and Readable were the standard surface with
+/// other text sizes, and the clear material was unreadable over bright video.
 enum BubbleStylePreset: String, CaseIterable, Hashable, Sendable {
-    case minimal
+    /// Frosted dark glass. The default.
     case balanced
-    case readable
+    /// An opaque black box with yellow translations: the broadcast subtitle
+    /// look, and the most legible over any picture.
+    case solid
+    /// macOS Liquid Glass, with a scrim and a text shadow so white text stays
+    /// readable over bright pictures.
     case liquidGlass
 
     var title: String {
         switch self {
-        case .minimal: String(localized: "Minimal")
-        case .balanced: String(localized: "Balanced")
-        case .readable: String(localized: "Readable")
-        case .liquidGlass: String(localized: "Liquid Glass")
+        case .balanced: String(localized: "Standard")
+        case .solid: String(localized: "Solid")
+        case .liquidGlass: String(localized: "Glass")
         }
     }
 
-    /// Presets deliberately leave behavior fields alone. A visual choice must
-    /// not unexpectedly hide the bubble, change translation, or disable drag
-    /// sizing.
+    /// One line saying what the look is for, shown under the picker.
+    var summary: String {
+        switch self {
+        case .balanced: String(localized: "Frosted dark glass. Works over most pictures.")
+        case .solid: String(localized: "An opaque box. The most legible over bright or busy pictures.")
+        case .liquidGlass: String(localized: "Liquid Glass that lets the picture show through.")
+        }
+    }
+
+    /// A preset name as earlier versions knew it, mapped to the nearest look
+    /// this version offers. Nil only for something that was never a preset.
+    init?(resolving raw: String) {
+        if let preset = Self(rawValue: raw) {
+            self = preset
+            return
+        }
+        switch raw {
+        case "minimal", "readable", "regular": self = .balanced
+        case "clear": self = .liquidGlass
+        default: return nil
+        }
+    }
+
+    var glassStyle: Int {
+        switch self {
+        case .balanced: CaptionStyle.regularGlass
+        case .solid: CaptionStyle.solidGlass
+        case .liquidGlass: CaptionStyle.liquidGlass
+        }
+    }
+
+    var originalColorHex: String { "FFFFFF" }
+
+    var translationColorHex: String {
+        switch self {
+        case .solid: "FFE27A"
+        case .balanced, .liquidGlass: TextStyle.translation.colorHex
+        }
+    }
+
+    /// Presets change the surface and the colours, never behaviour and never
+    /// the text size: the size has its own slider, and a visual choice must
+    /// not hide the bubble, change translation or disable drag sizing.
     func applying(to style: CaptionStyle) -> CaptionStyle {
         var result = style
-        var original = TextStyle.original
-        var translation = TextStyle.translation
-        var lineGap = style.lineGap
-        var widthFraction = style.widthFraction
-        var screenMargin = style.screenMargin
-        var maxHeight = style.maxHeight
-        var cornerRadius = style.cornerRadius
-
-        switch self {
-        case .minimal:
-            lineGap = 4
-            widthFraction = 0.52
-            screenMargin = 20
-            maxHeight = 180
-            cornerRadius = 14
-            original = TextStyle(fontSize: 24, weight: 0.0, colorHex: "FFFFFF",
-                                 opacity: 0.92, volatileOpacity: 0.68, maxLines: 3)
-            translation = TextStyle(fontSize: 20, weight: 0.0, colorHex: "9FE8FF",
-                                    opacity: 0.92, volatileOpacity: 1.0, maxLines: 3)
-        case .balanced:
-            lineGap = 6
-            widthFraction = 0.62
-            screenMargin = 24
-            maxHeight = 260
-            cornerRadius = 22
-        case .readable:
-            lineGap = 8
-            widthFraction = 0.72
-            screenMargin = 28
-            maxHeight = 360
-            cornerRadius = 24
-            original = TextStyle(fontSize: 42,
-                                 weight: 0.3, colorHex: "FFFFFF", opacity: 1.0,
-                                 volatileOpacity: 0.72,
-                                 maxLines: 5)
-            translation = TextStyle(fontSize: 34,
-                                    weight: 0.0, colorHex: "BDEFFF", opacity: 1.0,
-                                    volatileOpacity: 1.0, maxLines: 5)
-        case .liquidGlass:
-            lineGap = 6
-            widthFraction = 0.62
-            screenMargin = 24
-            maxHeight = 260
-            cornerRadius = 22
-        }
-
-        result.original = original
-        result.translation = translation
-        result.maxHeight = maxHeight
-        result.cornerRadius = cornerRadius
-        result.lineGap = lineGap
-        result.widthFraction = widthFraction
-        result.screenMargin = screenMargin
-        result.glassStyle = self == .liquidGlass ? CaptionStyle.liquidGlass : CaptionStyle.regularGlass
+        result.glassStyle = glassStyle
         result.tintHex = ""
+        result.cornerRadius = Double(Tokens.Radius.bubble)
+        result.original.colorHex = originalColorHex
+        result.original.weight = TextStyle.original.weight
+        result.original.opacity = TextStyle.original.opacity
+        result.original.volatileOpacity = TextStyle.original.volatileOpacity
+        result.translation.colorHex = translationColorHex
+        result.translation.weight = TextStyle.translation.weight
+        result.translation.opacity = TextStyle.translation.opacity
+        result.translation.volatileOpacity = TextStyle.translation.volatileOpacity
         return result
     }
 }
 
 extension CaptionStyle {
-    func matchingPreset() -> BubbleStylePreset? {
-        BubbleStylePreset.allCases.first { preset in
-            let candidate = preset.applying(to: self)
-            return hasSameAppearance(as: candidate)
+    /// The look this style is drawn as, for the picker. Every stored style
+    /// resolves to one, including those saved with a preset or material this
+    /// version no longer offers, so the picker never shows a blank.
+    var preset: BubbleStylePreset {
+        switch glassStyle {
+        case CaptionStyle.solidGlass: .solid
+        case CaptionStyle.liquidGlass, CaptionStyle.clearGlass: .liquidGlass
+        default: .balanced
         }
     }
 
+    /// The preset whose look this style has exactly, or nil once colours or
+    /// weights were edited by hand. Text size never counts.
+    func matchingPreset() -> BubbleStylePreset? {
+        let candidate = preset.applying(to: self)
+        return hasSameAppearance(as: candidate) ? preset : nil
+    }
+
     private func hasSameAppearance(as other: CaptionStyle) -> Bool {
-        guard original == other.original,
-              translation == other.translation,
-              cornerRadius == other.cornerRadius,
-              glassStyle == other.glassStyle,
-              tintHex == other.tintHex,
-              maxHeight == other.maxHeight else { return false }
-        return lineGap == other.lineGap
-            && widthFraction == other.widthFraction
-            && screenMargin == other.screenMargin
+        original == other.original
+            && translation == other.translation
+            && cornerRadius == other.cornerRadius
+            && glassStyle == other.glassStyle
+            && tintHex == other.tintHex
+    }
+
+    /// Text size for both lines, which change together. The translation keeps
+    /// the default ratio to the original so the pair keeps its hierarchy.
+    func withTextSize(_ size: Double) -> CaptionStyle {
+        var result = self
+        let size = size.rounded()
+        result.original.fontSize = size
+        result.translation.fontSize = (size * TextStyle.translationScale).rounded()
+        return result
+    }
+
+    /// The style as the system accessibility settings allow it to be drawn. A
+    /// user who set Reduce Transparency system-wide has answered the glass
+    /// question for every app; Increase Contrast lifts weights and every dim.
+    func adjusted(reduceTransparency: Bool, increaseContrast: Bool) -> CaptionStyle {
+        var st = self
+        if reduceTransparency || increaseContrast {
+            st.glassStyle = CaptionStyle.solidGlass
+        }
+        if increaseContrast {
+            st.original.weight = max(st.original.weight, 0.3)
+            st.translation.weight = max(st.translation.weight, 0.3)
+            st.original.opacity = 1.0
+            st.translation.opacity = 1.0
+            // The volatile dim says "the engine may still revise this", but
+            // 0.72-alpha text on glass is exactly the legibility loss the
+            // setting exists to forbid. Contrast wins over the hint.
+            st.original.volatileOpacity = 1.0
+            st.translation.volatileOpacity = 1.0
+        }
+        return st
+    }
+}
+
+/// What keeps caption text readable whatever is playing underneath.
+///
+/// Translucent surfaces show the picture through, so their worst case is a
+/// white frame. Each gets a dark scrim strong enough that white text keeps at
+/// least 3:1 over white (the WCAG minimum for text of caption size) and a
+/// soft shadow on the letters; the solid surface needs neither.
+enum BubbleLegibility {
+    /// Black, drawn under the text on translucent surfaces.
+    static func scrim(for glassStyle: Int) -> NSColor? {
+        switch glassStyle {
+        case CaptionStyle.solidGlass: nil
+        default: NSColor(white: 0, alpha: 0.5)
+        }
+    }
+
+    static func textShadow(for glassStyle: Int) -> NSShadow? {
+        guard glassStyle != CaptionStyle.solidGlass else { return nil }
+        let shadow = NSShadow()
+        shadow.shadowColor = NSColor(white: 0, alpha: 0.55)
+        shadow.shadowOffset = NSSize(width: 0, height: -1)
+        shadow.shadowBlurRadius = 3
+        return shadow
+    }
+
+    /// The surface the text sits on in the worst case: the scrim over a white
+    /// frame, or the opaque fill of the solid surface.
+    static func worstCaseBackground(for style: CaptionStyle) -> NSColor {
+        if style.glassStyle == CaptionStyle.solidGlass {
+            return style.tintColor ?? NSColor(white: 0.06, alpha: 1)
+        }
+        let alpha = scrim(for: style.glassStyle)?.alphaComponent ?? 0
+        return NSColor(white: 1 - alpha, alpha: 1)
+    }
+
+    /// WCAG relative luminance of an opaque sRGB colour.
+    static func luminance(_ color: NSColor) -> Double {
+        guard let c = color.usingColorSpace(.sRGB) else { return 0 }
+        func linear(_ v: CGFloat) -> Double {
+            let v = Double(v)
+            return v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * linear(c.redComponent) + 0.7152 * linear(c.greenComponent)
+            + 0.0722 * linear(c.blueComponent)
+    }
+
+    static func contrast(_ a: NSColor, _ b: NSColor) -> Double {
+        let la = luminance(a), lb = luminance(b)
+        return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
     }
 }

@@ -265,6 +265,8 @@ struct SnapshotRenderTests {
             window.orderOut(nil)
             guard let surface = window.contentView else { Issue.record("no content view"); return }
             surface.frame = NSRect(origin: .zero, size: window.frame.size)
+            // Let the deferred scroll-to-latest run, as it does on screen.
+            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
             if controlsVisible { Self.revealControls(in: surface) }
             if let savedStatus { window.showTranscriptSaveStatus(savedStatus, open: {}) }
             // The content view, not the surface: `cacheDisplay` stops at the
@@ -281,14 +283,13 @@ struct SnapshotRenderTests {
                                        tint: (effective.tintColor ?? NSColor(white: 0.06, alpha: 1)))
             } else {
                 // Approximation of the window-server material (see `Snapshot`).
+                // The scrim on top of it is the app's own, drawn by the
+                // content view and therefore in the bitmap already.
                 let regular = effective.glassStyle == CaptionStyle.regularGlass
-                let clear = effective.glassStyle == CaptionStyle.clearGlass
                 Snapshot.glassUnderlay(
                     on: stage, frame: CGRect(origin: origin, size: bubble.size),
                     cornerRadius: effective.cornerRadius,
-                    tint: regular ? NSColor(white: 0.08, alpha: 0.62)
-                        : clear ? NSColor(white: 0.10, alpha: 0.30)
-                        : NSColor(white: 1, alpha: 0.16))
+                    tint: regular ? NSColor(white: 0.10, alpha: 0.30) : NSColor(white: 1, alpha: 0.12))
             }
             Snapshot.composite(bubble, onto: stage, at: origin)
             #expect(entries.isEmpty || Snapshot.contentFraction(of: bubble) > 0.002, "blank bubble render: \(name)")
@@ -316,6 +317,7 @@ struct SnapshotRenderTests {
         try bubbleShot(name: "bubble-controls-saved", mode: mode, style: base, entries: twoLines,
                        controlsVisible: true, recording: true, savedStatus: "Saved to Transcripts")
         try bubbleShot(name: "bubble-empty", mode: mode, style: base, entries: [])
+        try bubbleShot(name: "bubble-saving", mode: mode, style: base, entries: twoLines, recording: true)
         try bubbleShot(name: "bubble-awaiting-translation", mode: mode, style: base,
                        entries: [CaptionHistoryEntry(sentenceID: 1, original: "Wir müssen zuerst klären, wohin das Budget fließt.")],
                        reserveTranslation: true)
@@ -327,12 +329,14 @@ struct SnapshotRenderTests {
             try bubbleShot(name: "bubble-preset-\(preset.rawValue)", mode: mode,
                            style: preset.applying(to: CaptionStyle()), entries: translated)
         }
-        var solid = CaptionStyle()
-        solid.backgroundIsTransparent = false
-        try bubbleShot(name: "bubble-preset-solid", mode: mode, style: solid, entries: translated)
-        var clear = CaptionStyle()
-        clear.glassStyle = CaptionStyle.clearGlass
-        try bubbleShot(name: "bubble-preset-clear", mode: mode, style: clear, entries: translated)
+        // The largest text size, to see the line-length cap and the wrap.
+        try bubbleShot(name: "bubble-large-text", mode: mode,
+                       style: CaptionStyle().withTextSize(44), entries: translated)
+        // A full history: older pairs step back, the newest is at full strength.
+        try bubbleShot(name: "bubble-history", mode: mode, style: CaptionStyle(),
+                       entries: translated + [CaptionHistoryEntry(
+                           sentenceID: 3, original: "Dann schauen wir uns die Zahlen für das dritte Quartal an.",
+                           translation: "Then let's look at the numbers for the third quarter.")])
     }
 
     // MARK: 4. Menu-bar menu

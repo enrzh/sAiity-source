@@ -36,6 +36,20 @@ enum Snapshot {
     /// AppKit needs an application object before any window or hosting view.
     static func prepare() {
         _ = NSApplication.shared
+        // A test host has no bundle icon, so AppKit hands out a generic one.
+        // The real icon is in Resources; set it once so the setup header and
+        // the menu-bar item render as they do in the app.
+        if !iconInstalled {
+            iconInstalled = true
+            let icon = repoRoot.appendingPathComponent("Resources/AppIcon.icns")
+            if let image = NSImage(contentsOf: icon) { NSApp.applicationIconImage = image }
+        }
+    }
+    private static var iconInstalled = false
+
+    nonisolated static var repoRoot: URL {
+        URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
     }
 
     // MARK: Bitmaps
