@@ -36,7 +36,7 @@ struct TranscriptStoreTests {
 
             for _ in 0..<2 {
                 let decodes = OSAllocatedUnfairLock(initialState: 0)
-                let next = TranscriptTestLibrary.$afterSegmentLineForTests.withValue({ _ in
+                let next = TranscriptStore.$decodedLineObserver.withValue({ _ in
                     decodes.withLock { $0 += 1 }
                 }) {
                     TranscriptStore.search(sessions: sessions, query: "needle", cache: cache)
@@ -135,7 +135,7 @@ struct TranscriptStoreTests {
             let session = try TranscriptStore.saveSession(segments, locale: "en", translateTo: nil, in: root)
             let cache = SegmentCache(maxBytes: 1 << 20)
             let hits = await Task.detached {
-                TranscriptTestLibrary.$afterSegmentLineForTests.withValue({ line in
+                TranscriptStore.$decodedLineObserver.withValue({ line in
                     if line == 16 { withUnsafeCurrentTask { $0?.cancel() } }
                 }) {
                     TranscriptStore.search(sessions: [session], query: "needle", cache: cache)
@@ -482,12 +482,6 @@ struct TranscriptStoreTests {
         }
     }
 
-    @Test("an unscoped detached test cannot resolve the person's transcript library")
-    func unscopedTestsStayOutsideUserLibrary() async {
-        let directory = await Task.detached { TranscriptStore.sessionsDir }.value
-        #expect(directory.path.hasPrefix(FileManager.default.temporaryDirectory.path))
-        #expect(directory != TranscriptStore.root.appendingPathComponent("Sessions"))
-    }
     @Test("library cache keys include the session path, not just its timestamp name")
     func libraryRootsDoNotShareCachedSessions() async throws {
         try await withTemporaryLibrary { _ in

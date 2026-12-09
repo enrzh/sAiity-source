@@ -38,12 +38,7 @@ let package = Package(
                 .product(name: "Sparkle", package: "Sparkle"),
             ],
             path: "Sources/Syllivra",
-            swiftSettings: [
-                .swiftLanguageMode(.v5),
-                // Keep test-only hooks available to local debug builds; release
-                // builds pass no test-hook flags.
-                .define("SYLLIVRA_TEST_HOOKS", .when(configuration: .debug)),
-            ],
+            swiftSettings: [.swiftLanguageMode(.v5)],
             linkerSettings: [.unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"])]
         ),
         .target(name: "MADLADKit",
@@ -61,7 +56,7 @@ let package = Package(
             name: "SyllivraTests",
             dependencies: ["Syllivra", "MADLADKit"],
             path: "Tests/SyllivraTests",
-            swiftSettings: [.swiftLanguageMode(.v5), .define("SYLLIVRA_TEST_HOOKS")],
+            swiftSettings: [.swiftLanguageMode(.v5)],
             // Sparkle is a dynamic framework living in the build products
             // directory, three levels up from the xctest binary. Without this
             // rpath the whole test bundle fails to dlopen — and SIP strips

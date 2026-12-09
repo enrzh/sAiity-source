@@ -20,6 +20,20 @@ import Foundation
 /// - **It writes through a temporary file and replaces atomically.** A crash or
 ///   a quit mid-run leaves the original transcript exactly as it was, rather
 ///   than half-rewritten.
+/// Where a re-translation gets its translator, and whether it can have one.
+///
+/// `installedModel` is the app's: MADLAD, refused up front while its weights
+/// are not on disk (prepare() would otherwise quietly start a 1.86 GB download
+/// from a menu item that said "Translate").
+struct RetranslationEngine {
+    var isInstalled: @MainActor () -> Bool
+    var make: @MainActor () -> any Translating
+
+    static let installedModel = RetranslationEngine(
+        isInstalled: { ModelRegistry.isInstalled(TranslationModel.asset) },
+        make: { TranslationModel.makeTranslator() })
+}
+
 @MainActor
 final class Retranslator {
     struct Progress {
@@ -35,8 +49,17 @@ final class Retranslator {
     private var task: Task<Void, Never>?
     private(set) var running = false
 
-    init(gate: TranslationInferenceGate? = nil) {
+    /// The translator a run uses. See `RetranslationEngine`.
+    private let engine: RetranslationEngine
+    /// Awaited inside the detached snapshot read, before the file is opened.
+    private let beforeSnapshotRead: (@MainActor @Sendable () async -> Void)?
+
+    init(gate: TranslationInferenceGate? = nil,
+         engine: RetranslationEngine = .installedModel,
+         beforeSnapshotRead: (@MainActor @Sendable () async -> Void)? = nil) {
         self.gateOverride = gate
+        self.engine = engine
+        self.beforeSnapshotRead = beforeSnapshotRead
     }
 
     /// The gate this run must enter for every native call. Falls back to the
@@ -46,16 +69,6 @@ final class Retranslator {
     private var gate: TranslationInferenceGate? {
         gateOverride ?? CaptionSession.shared.translationInferenceGate
     }
-
-    #if SYLLIVRA_TEST_HOOKS
-    /// Stand-in translator, so the gate, the cancellation and the atomic write
-    /// can be exercised without 1.86 GB of weights on disk. The production
-    /// checks — an engine chosen, its files present — stay in force for every
-    /// real run; only the engine itself is substituted.
-    var engineOverrideForTests: (any Translating)?
-    /// Hold the snapshot read to exercise cancellation before native work.
-    var beforeSnapshotReadForTests: (@MainActor @Sendable () async -> Void)?
-    #endif
 
     func cancel() {
         task?.cancel()
@@ -104,28 +117,18 @@ final class Retranslator {
             onFinish(String(localized: "Stop the captions first — the translator is busy with the live session."))
             return
         }
-        #if SYLLIVRA_TEST_HOOKS
-        if let engine = engineOverrideForTests {
-            await beginRun(engine: engine, session: session, target: target,
-                           onProgress: onProgress, onFinish: onFinish)
-            return
-        }
-        #endif
         // With no weights on disk, prepare() would quietly start a 1.86 GB
         // download from a menu item that said "Translate", with the progress
         // sink thrown away. Refuse up front instead.
-        guard ModelRegistry.isInstalled(TranslationModel.asset) else {
+        guard engine.isInstalled() else {
             onFinish(String(localized: "\(TranslationModel.title) is not downloaded yet. Fetch it under Settings → Models first."))
             return
         }
-        let engine = TranslationModel.makeTranslator()
-        await beginRun(engine: engine, session: session, target: target,
+        await beginRun(engine: engine.make(), session: session, target: target,
                       onProgress: onProgress, onFinish: onFinish)
     }
 
-    /// The run itself, once an engine exists. Split out so the test seam above
-    /// shares the exact production path — a second copy of the loop would be a
-    /// second thing to keep correct.
+    /// The run itself, once an engine exists.
     private func beginRun(engine: any Translating,
                           session: SessionRef,
                           target: String,
@@ -133,9 +136,7 @@ final class Retranslator {
                           onFinish: @escaping @MainActor (String?) -> Void) async {
         running = true
         CaptionSession.shared.beginRetranslation()
-        #if SYLLIVRA_TEST_HOOKS
-        let snapshotHook = beforeSnapshotReadForTests
-        #endif
+        let snapshotHook = beforeSnapshotRead
         task = Task { @MainActor [weak self] in
             defer {
                 CaptionSession.shared.endRetranslation()
@@ -148,9 +149,7 @@ final class Retranslator {
                 // Capture once, bypassing the search cache. The task is already
                 // owned, so cancellation cannot escape during the disk read.
                 (snapshot, segments) = try await Task.detached {
-                    #if SYLLIVRA_TEST_HOOKS
                     await snapshotHook?()
-                    #endif
                     let bytes = try Data(contentsOf: session.url.appendingPathComponent("segments.jsonl"))
                     return (bytes, TranscriptStore.segments(from: bytes))
                 }.value

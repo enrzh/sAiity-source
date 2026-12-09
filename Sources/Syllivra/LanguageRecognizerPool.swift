@@ -15,8 +15,8 @@ import NaturalLanguage
 final class LanguageRecognizerPool: @unchecked Sendable {
     static let shared = LanguageRecognizerPool()
 
-    private let lock = NSLock()
-    private var available: [NLLanguageRecognizer] = []
+    let lock = NSLock()
+    private(set) var available: [NLLanguageRecognizer] = []
     private var hypothesisCache = BoundedCache<String, [NLLanguage: Double]>(capacity: 256)
 
     func classify(_ text: String) -> (language: NLLanguage, probability: Double)? {
@@ -66,11 +66,4 @@ final class LanguageRecognizerPool: @unchecked Sendable {
         classify(text)?.language
     }
 
-#if SYLLIVRA_TEST_HOOKS
-    var availableCountForTests: Int {
-        lock.lock()
-        defer { lock.unlock() }
-        return available.count
-    }
-#endif
 }

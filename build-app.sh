@@ -1,9 +1,7 @@
 #!/bin/bash
-# Builds Syllivra.app.  ./build-app.sh [--install | --notarize] [--test-hooks]
+# Builds Syllivra.app.  ./build-app.sh [--install | --notarize]
 #
-# The default build is hook-free, i.e. what ships. `--test-hooks` compiles the
-# test-only environment hooks in (SYLLIVRA_AUTOSTART and friends) for local QA
-# and stamps SyllivraTestHooks into Info.plist; `--notarize` refuses it.
+# Every build is what ships: the app target has no test-only code to compile in.
 #
 # A bare SwiftPM executable cannot hold Screen Recording permission: TCC keys off
 # a bundle identifier + code signature, so system-audio capture silently fails
@@ -33,31 +31,15 @@ GIT_VERSION="${SYLLIVRA_VERSION:-$(git describe --tags --always --dirty 2>/dev/n
 GIT_VERSION="${GIT_VERSION#v}"
 GIT_COUNT=$(git rev-list --count HEAD 2>/dev/null || echo "1")
 
-# Test hooks (SYLLIVRA_AUTOSTART and friends) are compiled OUT by default. One of
-# them starts system-audio capture with no UI and no consent, which has no
-# business in a bundle somebody might hand on or ship; a bare ./build-app.sh
-# therefore produces the same binary --notarize would, minus the upload.
-# `--test-hooks` is the explicit opt-in for local QA, and --notarize refuses it.
-#
-# Written as two explicit calls rather than an array of flags. macOS ships bash
-# 3.2, where expanding an EMPTY array as "${arr[@]}" under `set -u` is an
-# unbound-variable error, and the default (hook-free) path is the empty one.
 NOTARIZE=0
 INSTALL=0
-TEST_HOOKS=0
 for arg in "$@"; do
     case "$arg" in
         --notarize) NOTARIZE=1 ;;
         --install) INSTALL=1 ;;
-        --test-hooks) TEST_HOOKS=1 ;;
-        --no-test-hooks) ;;  # the default now; accepted so old callers keep working
-        *) echo "usage: ./build-app.sh [--install | --notarize] [--test-hooks]" >&2; exit 2 ;;
+        *) echo "usage: ./build-app.sh [--install | --notarize]" >&2; exit 2 ;;
     esac
 done
-if [ "$NOTARIZE" = 1 ] && [ "$TEST_HOOKS" = 1 ]; then
-    echo "FATAL: --notarize refuses --test-hooks: a notarised build must not contain them." >&2
-    exit 1
-fi
 
 SIGN_ID="${SYLLIVRA_SIGN_ID:-}"
 if [ -z "$SIGN_ID" ]; then
@@ -95,11 +77,7 @@ if ! xcrun metal --version >/dev/null 2>&1; then
     exit 1
 fi
 
-if [ "$TEST_HOOKS" = 0 ]; then
-    swift build --scratch-path "$SWIFT_SCRATCH" --cache-path "$PWD/.build" --disable-automatic-resolution -c release
-else
-    swift build --scratch-path "$SWIFT_SCRATCH" --cache-path "$PWD/.build" --disable-automatic-resolution -c release -Xswiftc -DSYLLIVRA_TEST_HOOKS
-fi
+swift build --scratch-path "$SWIFT_SCRATCH" --cache-path "$PWD/.build" --disable-automatic-resolution -c release
 
 # SwiftPM builds the MLX C++ library but deliberately cannot compile its Metal
 # shaders. Build the Cmlx target with Xcode and retain the generated resource;
@@ -170,21 +148,6 @@ fi
 if [ -f Resources/InfoPlist.xcstrings ]; then
     xcrun xcstringstool compile Resources/InfoPlist.xcstrings \
         --output-directory "$APP/Contents/Resources"
-fi
-
-# Record whether this bundle carries the test-only environment hooks.
-#
-# `verify-release.sh` used to grep the executable for `SYLLIVRA_AUTOSTART`, which
-# cannot work in either direction: the flag *names* are deliberately outside
-# TestHooks' `#if`, so they are present in a clean build too, and the build
-# define itself leaves no string behind. So the bundle states the fact instead,
-# and the gate reads the plist rather than guessing from a binary.
-if [ "$TEST_HOOKS" = 0 ]; then
-    /usr/libexec/PlistBuddy -c "Delete :SyllivraTestHooks" \
-        "$APP/Contents/Info.plist" >/dev/null 2>&1 || true
-else
-    /usr/libexec/PlistBuddy -c "Add :SyllivraTestHooks bool true" \
-        "$APP/Contents/Info.plist" >/dev/null 2>&1 || true
 fi
 
 # Stamp the build so a bug report can name it.
@@ -350,27 +313,12 @@ PLIST_EXEC=$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$APP/Conten
     exit 1
 }
 echo "launch smoke: --version passed"
-if [ "$TEST_HOOKS" = 0 ]; then
-    ./scripts/verify-release.sh "$APP"
-else
-    # An explicit --test-hooks build is for local QA only; release verification
-    # would (rightly) reject it, so check just the signature.
-    codesign --verify --deep --strict --verbose=2 "$APP" >/dev/null
-    echo "local build verification passed (TEST HOOKS ENABLED: not for distribution)"
-fi
+./scripts/verify-release.sh "$APP"
 echo "built: $APP"
 
 # Notarisation. Requires a Developer ID Application certificate and a stored
 # credential profile — create that yourself, once, so no secret ever passes
 # through this script:
-#   # Nothing with a test hook in it may be notarised. SYLLIVRA_AUTOSTART starts
-#   # system-audio capture with no window and no consent, so a hook surviving
-#   # into a signed, stapled build is the one mistake here that is a security
-#   # problem rather than an inconvenience.
-#   if strings "$APP/Contents/MacOS/Syllivra" | grep -q "SYLLIVRA_AUTOSTART"; then
-#       echo "FATAL: test hooks are compiled into this binary; refusing to notarise."
-#       exit 1
-#   fi
 #   xcrun notarytool store-credentials "saiity" \
 #         --apple-id <you@example.com> --team-id <TEAMID> --password <app-specific-password>
 if [ "$NOTARIZE" = 1 ]; then

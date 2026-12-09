@@ -15,7 +15,7 @@ import Testing
 /// Opt in — it needs the installed Nemotron tier and the MADLAD weights:
 ///
 ///   SYLLIVRA_E2E_DIR=/fixtures SYLLIVRA_E2E_SMOKE=1 swift test -c release \
-///     -Xswiftc -enable-testing -Xswiftc -DSYLLIVRA_TEST_HOOKS --filter E2E
+///     -Xswiftc -enable-testing --filter E2E
 @Suite("Caption end to end")
 struct CaptionEndToEndTests {
     private static var enabled: Bool {
@@ -99,12 +99,12 @@ struct CaptionEndToEndTests {
         // The real translation, on the real wording. `prepare` is also what
         // checks the weights are present, so reaching a translation at all is
         // the download check.
-        MADLADTranslator.metalLibraryRootOverride = URL(fileURLWithPath:
+        let metalLibraryRoot = URL(fileURLWithPath:
             ProcessInfo.processInfo.environment["SYLLIVRA_BENCHMARK_RESOURCE_ROOT"]
             ?? "\(FileManager.default.currentDirectoryPath)/.build/release/SyllivraTests.xctest/Contents/MacOS")
-        defer { MADLADTranslator.metalLibraryRootOverride = nil }
-        let translator = MADLADTranslator()
-        try #require(MADLADTranslator.isDownloaded() && MADLADTranslator.hasBundledMetalLibrary,
+        let translator = MADLADTranslator(metalLibraryRoot: metalLibraryRoot)
+        try #require(MADLADTranslator.isDownloaded()
+                     && TranslationPreflight.hasBundledMetalLibrary(resourceRoot: metalLibraryRoot),
                      "installed MADLAD weights and test-bundle Metal resources required; downloads disabled")
         try await translator.prepare(from: "en", to: "de") { _ in }
         let translated = try await translator.translate(text, from: "en", to: "de")

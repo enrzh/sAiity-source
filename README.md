@@ -120,16 +120,14 @@ The app is assembled as a signed bundle because macOS permissions are bound to t
 
     ./build-app.sh
     ./build-app.sh --install
-    ./build-app.sh --test-hooks
     ./build-app.sh --notarize
 
-| Command | Test hooks | Signature | For |
-| --- | --- | --- | --- |
-| `./build-app.sh` | compiled out | Developer ID if available, else Apple Development, else ad-hoc | local builds, CI verification |
-| `./build-app.sh --test-hooks` | compiled in (stamped in Info.plist) | same | local QA that needs the environment hooks; never distribute |
-| `./build-app.sh --notarize` | compiled out (refuses `--test-hooks`) | requires Developer ID and a stored notarytool profile | a release |
+| Command | Signature | For |
+| --- | --- | --- |
+| `./build-app.sh` | Developer ID if available, else Apple Development, else ad-hoc | local builds, CI verification |
+| `./build-app.sh --notarize` | requires Developer ID and a stored notarytool profile | a release |
 
-`--install` copies the built app to `/Applications`. `scripts/verify-release.sh [app] [version]` rejects a bundle that contains the test hooks and checks version stamp, bundled Metal library and signature; it does not prove notarization.
+`--install` copies the built app to `/Applications`. `scripts/verify-release.sh [app] [version]` rejects a bundle whose executable contains test-only code and checks version stamp, bundled Metal library and signature; it does not prove notarization.
 
 To check that a bundle really launches (real `NSApplication`, real `AppDelegate`, one run-loop turn, a window the window server agrees exists):
 
@@ -139,10 +137,10 @@ It exits 0 on success, 1 if a check failed and 70 if the launch never finished. 
 
 Tests:
 
-    DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}" xcrun swift test -c release -Xswiftc -enable-testing -Xswiftc -DSYLLIVRA_TEST_HOOKS
+    DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}" xcrun swift test -c release -Xswiftc -enable-testing
     python3 Tests/benchmark_evidence_test.py
 
-This is the command CI runs (`.github/workflows/macos.yml`), followed by a hook-free build, `--selftest`, `scripts/verify-release.sh` and `scripts/caption-matrix.sh --check-only`. Tests that load real models are opt-in and skipped by default, for example `SYLLIVRA_MADLAD_SMOKE=1 … --filter MADLADRealModelTests` (needs MADLAD installed and the Metal library, see Troubleshooting).
+This is the command CI runs (`.github/workflows/macos.yml`), followed by an app build, `--selftest`, `scripts/verify-release.sh` and `scripts/caption-matrix.sh --check-only`. Tests that load real models are opt-in and skipped by default, for example `SYLLIVRA_MADLAD_SMOKE=1 … --filter MADLADRealModelTests` (needs MADLAD installed and the Metal library, see Troubleshooting).
 
 `scripts/release.sh <version>` builds, notarizes, verifies, runs `--selftest` and writes the signed Sparkle appcast entry; it requires a clean working tree. `scripts/make-dmg.sh` and `scripts/make-local-dmg.sh` build the disk image.
 

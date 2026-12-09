@@ -117,132 +117,21 @@ enum CaptionLatencyCopy {
 public enum Diagnostics {
     public static let changed = Notification.Name("syllivraDiagnosticsChanged")
 
-    private static let failureKey = "saiityRecentRuntimeFailures"
-    private static let timingKey = "saiityRecentRuntimeTimings"
-    private static let historyLimit = 20
+    static let historyLimit = RuntimeHistory.historyLimit
 
-    /// These events arrive per caption final, per translation, and per ASR
-    /// metric sample — several per second during a busy session. Persisting and
-    /// broadcasting on every one of them was the cost of a purely
-    /// display-oriented feature: a synchronous UserDefaults round trip on the
-    /// main actor, plus a notification that rebuilt the settings performance
-    /// section. History is now held in memory, persisted on a coalescing timer,
-    /// and the UI is woken at most once per second.
-    private static let flushInterval: TimeInterval = 1.0
+    /// The app's runtime history, persisted in `UserDefaults.standard`.
+    static let standardHistory = RuntimeHistory(defaults: .standard)
 
-    private static var failuresLoaded = false
-    private static var timingsLoaded = false
-    private static var failureStore: [DiagnosticsRuntimeFailure] = []
-    private static var timingStore: [DiagnosticsRuntimeTiming] = []
-    private static var flushTask: Task<Void, Never>?
-    private static var notifyTask: Task<Void, Never>?
+    /// A history for work inside one task tree, in place of `standardHistory`
+    /// (task-local and read-only; nil in the app itself).
+    @TaskLocal static var scopedHistory: RuntimeHistory?
 
-    private static var runtimeDefaults: UserDefaults {
-#if SYLLIVRA_TEST_HOOKS
-        if let runtimeDefaultsForTests { return runtimeDefaultsForTests }
-#endif
-        return .standard
-    }
+    /// The history in effect.
+    static var history: RuntimeHistory { scopedHistory ?? standardHistory }
 
-    private static func read<T: Decodable>(_ type: T.Type, key: String) -> [T] {
-        guard let data = runtimeDefaults.data(forKey: key),
-              let values = try? JSONDecoder().decode([T].self, from: data) else {
-            return []
-        }
-        return values
-    }
-
-    private static func write<T: Encodable>(_ values: [T], key: String) {
-        guard let data = try? JSONEncoder().encode(values) else { return }
-        runtimeDefaults.set(data, forKey: key)
-    }
-
-    /// Seed the in-memory history from disk on first touch of this run, so a
-    /// restart still shows the previous session's tail. The append paths must go
-    /// through this before writing, or a first event of the run would land in an
-    /// empty array and silently discard everything that was persisted.
-    private static func loadFailures() {
-        guard !failuresLoaded else { return }
-        failureStore = read(DiagnosticsRuntimeFailure.self, key: failureKey)
-        failuresLoaded = true
-    }
-
-    private static func loadTimings() {
-        guard !timingsLoaded else { return }
-        timingStore = read(DiagnosticsRuntimeTiming.self, key: timingKey)
-        timingsLoaded = true
-    }
-
-    private static var storedFailures: [DiagnosticsRuntimeFailure] {
-        loadFailures()
-        return failureStore
-    }
-
-    private static var storedTimings: [DiagnosticsRuntimeTiming] {
-        loadTimings()
-        return timingStore
-    }
-
-    /// Persist and notify at most once per `flushInterval`, so a burst of
-    /// events costs one write and one settings rebuild rather than one each.
-    /// The last event in a burst still reaches disk and the UI, so nothing is
-    /// lost — it is only delayed by at most one interval.
-    private static func scheduleFlushAndNotify() {
-        if flushTask == nil {
-            flushTask = Task { @MainActor in
-                try? await Task.sleep(for: .seconds(Diagnostics.flushInterval))
-                guard !Task.isCancelled else { return }
-                Diagnostics.flush()
-            }
-        }
-        if notifyTask == nil {
-            notifyTask = Task { @MainActor in
-                try? await Task.sleep(for: .seconds(Diagnostics.flushInterval))
-                guard !Task.isCancelled else { return }
-                Diagnostics.announce()
-            }
-        }
-    }
-
-    private static func flush() {
-        flushTask?.cancel()
-        flushTask = nil
-        guard failuresLoaded || timingsLoaded else { return }
-        if failuresLoaded {
-            // Trim on the way out as well as on the way in: this is the only
-            // place the persisted array shrinks, and a file that only ever
-            // grew would carry whatever was there when the limit was raised.
-            if failureStore.count > historyLimit {
-                failureStore.removeFirst(failureStore.count - historyLimit)
-            }
-            write(failureStore, key: failureKey)
-        }
-        if timingsLoaded {
-            if timingStore.count > historyLimit {
-                timingStore.removeFirst(timingStore.count - historyLimit)
-            }
-            write(timingStore, key: timingKey)
-        }
-    }
-
-    private static func announce() {
-        notifyTask?.cancel()
-        notifyTask = nil
-        NotificationCenter.default.post(name: changed, object: nil)
-    }
-
-    /// Newest-first, and already bounded to `historyLimit`. The cap is applied
-    /// on read as well as on write: the in-memory buffer is deliberately
-    /// allowed to run past the limit between flushes, so a reader that skipped
-    /// the suffix would see a history the settings page and the report do not
-    /// agree about.
-    public static var recentFailures: [DiagnosticsRuntimeFailure] {
-        Array(storedFailures.suffix(historyLimit).reversed())
-    }
-
-    public static var recentTimings: [DiagnosticsRuntimeTiming] {
-        Array(storedTimings.suffix(historyLimit).reversed())
-    }
+    /// Newest-first, and already bounded to `historyLimit`.
+    public static var recentFailures: [DiagnosticsRuntimeFailure] { history.recentFailures }
+    public static var recentTimings: [DiagnosticsRuntimeTiming] { history.recentTimings }
 
     public static var recentTimingSummaries: [DiagnosticsTimingSummary] {
         DiagnosticsTimingSummarizer.summarize(recentTimings)
@@ -251,18 +140,7 @@ public enum Diagnostics {
     public static var latestFailure: DiagnosticsRuntimeFailure? { recentFailures.first }
 
     public static func recordFailure(operation: String, reason: String) {
-        let operation = DiagnosticsRedactor.redact(operation)
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        let reason = DiagnosticsRedactor.redact(reason)
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !operation.isEmpty, !reason.isEmpty else { return }
-        loadFailures()
-        failureStore.append(.init(date: Date(), operation: operation, reason: reason))
-        if failureStore.count > historyLimit * 2 {
-            failureStore.removeFirst(failureStore.count - historyLimit)
-        }
-        NSLog("Syllivra runtime failure: %@ — %@", operation, reason)
-        scheduleFlushAndNotify()
+        history.recordFailure(operation: operation, reason: reason)
     }
 
     public static func recordTiming(operation: String, seconds: Double, cold: Bool? = nil,
@@ -275,12 +153,7 @@ public enum Diagnostics {
             observer(timing)
             return
         }
-        loadTimings()
-        timingStore.append(timing)
-        if timingStore.count > historyLimit * 2 {
-            timingStore.removeFirst(timingStore.count - historyLimit)
-        }
-        scheduleFlushAndNotify()
+        history.append(timing)
     }
 
     /// Persist immediately, without broadcasting. Called before producing a
@@ -289,63 +162,8 @@ public enum Diagnostics {
     /// does not post `changed`: a report is a read, and waking the views that
     /// are about to be read from would be churn.
     public static func flushNow() {
-        flush()
+        history.flush()
     }
-
-#if SYLLIVRA_TEST_HOOKS
-    private static var runtimeDefaultsForTests: UserDefaults?
-
-    /// Synchronous scope: original tasks cannot resume while a test domain is installed.
-    public static func withRuntimeHistoryForTests(defaults: UserDefaults,
-                                                  _ body: () throws -> Void) rethrows {
-        let previous = (runtimeDefaultsForTests, failuresLoaded, timingsLoaded,
-                        failureStore, timingStore, flushTask, notifyTask)
-        runtimeDefaultsForTests = defaults
-        failuresLoaded = true
-        timingsLoaded = true
-        failureStore = []
-        timingStore = []
-        flushTask = nil
-        notifyTask = nil
-        defer {
-            flushTask?.cancel()
-            notifyTask?.cancel()
-            (runtimeDefaultsForTests, failuresLoaded, timingsLoaded,
-             failureStore, timingStore, flushTask, notifyTask) = previous
-        }
-        try body()
-    }
-
-    public static func clearRuntimeHistoryForTests() {
-        // Clearing a test history must never fall through to the live defaults domain.
-        guard let defaults = runtimeDefaultsForTests else { return }
-        flushTask?.cancel()
-        notifyTask?.cancel()
-        flushTask = nil
-        notifyTask = nil
-        failureStore = []
-        timingStore = []
-        failuresLoaded = true
-        timingsLoaded = true
-        defaults.removeObject(forKey: failureKey)
-        defaults.removeObject(forKey: timingKey)
-        NotificationCenter.default.post(name: changed, object: nil)
-    }
-
-    /// Drop the in-memory cache without touching what is on disk, so a test can
-    /// exercise the path a fresh launch takes. Without this the history can only
-    /// ever be observed through the buffer the current process built.
-    public static func dropRuntimeHistoryCacheForTests() {
-        flushTask?.cancel()
-        notifyTask?.cancel()
-        flushTask = nil
-        notifyTask = nil
-        failureStore = []
-        timingStore = []
-        failuresLoaded = false
-        timingsLoaded = false
-    }
-#endif
 
     /// Formats synthetic or already-captured history without reading app state.
     static func runtimeHistoryReport(failures: [DiagnosticsRuntimeFailure],
@@ -461,5 +279,160 @@ extension Diagnostics {
     nonisolated static func elapsedSeconds(since start: ContinuousClock.Instant) -> Double {
         let elapsed = start.duration(to: .now).components
         return Double(elapsed.seconds) + Double(elapsed.attoseconds) / 1e18
+    }
+}
+
+/// The recent failures and timings the Settings performance section and the
+/// diagnostics report show: held in memory, persisted to `defaults`.
+@MainActor
+final class RuntimeHistory {
+    let defaults: UserDefaults
+
+    init(defaults: UserDefaults) {
+        self.defaults = defaults
+    }
+
+    private let failureKey = "saiityRecentRuntimeFailures"
+    private let timingKey = "saiityRecentRuntimeTimings"
+    static let historyLimit = 20
+
+    /// These events arrive per caption final, per translation, and per ASR
+    /// metric sample — several per second during a busy session. Persisting and
+    /// broadcasting on every one of them was the cost of a purely
+    /// display-oriented feature: a synchronous UserDefaults round trip on the
+    /// main actor, plus a notification that rebuilt the settings performance
+    /// section. History is now held in memory, persisted on a coalescing timer,
+    /// and the UI is woken at most once per second.
+    private static let flushInterval: TimeInterval = 1.0
+
+    private var failuresLoaded = false
+    private var timingsLoaded = false
+    private var failureStore: [DiagnosticsRuntimeFailure] = []
+    private var timingStore: [DiagnosticsRuntimeTiming] = []
+    private var flushTask: Task<Void, Never>?
+    private var notifyTask: Task<Void, Never>?
+
+    private func read<T: Decodable>(_ type: T.Type, key: String) -> [T] {
+        guard let data = defaults.data(forKey: key),
+              let values = try? JSONDecoder().decode([T].self, from: data) else {
+            return []
+        }
+        return values
+    }
+
+    private func write<T: Encodable>(_ values: [T], key: String) {
+        guard let data = try? JSONEncoder().encode(values) else { return }
+        defaults.set(data, forKey: key)
+    }
+
+    /// Seed the in-memory history from disk on first touch of this run, so a
+    /// restart still shows the previous session's tail. The append paths must go
+    /// through this before writing, or a first event of the run would land in an
+    /// empty array and silently discard everything that was persisted.
+    private func loadFailures() {
+        guard !failuresLoaded else { return }
+        failureStore = read(DiagnosticsRuntimeFailure.self, key: failureKey)
+        failuresLoaded = true
+    }
+
+    private func loadTimings() {
+        guard !timingsLoaded else { return }
+        timingStore = read(DiagnosticsRuntimeTiming.self, key: timingKey)
+        timingsLoaded = true
+    }
+
+    private var storedFailures: [DiagnosticsRuntimeFailure] {
+        loadFailures()
+        return failureStore
+    }
+
+    private var storedTimings: [DiagnosticsRuntimeTiming] {
+        loadTimings()
+        return timingStore
+    }
+
+    /// Persist and notify at most once per `flushInterval`, so a burst of
+    /// events costs one write and one settings rebuild rather than one each.
+    /// The last event in a burst still reaches disk and the UI, so nothing is
+    /// lost — it is only delayed by at most one interval.
+    private func scheduleFlushAndNotify() {
+        if flushTask == nil {
+            flushTask = Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .seconds(Self.flushInterval))
+                guard !Task.isCancelled else { return }
+                self?.flush()
+            }
+        }
+        if notifyTask == nil {
+            notifyTask = Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .seconds(Self.flushInterval))
+                guard !Task.isCancelled else { return }
+                self?.announce()
+            }
+        }
+    }
+
+    func flush() {
+        flushTask?.cancel()
+        flushTask = nil
+        guard failuresLoaded || timingsLoaded else { return }
+        if failuresLoaded {
+            // Trim on the way out as well as on the way in: this is the only
+            // place the persisted array shrinks, and a file that only ever
+            // grew would carry whatever was there when the limit was raised.
+            if failureStore.count > Self.historyLimit {
+                failureStore.removeFirst(failureStore.count - Self.historyLimit)
+            }
+            write(failureStore, key: failureKey)
+        }
+        if timingsLoaded {
+            if timingStore.count > Self.historyLimit {
+                timingStore.removeFirst(timingStore.count - Self.historyLimit)
+            }
+            write(timingStore, key: timingKey)
+        }
+    }
+
+    private func announce() {
+        notifyTask?.cancel()
+        notifyTask = nil
+        NotificationCenter.default.post(name: Diagnostics.changed, object: nil)
+    }
+
+    /// Newest-first, and already bounded to `historyLimit`. The cap is applied
+    /// on read as well as on write: the in-memory buffer is deliberately
+    /// allowed to run past the limit between flushes, so a reader that skipped
+    /// the suffix would see a history the settings page and the report do not
+    /// agree about.
+    var recentFailures: [DiagnosticsRuntimeFailure] {
+        Array(storedFailures.suffix(Self.historyLimit).reversed())
+    }
+
+    var recentTimings: [DiagnosticsRuntimeTiming] {
+        Array(storedTimings.suffix(Self.historyLimit).reversed())
+    }
+
+    func recordFailure(operation: String, reason: String) {
+        let operation = DiagnosticsRedactor.redact(operation)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let reason = DiagnosticsRedactor.redact(reason)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !operation.isEmpty, !reason.isEmpty else { return }
+        loadFailures()
+        failureStore.append(.init(date: Date(), operation: operation, reason: reason))
+        if failureStore.count > Self.historyLimit * 2 {
+            failureStore.removeFirst(failureStore.count - Self.historyLimit)
+        }
+        NSLog("Syllivra runtime failure: %@ — %@", operation, reason)
+        scheduleFlushAndNotify()
+    }
+
+    func append(_ timing: DiagnosticsRuntimeTiming) {
+        loadTimings()
+        timingStore.append(timing)
+        if timingStore.count > Self.historyLimit * 2 {
+            timingStore.removeFirst(timingStore.count - Self.historyLimit)
+        }
+        scheduleFlushAndNotify()
     }
 }

@@ -13,9 +13,8 @@ final class CaptionSessionResources {
     var startTask: Task<Void, Never>?
     var gapTask: Task<Void, Never>?
 
-    #if SYLLIVRA_TEST_HOOKS
-    var onCaptureStoppedForTests: (() -> Void)?
-    #endif
+    /// Called once capture has been stopped and released.
+    var onCaptureStopped: (() -> Void)?
 
     init(makeBackend: @escaping () -> TranscriptionBackend) {
         pool = ASRBackendPool(makeBackend: makeBackend)
@@ -26,9 +25,7 @@ final class CaptionSessionResources {
         gapTask?.cancel()
         gapTask = nil
         await capture.stop()
-        #if SYLLIVRA_TEST_HOOKS
-        onCaptureStoppedForTests?()
-        #endif
+        onCaptureStopped?()
     }
 
     /// Does not await startTask: failed startup calls this from inside that task.

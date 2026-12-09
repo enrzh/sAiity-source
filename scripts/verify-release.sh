@@ -29,30 +29,21 @@ find "$APP/Contents" -type f -name '*.metallib' -size +0c -print -quit | grep -q
     exit 1
 }
 
-# Test-only hooks, checked two ways because they can each be wrong.
+# No test-only code may ship. The app target has none: test seams are injected
+# through initialisers, and test helpers live in the test target. These markers
+# are what such code would leave in the executable if it came back.
 #
-# The plist says what the build *intended*, and the binary says what it
-# *contains*. A build without `SYLLIVRA_TEST_HOOKS` resolves `flag(...)` to a
-# constant `false`, so the optimizer drops the branch and the flag name with it —
-# which means the string really is a usable fingerprint, and really is absent
-# from a clean build.
-#
-# The grep used `grep -q`, and that silently inverted the check: `grep -q` exits on
-# the first match, `strings` then dies with SIGPIPE writing the rest of a 70 MB
-# binary, and `set -o pipefail` turns that into a non-zero pipeline status — so
-# the `if` took the else branch and printed "release verification passed" with the
-# hook sitting right there. A gate that fails open is worse than no gate. `grep -c`
-# reads the whole stream and cannot be killed early, so the status is grep's.
-HOOKS=$(/usr/libexec/PlistBuddy -c "Print :SyllivraTestHooks" "$PLIST" 2>/dev/null || echo "")
-if [ "$HOOKS" = "true" ]; then
-    echo "FATAL: this bundle was built with the test-only hooks." >&2
-    echo "       SYLLIVRA_AUTOSTART starts system-audio capture with no consent." >&2
-    echo "       build-app.sh only compiles it in when given --test-hooks." >&2
+# `grep -c`, not `grep -q`: `grep -q` exits on the first match, `strings` then
+# dies with SIGPIPE writing the rest of a 70 MB binary, and `set -o pipefail`
+# turns that into a non-zero pipeline status — so the `if` took the else branch
+# and printed "release verification passed" with the hook sitting right there.
+# `grep -c` reads the whole stream and cannot be killed early.
+if [ "$(strings "$binary" | grep -cE 'ForTests|SYLLIVRA_TEST_HOOKS|SYLLIVRA_AUTOSTART' || true)" != "0" ]; then
+    echo "FATAL: test-only code is present in the release executable." >&2
     exit 1
 fi
-if [ "$(strings "$binary" | grep -cE 'SYLLIVRA_AUTOSTART' || true)" != "0" ]; then
-    echo "FATAL: SYLLIVRA_AUTOSTART is present in the release executable." >&2
-    echo "       The plist does not claim a hook build, so the two disagree." >&2
+if [ -n "$(/usr/libexec/PlistBuddy -c "Print :SyllivraTestHooks" "$PLIST" 2>/dev/null || true)" ]; then
+    echo "FATAL: this bundle is stamped as a test-hook build." >&2
     exit 1
 fi
 

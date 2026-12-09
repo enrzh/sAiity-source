@@ -8,9 +8,9 @@ import AppKit
 /// existing styles and accessibility settings.
 @MainActor
 final class BubbleSurfaceView: NSView {
-    private let content: NSView
+    let content: NSView
     private let visual = NSVisualEffectView()
-    private let liquid = NSGlassEffectView()
+    let liquid = NSGlassEffectView()
     private(set) var renderedStyle = CaptionStyle.regularGlass
 
     init(contentView: NSView) {
@@ -89,17 +89,4 @@ final class BubbleSurfaceView: NSView {
         liquid.isHidden = true
     }
 
-#if SYLLIVRA_TEST_HOOKS
-    var usesLiquidGlassForTests: Bool { !liquid.isHidden }
-    var contentAttachedForTests: Bool {
-        guard content.frame.width > 0, content.frame.height > 0 else { return false }
-        var view: NSView? = content
-        while let current = view {
-            if current.isHidden { return false }
-            if current === self { return true }
-            view = current.superview
-        }
-        return false
-    }
-#endif
 }

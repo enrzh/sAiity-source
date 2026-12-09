@@ -100,7 +100,7 @@ skip_build=0
 if [ "${SYLLIVRA_CAPTION_BENCHMARK_TRANSLATION:-off}" = "madlad" ]; then
     # Use the test build mode once, then preserve the staged resources. Switching
     # from swift build --build-tests to swift test rebuilds dependencies on Xcode 27.
-    xcrun swift test -c release -Xswiftc -enable-testing -Xswiftc -DSYLLIVRA_TEST_HOOKS --list-tests >/dev/null
+    xcrun swift test -c release -Xswiftc -enable-testing --list-tests >/dev/null
     scripts/stage-mlx-metallib.sh
     export SYLLIVRA_BENCHMARK_RESOURCE_ROOT="$PWD/.build/release/SyllivraTests.xctest/Contents/MacOS"
     skip_build=1
@@ -126,10 +126,10 @@ meta="$REPORT_DIR/caption-matrix-$stamp.meta"
 
 run_caption_tests() {
     if [ "$skip_build" = 1 ]; then
-        xcrun swift test -c release -Xswiftc -enable-testing -Xswiftc -DSYLLIVRA_TEST_HOOKS \
+        xcrun swift test -c release -Xswiftc -enable-testing \
             --skip-build --filter CaptionASRPerformanceTests
     else
-        xcrun swift test -c release -Xswiftc -enable-testing -Xswiftc -DSYLLIVRA_TEST_HOOKS \
+        xcrun swift test -c release -Xswiftc -enable-testing \
             --filter CaptionASRPerformanceTests
     fi
 }

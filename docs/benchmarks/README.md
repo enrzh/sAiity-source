@@ -196,7 +196,7 @@ published result in this repository.
 ```sh
 SYLLIVRA_SPEAKER_BENCHMARK_DIR=/absolute/speaker-fixtures \
 DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer \
-xcrun swift test -c release -Xswiftc -enable-testing -Xswiftc -DSYLLIVRA_TEST_HOOKS \
+xcrun swift test -c release -Xswiftc -enable-testing \
   --filter CaptionSpeakerTests.installedModel
 ```
 

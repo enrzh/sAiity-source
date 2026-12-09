@@ -25,7 +25,7 @@ protocol TranslationCoordinatorHost: AnyObject {
 final class TranslationCoordinator {
     weak var host: (any TranslationCoordinatorHost)?
 
-    private let runtime = TranslationRuntime()
+    let runtime = TranslationRuntime()
     /// The one gate every native translation call passes through, including
     /// re-translating a saved transcript, which runs with no caption session.
     /// MADLAD's Metal runtime is not safe to overlap.
@@ -671,35 +671,4 @@ final class TranslationCoordinator {
         sentenceTargets[idx] = target
         return (translation, target)
     }
-
-    #if SYLLIVRA_TEST_HOOKS
-    var quarantineForTests: Bool {
-        get { runtime.quarantined }
-        set { runtime.quarantined = newValue }
-    }
-    var readyForTests: Bool { runtime.ready }
-    var evictionScheduledForTests: Bool { runtime.idleEviction.isScheduledForTests }
-
-    func prepareForTests(_ translator: any Translating, target: String) async -> Bool {
-        runtime.active = translator
-        return await prepareTranslatorIfNeeded(requestedTarget: target, allowWithoutCaptions: true,
-                                               sourceLanguage: "en")
-    }
-
-    func configureForTests(_ translator: any Translating, target: String) {
-        runtime.active = translator
-        runtime.ready = true
-        translateTo = target
-    }
-
-    func armEvictionForTests(after delay: Duration) {
-        runtime.ready = true
-        runtime.idleEviction.schedule(
-            after: delay,
-            shouldEvict: { [weak self] in self?.runtime.ready ?? false },
-            evict: { [weak self] in
-                await self?.unloadTranslator(reason: "test idle grace period")
-            })
-    }
-    #endif
 }

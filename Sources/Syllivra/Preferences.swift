@@ -26,19 +26,14 @@ final class Preferences: @unchecked Sendable {
     /// The app's own preferences, in `UserDefaults.standard`.
     static let standard = Preferences()
 
-    #if SYLLIVRA_TEST_HOOKS
-    /// Lets a test run against a private suite without touching the user's
-    /// real domain. Task-local, so parallel tests cannot see each other's.
-    @TaskLocal static var overrideForTests: Preferences?
-    #endif
+    /// Preferences for work inside one task tree, in place of `standard`.
+    /// Task-local and read-only: a caller scopes it with `$scoped.withValue`,
+    /// and nothing outside that scope can see or change it. Nil everywhere in
+    /// the app itself.
+    @TaskLocal static var scoped: Preferences?
 
-    /// The preferences in effect: `standard`, unless a test installed its own.
-    static var shared: Preferences {
-        #if SYLLIVRA_TEST_HOOKS
-        if let overrideForTests { return overrideForTests }
-        #endif
-        return standard
-    }
+    /// The preferences in effect: `standard`, unless the task scoped its own.
+    static var shared: Preferences { scoped ?? standard }
 
     /// Key names, exactly as stored. Changing one loses that setting for
     /// every existing user.

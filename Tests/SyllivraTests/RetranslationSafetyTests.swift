@@ -150,8 +150,7 @@ extension SavedTranscriptOperationTests {
             #expect(held.entered)
 
             let translator = FakeTranslator()
-            let retranslator = Retranslator(gate: gate)
-            retranslator.engineOverrideForTests = translator
+            let retranslator = Retranslator(gate: gate, engine: .fixed(translator))
             let notes = Notes()
             let finished = Task {
                 await finish(retranslator, session: session, target: "de", notes: notes)
@@ -193,8 +192,7 @@ extension SavedTranscriptOperationTests {
                 started.fire()
                 await blocked.wait()
             }
-            let retranslator = Retranslator(gate: gate)
-            retranslator.engineOverrideForTests = translator
+            let retranslator = Retranslator(gate: gate, engine: .fixed(translator))
             let finished = Task { await finish(retranslator, session: first, target: "de") }
             await settle { started.fired }
             #expect(started.fired, "the first line never reached the translator")
@@ -202,8 +200,7 @@ extension SavedTranscriptOperationTests {
             // A second run, over a different transcript. It must not reach its own
             // decoding while the first still holds the gate.
             let otherTranslator = FakeTranslator()
-            let other = Retranslator(gate: gate)
-            other.engineOverrideForTests = otherTranslator
+            let other = Retranslator(gate: gate, engine: .fixed(otherTranslator))
             let otherFinished = Task { await finish(other, session: second, target: "de") }
             await letTheSchedulerRun()
 
@@ -235,8 +232,7 @@ extension SavedTranscriptOperationTests {
             #expect(CaptionSession.shared.isRunning)
             #expect(CaptionSession.shared.isStopping)
             let translator = FakeTranslator()
-            let retranslator = Retranslator()
-            retranslator.engineOverrideForTests = translator
+            let retranslator = Retranslator(engine: .fixed(translator))
             let error = await finish(retranslator, session: session, target: "de")
             #expect(error == String(localized: "Stop the captions first — the translator is busy with the live session."))
             #expect(translator.prepareCalls == 0 && translator.translateCalls.isEmpty,
@@ -265,8 +261,7 @@ extension SavedTranscriptOperationTests {
                 started.fire()
                 try? await Task.sleep(for: .seconds(30))
             }
-            let retranslator = Retranslator(gate: TranslationInferenceGate())
-            retranslator.engineOverrideForTests = translator
+            let retranslator = Retranslator(gate: TranslationInferenceGate(), engine: .fixed(translator))
             let finished = Task { await finish(retranslator, session: session, target: "de") }
             await settle { started.fired }
             #expect(started.fired, "the run never reached the translator")
@@ -297,8 +292,7 @@ extension SavedTranscriptOperationTests {
             #expect(held.entered)
 
             let translator = FakeTranslator()
-            let retranslator = Retranslator(gate: gate)
-            retranslator.engineOverrideForTests = translator
+            let retranslator = Retranslator(gate: gate, engine: .fixed(translator))
             let notes = Notes()
             let finished = Task {
                 await finish(retranslator, session: session, target: "de", notes: notes)
@@ -334,8 +328,7 @@ extension SavedTranscriptOperationTests {
 
             let translator = FakeTranslator()
             translator.prepareError = Boom()
-            let retranslator = Retranslator(gate: TranslationInferenceGate())
-            retranslator.engineOverrideForTests = translator
+            let retranslator = Retranslator(gate: TranslationInferenceGate(), engine: .fixed(translator))
 
             let message = await finish(retranslator, session: session, target: "de")
 
@@ -371,8 +364,7 @@ extension SavedTranscriptOperationTests {
             let translator = FakeTranslator()
             translator.translateResult = { text in text == "two" ? nil : "[\(text)]" }
 
-            let retranslator = Retranslator(gate: TranslationInferenceGate())
-            retranslator.engineOverrideForTests = translator
+            let retranslator = Retranslator(gate: TranslationInferenceGate(), engine: .fixed(translator))
             let message = await finish(retranslator, session: session, target: "de")
 
             // Nil is routine: the run reports partial translation rather than
@@ -400,8 +392,7 @@ extension SavedTranscriptOperationTests {
                 return "[\(line)]"
             }
 
-            let retranslator = Retranslator(gate: TranslationInferenceGate())
-            retranslator.engineOverrideForTests = translator
+            let retranslator = Retranslator(gate: TranslationInferenceGate(), engine: .fixed(translator))
             let message = await finish(retranslator, session: session, target: "de")
 
             // A throw is a failure, not a decline, so the run stops rather than
@@ -425,8 +416,7 @@ extension SavedTranscriptOperationTests {
             let translator = FakeTranslator()
             let held = ManualGate()
             translator.beforeTranslate = { _ in await held.wait() }
-            let retranslator = Retranslator(gate: TranslationInferenceGate())
-            retranslator.engineOverrideForTests = translator
+            let retranslator = Retranslator(gate: TranslationInferenceGate(), engine: .fixed(translator))
             let run = Task { await finish(retranslator, session: session, target: "de") }
             await settle { held.entered }
             #expect(held.entered)
@@ -449,8 +439,7 @@ extension SavedTranscriptOperationTests {
             let translator = FakeTranslator()
             let held = ManualGate()
             translator.beforeTranslate = { _ in await held.wait() }
-            let retranslator = Retranslator(gate: TranslationInferenceGate())
-            retranslator.engineOverrideForTests = translator
+            let retranslator = Retranslator(gate: TranslationInferenceGate(), engine: .fixed(translator))
             let run = Task { await finish(retranslator, session: session, target: "de") }
             await settle { held.entered }
             #expect(held.entered)
@@ -492,8 +481,7 @@ extension SavedTranscriptOperationTests {
             #expect(TranscriptStore.segments(of: session).first?.text == "original",
                     "the stale same-size generation must really be cached")
             let translator = FakeTranslator()
-            let retranslator = Retranslator(gate: TranslationInferenceGate())
-            retranslator.engineOverrideForTests = translator
+            let retranslator = Retranslator(gate: TranslationInferenceGate(), engine: .fixed(translator))
             #expect(await finish(retranslator, session: session, target: "de") == nil)
             #expect(translator.translateCalls == ["modified"])
             #expect(TranscriptStore.segments(of: session).first?.text == "modified")
@@ -509,15 +497,13 @@ extension SavedTranscriptOperationTests {
             let firstEngine = FakeTranslator()
             firstEngine.beforeTranslate = { _ in await held.wait() }
             firstEngine.translateResult = { _ in "first translation" }
-            let first = Retranslator(gate: gate)
-            first.engineOverrideForTests = firstEngine
+            let first = Retranslator(gate: gate, engine: .fixed(firstEngine))
             let firstRun = Task { await finish(first, session: session, target: "de") }
             await settle { held.entered }
             #expect(held.entered)
             let secondEngine = FakeTranslator()
             secondEngine.translateResult = { _ in "second translation" }
-            let second = Retranslator(gate: gate)
-            second.engineOverrideForTests = secondEngine
+            let second = Retranslator(gate: gate, engine: .fixed(secondEngine))
             let notes = Notes()
             let secondRun = Task { await finish(second, session: session, target: "fr", notes: notes) }
             await settle { notes.count > 0 }
@@ -560,7 +546,6 @@ extension SavedTranscriptOperationTests {
     func retentionChecksFinalAdmission() async throws {
         try await TranscriptTestLibrary.withTemporaryDirectory { root in try await withIsolatedPreferences { _ in
             defer {
-                TranscriptRetention.afterListingForTests = nil
                 if CaptionSession.shared.isRetranslating { CaptionSession.shared.endRetranslation() }
             }
             TranscriptRetention.days = 7
@@ -569,12 +554,12 @@ extension SavedTranscriptOperationTests {
             let file = old.url.appendingPathComponent("segments.jsonl")
             let original = try Data(contentsOf: file)
             #expect(TranscriptStore.sessionsDir == root)
-            TranscriptRetention.afterListingForTests = { CaptionSession.shared.beginRetranslation() }
-            let protected = await TranscriptRetention.sweep()
+            let protected = await TranscriptRetention.sweep(afterListing: {
+                CaptionSession.shared.beginRetranslation()
+            })
             #expect(protected.deleted == 0 && protected.failed == 0)
             #expect(try Data(contentsOf: file) == original)
             CaptionSession.shared.endRetranslation()
-            TranscriptRetention.afterListingForTests = nil
             let idle = await TranscriptRetention.sweep()
             #expect(idle.deleted == 1 && idle.failed == 0)
             #expect(!FileManager.default.fileExists(atPath: old.url.path))
@@ -589,9 +574,8 @@ extension SavedTranscriptOperationTests {
             let original = try Data(contentsOf: file)
             let held = ManualGate()
             let translator = FakeTranslator()
-            let retranslator = Retranslator(gate: TranslationInferenceGate())
-            retranslator.engineOverrideForTests = translator
-            retranslator.beforeSnapshotReadForTests = { await held.wait() }
+            let retranslator = Retranslator(gate: TranslationInferenceGate(), engine: .fixed(translator),
+                                 beforeSnapshotRead: { await held.wait() })
             let run = Task { await finish(retranslator, session: session, target: "de") }
             await settle { held.entered }
             #expect(held.entered)

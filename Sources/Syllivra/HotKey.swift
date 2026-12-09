@@ -139,7 +139,7 @@ final class HotKeyCenter {
     private var refs: [Action: EventHotKeyRef] = [:]
     private var handlers: [Action: () -> Void] = [:]
     private var installed = false
-    private var suspended = false
+    private(set) var suspended = false
 
     /// Persisted shortcut for an action, falling back to its default. A stored
     /// empty value means the user deliberately cleared it.
@@ -187,9 +187,6 @@ final class HotKeyCenter {
     }
 
 
-    #if SYLLIVRA_TEST_HOOKS
-    var isSuspendedForTests: Bool { suspended }
-    #endif
 
     func setSuspended(_ value: Bool) {
         guard suspended != value else { return }

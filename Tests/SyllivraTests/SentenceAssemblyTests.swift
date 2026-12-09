@@ -126,7 +126,7 @@ extension SavedTranscriptOperationTests {
                     }
                     try #require(startupContinuation != nil)
                     var captureStopped = false
-                    app.resources.onCaptureStoppedForTests = { captureStopped = true }
+                    app.resources.onCaptureStopped = { captureStopped = true }
                     var stopped = false
                     let stopping = Task { await app.stopAsync(); stopped = true }
                     let stopDeadline = ContinuousClock.now + .seconds(2)

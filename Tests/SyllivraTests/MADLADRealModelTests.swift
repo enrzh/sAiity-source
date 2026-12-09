@@ -6,7 +6,7 @@ import Testing
 /// Real-MADLAD checks, opt-in because they need the 1.86 GB weights.
 ///
 ///   SYLLIVRA_MADLAD_SMOKE=1 swift test -c release -Xswiftc -enable-testing \
-///     -Xswiftc -DSYLLIVRA_TEST_HOOKS --filter MADLADRealModelTests
+///     --filter MADLADRealModelTests
 @Suite struct MADLADRealModelTests {
     private static let enabled =
         ProcessInfo.processInfo.environment["SYLLIVRA_MADLAD_SMOKE"] == "1"
@@ -64,7 +64,7 @@ import Testing
     /// uncatchable abort into a catchable refusal, so working around it here
     /// would defeat the guard rather than test the feature:
     ///
-    ///   - `metalLibraryRootOverride` only satisfies the *check*. MLX does its
+    ///   - `metalLibraryRoot` only satisfies the *check*. MLX does its
     ///     own lookup afterwards, so inference still aborts.
     ///   - `SyllivraTests.xctest/Contents/MacOS/SyllivraTests` is not a runnable
     ///     executable ("exec format error"), so the xctest cannot be made the
@@ -78,9 +78,7 @@ import Testing
         #expect(MADLADTranslator.isDownloaded(), "run the download test first")
         try #require(FileManager.default.fileExists(atPath: Self.appResources.path),
                      "build/Syllivra.app is missing — run ./build-app.sh first")
-        MADLADTranslator.metalLibraryRootOverride = Self.appResources
-        defer { MADLADTranslator.metalLibraryRootOverride = nil }
-        let translator = MADLADTranslator()
+        let translator = MADLADTranslator(metalLibraryRoot: Self.appResources)
         try await translator.prepare(from: "en", to: "de") { _ in }
         defer { Task { await translator.stop() } }
 

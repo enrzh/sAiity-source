@@ -525,7 +525,7 @@ final class BubbleContentView: NSView {
 }
 
 /// A single original/translation pair in the scrollable subtitle history.
-private final class FlippedDocumentView: NSView {
+final class FlippedDocumentView: NSView {
     override var isFlipped: Bool { true }
 }
 
@@ -713,15 +713,15 @@ private final class CaptionRowView: NSView {
 ///   - level `.screenSaver` + `.fullScreenAuxiliary` — stays visible over
 ///     full-screen video instead of vanishing.
 final class OverlayWindow: NSPanel {
-    private let scrollView = NSScrollView()
+    let scrollView = NSScrollView()
     /// A plain document view is deliberate. NSStackView asks AppKit to infer
     /// the document height while rows are being inserted, which can re-enter
     /// layout during the first presentation on macOS 27. Rows are positioned
     /// explicitly instead, so the scroll view always has a real frame to draw.
-    private let historyStack = FlippedDocumentView()
+    let historyStack = FlippedDocumentView()
     private let host = BubbleContentView()
-    private lazy var surface = BubbleSurfaceView(contentView: host)
-    private var history = CaptionHistory()
+    private(set) lazy var surface = BubbleSurfaceView(contentView: host)
+    private(set) var history = CaptionHistory()
     private var rowViews: [Int: CaptionRowView] = [:]
 
     private var saveWork: DispatchWorkItem?
@@ -1013,18 +1013,19 @@ final class OverlayWindow: NSPanel {
     private var shrinkWork: DispatchWorkItem?
     private var allowShrink = false
     private var scrollToLatestPending = false
-    private var followsLatest = true
+    private(set) var followsLatest = true
     private var isAdjustingScroll = false
     private static let volatileRenderInterval: TimeInterval = 0.1
     private var renderWork: DispatchWorkItem?
     private var pendingRenderSentenceID: Int?
     private var lastRenderAt = Date.distantPast
     private var volatileSentenceID: Int?
-    #if SYLLIVRA_TEST_HOOKS
-    private var renderPassCount = 0
-    private var historyLayoutPassCount = 0
-    private var presentationRequestCount = 0
-    #endif
+    /// Work counters: how often the bubble re-rendered, re-laid out its
+    /// history and asked to be ordered in. Cheap, and the only evidence that
+    /// a caption update did not redo work it had no reason to.
+    private(set) var renderPassCount = 0
+    private(set) var historyLayoutPassCount = 0
+    private(set) var presentationRequestCount = 0
 
     /// Gated on an actual size change: glass costs more per resize than a
     /// visual-effect view, and captions update several times a second.
@@ -1148,7 +1149,7 @@ final class OverlayWindow: NSPanel {
     /// The system accessibility settings the style must defer to. A user who
     /// set Reduce Transparency system-wide has answered the glass question for
     /// every app; the bubble does not get to overrule that.
-    private var effectiveStyle: CaptionStyle {
+    var effectiveStyle: CaptionStyle {
         var st = preferences.captionStyle
         let a11y = NSWorkspace.shared
         if a11y.accessibilityDisplayShouldReduceTransparency,
@@ -1213,22 +1214,6 @@ final class OverlayWindow: NSPanel {
         sizeToFit(immediateShrink: true)
     }
 
-#if SYLLIVRA_TEST_HOOKS
-    var renderedBubbleStyleForTests: Int { surface.renderedStyle }
-    var usesLiquidGlassForTests: Bool { surface.usesLiquidGlassForTests }
-    var renderedStyleForTests: CaptionStyle { effectiveStyle }
-    var renderPassesForTests: Int { renderPassCount }
-    var historyLayoutPassesForTests: Int { historyLayoutPassCount }
-    var presentationRequestsForTests: Int { presentationRequestCount }
-    var followsLatestForTests: Bool { followsLatest }
-    var historyScrollOffsetForTests: CGFloat { scrollView.contentView.bounds.minY }
-    var historyEntriesForTests: [CaptionHistoryEntry] { history.entries }
-    var historyScrollMaximumForTests: CGFloat { max(0, historyStack.bounds.height - scrollView.contentView.bounds.height) }
-    func scrollHistoryForTests(to offset: CGFloat) {
-        scrollView.contentView.scroll(to: NSPoint(x: 0, y: offset))
-        historyScrollChanged()
-    }
-#endif
 
     /// Reveal an intentionally enabled bubble even before the first caption
     /// arrives. Keeping this separate from `presentIfNeeded` avoids showing an
@@ -1264,9 +1249,7 @@ final class OverlayWindow: NSPanel {
         if repaired != frame { setFrameInternal(repaired, display: false) }
         alphaValue = 1
         if !isVisible {
-            #if SYLLIVRA_TEST_HOOKS
             presentationRequestCount += 1
-            #endif
             orderFrontRegardless()
         }
     }
@@ -1412,9 +1395,7 @@ final class OverlayWindow: NSPanel {
     /// discover a scroll document's height during the same event that created
     /// the first subtitle bubble.
     private func layoutHistory() {
-        #if SYLLIVRA_TEST_HOOKS
         historyLayoutPassCount += 1
-        #endif
         let width = max(1, frame.width - Self.hPadding * 2)
         let st = effectiveStyle
         var y: CGFloat = 0
@@ -1444,7 +1425,7 @@ final class OverlayWindow: NSPanel {
         scrollView.reflectScrolledClipView(scrollView.contentView)
     }
 
-    @objc private func historyScrollChanged(_ notification: Notification? = nil) {
+    @objc func historyScrollChanged(_ notification: Notification? = nil) {
         guard !isAdjustingScroll else { return }
         let remaining = historyStack.bounds.height - scrollView.contentView.bounds.maxY
         followsLatest = remaining <= 8
@@ -1489,9 +1470,7 @@ final class OverlayWindow: NSPanel {
         }.first
         isAdjustingScroll = true
         defer { isAdjustingScroll = false }
-        #if SYLLIVRA_TEST_HOOKS
         renderPassCount += 1
-        #endif
         let visibleIDs = Set(history.entries.map(\.sentenceID))
         let staleRows = rowViews.filter { !visibleIDs.contains($0.key) }
         for (id, row) in staleRows {

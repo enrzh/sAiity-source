@@ -26,7 +26,7 @@ one.
   `SYLLIVRA_RELEASE_FIXTURES` and the installed Nemotron model; there is no skip
   switch.
 - CI (`.github/workflows/macos.yml`) runs the release Swift tests, the caption
-  quality gate and benchmark evidence Python tests (no models or audio), a build without test hooks, the signature check, `--selftest`,
+  quality gate and benchmark evidence Python tests (no models or audio), an app build, the signature check, `--selftest`,
   `scripts/verify-release.sh` and `scripts/caption-matrix.sh --check-only`.
 - Unit tests, `--selftest` and the signature checks do not establish recognition
   accuracy, device behaviour, installation or Sparkle updating. Everything those
@@ -84,7 +84,7 @@ The gates below name the behaviour that automated tests cannot show. Each is
 
 ## Signed-app and device observations
 
-Use a build without test hooks (the default `./build-app.sh`) for local
+Use a local build (`./build-app.sh`) for local
 checks and the notarized app from the actual release DMG for installation and
 update checks. Record the source revision, bundle version/build, macOS version,
 hardware, installed models and each outcome.

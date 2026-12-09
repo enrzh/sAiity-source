@@ -26,8 +26,15 @@ final class CaptionPipeline {
     /// The caption translator. See `TranslationCoordinator`.
     let translation = TranslationCoordinator()
 
-    init(overlay: OverlayWindow = OverlayWindow()) {
+    /// How a start checks and asks for Screen Recording. See `ScreenRecordingAccess`.
+    let screenRecording: ScreenRecordingAccess
+
+    init(overlay: OverlayWindow = OverlayWindow(),
+         makeBackend: @escaping () -> TranscriptionBackend = { SpeechModel.makeBackend() },
+         screenRecording: ScreenRecordingAccess = .system) {
         self.overlay = overlay
+        self.resources = CaptionSessionResources(makeBackend: makeBackend)
+        self.screenRecording = screenRecording
         recorder.onRecordingChanged = { [weak self] on in
             guard let self else { return }
             self.overlay.isRecording = on
@@ -40,7 +47,7 @@ final class CaptionPipeline {
     let overlay: OverlayWindow
     /// The recogniser stays warm between sessions and is leased while it is
     /// fed audio.
-    private(set) var resources = CaptionSessionResources(makeBackend: { SpeechModel.makeBackend() })
+    let resources: CaptionSessionResources
 
     /// The one thing to do about the last failed start, offered in the menu.
     enum StartFailureAction: Equatable {
@@ -163,7 +170,7 @@ final class CaptionPipeline {
         return true
     }
 
-    private(set) var state: CaptionSessionState = .idle {
+    var state: CaptionSessionState = .idle {
         didSet {
             guard state != oldValue else { return }
             // The Settings window gates model deletion on this, and the
@@ -185,14 +192,14 @@ final class CaptionPipeline {
     private(set) var statusLine = String(localized: "Captions off")
 
     private var showedAnyCaption = false
-    private var captionFirstTextLogged = false
-    private var captionFirstFinalLogged = false
-    private var captionWarmStart = false
+    var captionFirstTextLogged = false
+    var captionFirstFinalLogged = false
+    var captionWarmStart = false
     private var captionStartInstant: ContinuousClock.Instant?
-    private var captionCaptureStartedAt: ContinuousClock.Instant?
+    var captionCaptureStartedAt: ContinuousClock.Instant?
     private var clearCaptionInstant: ContinuousClock.Instant?
     /// Clauses assembled into the sentence on screen. See `SentenceAssembler`.
-    private(set) var sentence = SentenceAssembler()
+    var sentence = SentenceAssembler()
     /// Which sentence the translation on screen belongs to, so a stale one can
     /// be dimmed rather than cleared, and cleared only once it is two sentences
     /// behind. Nil when the row is empty.
@@ -211,13 +218,13 @@ final class CaptionPipeline {
 
     /// Bumped by start(), so an async result from the previous session cannot
     /// patch a line of this one that happens to share an index.
-    private var sessionGeneration = 0
+    private(set) var sessionGeneration = 0
 
     // Auto language detection. The detected language is always tracked,
     // because translation needs a real source language rather than whatever
     // locale happens to be selected.
     private var detector = LanguageDetector()
-    private var detectedLanguage: String?
+    var detectedLanguage: String?
     /// The PCM format the capture stream is currently converting into. If a
     /// language switch changes it, capture has to be restarted too or we would
     /// feed the new engine buffers in the old engine's format.
@@ -588,8 +595,8 @@ final class CaptionPipeline {
                 let prepareStarted = self.captionStartInstant ?? .now
                 // Before any download or model load: without Screen Recording
                 // they would all end in a capture that cannot start.
-                guard await ScreenRecordingPermission.probe() else {
-                    ScreenRecordingPermission.request()
+                guard await screenRecording.probe() else {
+                    screenRecording.request()
                     throw ScreenRecordingPermission.Missing()
                 }
                 try Task.checkCancellation()
@@ -773,7 +780,7 @@ final class CaptionPipeline {
     /// its converted queue has processed that same point before flushing. This
     /// removes the old fixed sleeps and keeps sentence boundaries stable when
     /// the model is faster or slower than the balanced tier.
-    private func commitAtSpeechGap(_ range: Range<Int>, generation: Int) async {
+    func commitAtSpeechGap(_ range: Range<Int>, generation: Int) async {
         guard state == .running, generation == sessionGeneration else { return }
         guard let backend = resources.backend else { return }
         let sampleRate = await backend.inputFormat?.sampleRate ?? 16_000
@@ -801,7 +808,7 @@ final class CaptionPipeline {
     /// "Listening", plus the spoken language once it is actually detected.
     /// Never the recogniser's locale hint: that is fixed and says nothing
     /// about the audio.
-    private func setListeningStatus() {
+    func setListeningStatus() {
         guard let code = detectedLanguage else {
             setStatus("Listening")
             return
@@ -948,7 +955,7 @@ final class CaptionPipeline {
         renderCaptionText(text, chunk: chunk)
     }
 
-    private func recordCaptionTimings(_ chunk: TranscriptChunk) {
+    func recordCaptionTimings(_ chunk: TranscriptChunk) {
         if let startedAt = recorder.sessionStartedAt {
             let elapsed = captionCaptureStartedAt.map { Diagnostics.elapsedSeconds(since: $0) }
                 ?? Date().timeIntervalSince(startedAt)
@@ -975,7 +982,7 @@ final class CaptionPipeline {
         }
     }
 
-    private func renderCaptionText(_ text: String, chunk: TranscriptChunk) {
+    func renderCaptionText(_ text: String, chunk: TranscriptChunk) {
         // The first words of a new sentence replace the last one on screen. The
         // translation under them belongs to the sentence that just left — but
         // clearing it here was wrong: recognition is faster than translation,
@@ -1155,38 +1162,6 @@ final class CaptionPipeline {
         recorder.record(chunk, index: idx, locale: srcCode, turn: turn,
                         translation: translationTask, target: target)
     }
-
-    #if SYLLIVRA_TEST_HOOKS
-    func detectLanguageForTests(_ code: String?) { detectedLanguage = code; setListeningStatus() }
-    func useCaptionBackendForTests(_ make: @escaping () -> TranscriptionBackend) {
-        resources = CaptionSessionResources(makeBackend: make)
-    }
-    func setCaptionStateForTests(_ value: CaptionSessionState) { state = value }
-    /// Seed a partial sentence the way a real chunk does.
-    func openSentenceForTests(_ parts: [String], words: [TimedWord] = []) {
-        sentence.seedForTests(parts, words: words)
-    }
-    func commitCaptionGapForTests(_ range: Range<Int>, backend: any TranscriptionBackend) async {
-        resources.backend = backend
-        await commitAtSpeechGap(range, generation: sessionGeneration)
-        resources.backend = nil
-    }
-    /// Feed a chunk past `render`'s empty/punctuation-only filter.
-    func renderCaptionForTests(_ chunk: TranscriptChunk) { renderCaptionText(chunk.text, chunk: chunk) }
-    /// Wait for accepted sentence translations, then take the bubble off screen.
-    func waitForCaptionTranslationsForTests() async {
-        await translation.waitForSentenceTranslations()
-        overlay.orderOut(nil)
-    }
-    func recordCaptionTimingForTests(warmStart: Bool) {
-        captionWarmStart = warmStart
-        captionFirstTextLogged = false
-        captionFirstFinalLogged = false
-        recorder.markSessionStartedForTests()
-        captionCaptureStartedAt = .now
-        recordCaptionTimings(TranscriptChunk(text: "Test.", isFinal: true, start: 0, end: 0.01))
-    }
-    #endif
 }
 
 extension CaptionPipeline: TranslationCoordinatorHost {

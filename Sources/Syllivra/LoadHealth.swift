@@ -42,18 +42,12 @@ enum LoadHealth {
         NotificationCenter.default.post(name: changed, object: nil)
     }
 
-    #if SYLLIVRA_TEST_HOOKS
-    /// Replaces the registry for the current task, so a test can bind a
-    /// failure to a synthetic asset in a temporary directory instead of the
-    /// user's real models.
-    @TaskLocal static var assetsForTests: [ModelAsset]?
-    #endif
+    /// The models failures may be bound to, in place of the registry, for
+    /// work inside one task tree (task-local, read-only; nil in the app).
+    @TaskLocal static var scopedCatalogue: [ModelAsset]?
 
     private static var catalogue: [ModelAsset] {
-        #if SYLLIVRA_TEST_HOOKS
-        if let assetsForTests { return assetsForTests }
-        #endif
-        return ModelRegistry.assets()
+        scopedCatalogue ?? ModelRegistry.assets()
     }
 
     static func clear(_ assetID: String) {

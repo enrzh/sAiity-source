@@ -432,19 +432,17 @@ struct CaptionASRPerformanceTests {
         let runs = try #require(configuration["runs"] as? Int)
         let target = ProcessInfo.processInfo.environment["SYLLIVRA_CAPTION_BENCHMARK_TARGET"] ?? "de"
         let translator: (any Translating)?
-        if ProcessInfo.processInfo.environment["SYLLIVRA_CAPTION_BENCHMARK_TRANSLATION"] == "madlad" {
-            MADLADTranslator.metalLibraryRootOverride = URL(fileURLWithPath:
-                ProcessInfo.processInfo.environment["SYLLIVRA_BENCHMARK_RESOURCE_ROOT"]
-                ?? "\(FileManager.default.currentDirectoryPath)/.build/release/SyllivraTests.xctest/Contents/MacOS")
-        }
-        defer { MADLADTranslator.metalLibraryRootOverride = nil }
         switch ProcessInfo.processInfo.environment["SYLLIVRA_CAPTION_BENCHMARK_TRANSLATION"] ?? "off" {
         case "off": translator = nil
         case "madlad":
-            guard MADLADTranslator.isDownloaded(), MADLADTranslator.hasBundledMetalLibrary else {
+            let metalLibraryRoot = URL(fileURLWithPath:
+                ProcessInfo.processInfo.environment["SYLLIVRA_BENCHMARK_RESOURCE_ROOT"]
+                ?? "\(FileManager.default.currentDirectoryPath)/.build/release/SyllivraTests.xctest/Contents/MacOS")
+            guard MADLADTranslator.isDownloaded(),
+                  TranslationPreflight.hasBundledMetalLibrary(resourceRoot: metalLibraryRoot) else {
                 throw BenchmarkError("Installed MADLAD and test-bundle Metal resources required; downloads disabled")
             }
-            translator = MADLADTranslator()
+            translator = MADLADTranslator(metalLibraryRoot: metalLibraryRoot)
         default: throw BenchmarkError("Unsupported caption benchmark translation engine")
         }
         if translator != nil {

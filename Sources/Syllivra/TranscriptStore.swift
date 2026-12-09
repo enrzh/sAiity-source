@@ -13,46 +13,6 @@ private struct TranscriptFileStamp: Equatable {
     let size: Int
 }
 
-#if SYLLIVRA_TEST_HOOKS
-/// A disposable library for one test, addressed per task.
-///
-/// The retention policy deletes real directories and takes its age from each
-/// session's own start date, so a test that wants to prove the policy deletes
-/// an old session has to *make* an old one — which against the real library
-/// means calling the sweep on a developer's or a user's actual transcripts. That
-/// is not a risk a test may take: the oldest thing in someone's library is
-/// usually the only record of a conversation nobody else kept.
-///
-/// A task local rather than a stored property, because several suites write
-/// transcripts and they run in parallel: a process-wide switch hands whichever
-/// suite set it last the *other* suite's directory, and the failures that
-/// produces look like transcript corruption.
-enum TranscriptTestLibrary {
-    private static let scopedDirectory = TaskLocal<URL?>(wrappedValue: nil)
-    @TaskLocal static var afterSegmentLineForTests: (@Sendable (Int) -> Void)? = nil
-
-    /// The library this task is using, or nil for the real one.
-    static var sessionsDir: URL? { scopedDirectory.wrappedValue }
-
-    /// A forgotten task-local must never send a test to the person's library.
-    static var unscopedDirectory: URL? {
-        guard ProcessInfo.processInfo.processName == "swiftpm-testing-helper" else { return nil }
-        return FileManager.default.temporaryDirectory.appendingPathComponent(
-            "syllivra-unscoped-tests-\(ProcessInfo.processInfo.processIdentifier)", isDirectory: true)
-    }
-
-    /// Create a throwaway library, run `body` against it, and remove it.
-    static func withTemporaryDirectory<T>(
-        _ body: (URL) async throws -> T) async throws -> T {
-        let dir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("syllivra-transcript-tests-\(UUID().uuidString)",
-                                    isDirectory: true)
-        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: dir) }
-        return try await scopedDirectory.withValue(dir) { try await body(dir) }
-    }
-}
-#endif
 
 /// Metadata decoding is cheap for a small library, but the settings window can
 /// ask for the same catalog repeatedly while a recording is being closed. Keep
@@ -259,25 +219,22 @@ actor TranscriptStore {
         return base.appendingPathComponent("de.aiity.saiity", isDirectory: true)
     }
 
-    #if SYLLIVRA_TEST_HOOKS
-    /// Process-wide variant of `TranscriptTestLibrary.sessionsDir`, for a test
-    /// that cannot wrap its work in the task-local form. A stored switch shared
-    /// by suites that run in parallel is a race, so prefer the task local; this
-    /// exists because the quiet-shutdown suite needs the switch to cover work it
-    /// dispatches itself.
-    nonisolated(unsafe) static var sessionsDirOverride: URL?
-    #endif
+    /// A library for work inside one task tree, in place of the real
+    /// `Sessions` directory. Task-local and read-only — suites that run in
+    /// parallel each see only their own — and nil in the app itself.
+    @TaskLocal static var scopedSessionsDir: URL?
+
+    /// Called with the running line count after each line `segments(from:)`
+    /// decodes while checking cancellation, within one task tree.
+    @TaskLocal static var decodedLineObserver: (@Sendable (Int) -> Void)?
+
     static var sessionsDir: URL {
-        #if SYLLIVRA_TEST_HOOKS
-        if let scoped = TranscriptTestLibrary.sessionsDir { return scoped }
-        if let processWide = sessionsDirOverride { return processWide }
-        if let unscoped = TranscriptTestLibrary.unscopedDirectory { return unscoped }
-        #endif
+        if let scopedSessionsDir { return scopedSessionsDir }
         return root.appendingPathComponent("Sessions", isDirectory: true)
     }
 
     private var handle: FileHandle?
-    private var dir: URL?
+    private(set) var dir: URL?
     private var meta: SessionMeta?
     private var index = 0
     /// The last write to the open file threw, so it may end mid-line.
@@ -288,14 +245,6 @@ actor TranscriptStore {
 
     var isRecording: Bool { handle != nil }
     var currentLineCount: Int { index }
-
-    #if SYLLIVRA_TEST_HOOKS
-    /// The directory of the session being written, straight from the store. A
-    /// test must not reach this by listing `sessionsDir` and taking `[0]` — that
-    /// is a different answer the moment anything else writes into the same
-    /// directory.
-    var currentSessionRefForTests: URL? { dir }
-    #endif
 
     // MARK: - Lifecycle
 
@@ -613,9 +562,8 @@ actor TranscriptStore {
         let dec = JSONDecoder()
         var segs: [Segment] = []
         var positions: [Int: Int] = [:]
-        #if SYLLIVRA_TEST_HOOKS
+        let lineObserver = checkingCancellation ? decodedLineObserver : nil
         var lineCount = 0
-        #endif
         for line in data.split(separator: 0x0A) {
             if checkingCancellation, Task.isCancelled { return [] }
             let data = Data(line)
@@ -630,10 +578,10 @@ actor TranscriptStore {
                 segs[position].speaker = update.speaker
                 segs[position].overlappingSpeech = update.overlappingSpeech ? true : nil
             }
-            #if SYLLIVRA_TEST_HOOKS
-            lineCount += 1
-            if checkingCancellation { TranscriptTestLibrary.afterSegmentLineForTests?(lineCount) }
-            #endif
+            if let lineObserver {
+                lineCount += 1
+                lineObserver(lineCount)
+            }
         }
         if checkingCancellation, Task.isCancelled { return [] }
         return segs

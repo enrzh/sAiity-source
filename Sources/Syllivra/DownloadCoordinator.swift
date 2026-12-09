@@ -44,18 +44,14 @@ actor DownloadCoordinator {
     @TaskLocal static var downloadsAllowed = true
     static let shared = DownloadCoordinator()
 
-    private final class Transfer {
+    final class Transfer {
         var task: Task<Void, Error>?
         var waiters: [UUID: CheckedContinuation<Void, Error>] = [:]
         var abandoned = false
     }
 
-    private var transfers: [String: Transfer] = [:]
+    private(set) var transfers: [String: Transfer] = [:]
 
-#if SYLLIVRA_TEST_HOOKS
-    /// Transfers still registered; a property test checks the slot is released.
-    var activeIDs: [String] { Array(transfers.keys) }
-#endif
 
     private var removingModels = false
     func beginModelRemoval() -> Bool {

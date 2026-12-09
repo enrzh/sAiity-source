@@ -122,7 +122,7 @@ final class StreamingASRBackend: TranscriptionBackend, @unchecked Sendable {
     /// which is accurate enough for a subtitle file.
     private var sessionStart = Date()
     private var lastFinalEnd: Double = 0
-    private var audioClockEndSamples = 0
+    private(set) var audioClockEndSamples = 0
     /// Guards the cue-timing read-modify-write in `stampedFinal`, which is
     /// reached from both the engine's callback thread and the caller's.
     private let timingLock = NSLock()
@@ -165,8 +165,8 @@ final class StreamingASRBackend: TranscriptionBackend, @unchecked Sendable {
                                start: range.start, end: range.end)
     }
 
-    private let pendingLock = NSLock()
-    private var pending = FloatRingBuffer()
+    let pendingLock = NSLock()
+    private(set) var pending = FloatRingBuffer()
     /// Reused by the pump so handing a batch to the engine does not trigger a
     /// copy-on-write copy when `pending` is cleared.
     private var processing: [Float] = []
@@ -179,7 +179,7 @@ final class StreamingASRBackend: TranscriptionBackend, @unchecked Sendable {
     private var processingErrorCount = 0
     private var processingFailed = false
     private var failureHandler: (@Sendable (String) -> Void)?
-    private var acceptingAudio = true
+    private(set) var acceptingAudio = true
     /// True while the backlog is over its cap, so the log records the onset
     /// rather than one line per audio callback, fifty times a second.
     private var overflowing = false
@@ -213,14 +213,6 @@ final class StreamingASRBackend: TranscriptionBackend, @unchecked Sendable {
     /// waiting for. The pump resumes exactly the ones its progress has satisfied.
     private var pendingDrainContinuations: [Int: [AsyncStream<Void>.Continuation]] = [:]
 
-    #if SYLLIVRA_TEST_HOOKS
-    /// Test-only view of the backlog. The cap is the whole point of `feed`, and
-    /// an unbounded queue is invisible from the outside until the machine runs
-    /// out of memory — which is exactly how it was found.
-    var pendingSampleCountForTests: Int { pendingLock.withLock { pending.count } }
-    var audioClockEndForTests: Int { pendingLock.withLock { audioClockEndSamples } }
-    var acceptingAudioForTests: Bool { pendingLock.withLock { acceptingAudio } }
-    #endif
 
     /// Cancel the running pump and wait for it to actually leave the engine.
     ///

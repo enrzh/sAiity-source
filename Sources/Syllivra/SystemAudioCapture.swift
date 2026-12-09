@@ -111,7 +111,7 @@ final class SystemAudioCapture: NSObject, SCStreamOutput, @unchecked Sendable {
     /// `classify` runs 50×/s on the capture queue, and the gate also owns the
     /// enabled flag it mirrors from `SpeechGap.enabled` plus the diagnostics
     /// window and the per-session fire count.
-    private let gapGate = SpeechGapGate(holdFrames: 36_000)
+    let gapGate = SpeechGapGate(holdFrames: 36_000)
 
     /// Apply the microphone setting to a session that is already running.
     ///
@@ -401,7 +401,7 @@ final class SystemAudioCapture: NSObject, SCStreamOutput, @unchecked Sendable {
     /// before the next one starts: `transition` takes `lock` itself, and
     /// `onSpeechGap` and the diagnostics notification are fired with nothing
     /// held, so a listener that calls back into capture cannot deadlock.
-    private func classify(_ pcm: AVAudioPCMBuffer) {
+    func classify(_ pcm: AVAudioPCMBuffer) {
         guard let ch = pcm.floatChannelData else { return }
         let frames = Int(pcm.frameLength)
         var peak: Float = 0
@@ -430,29 +430,6 @@ final class SystemAudioCapture: NSObject, SCStreamOutput, @unchecked Sendable {
         }
     }
 
-#if SYLLIVRA_TEST_HOOKS
-    /// Cached because a stress test drives this tens of thousands of times.
-    private static let testFormat = AVAudioFormat(commonFormat: .pcmFormatFloat32,
-                                                  sampleRate: SystemAudioCapture.streamSampleRate,
-                                                  channels: 1, interleaved: false)
-
-    /// Drive `classify` the way the capture callback does, from a buffer built
-    /// here — ScreenCaptureKit cannot be started from a unit test. A constant
-    /// level makes peak and RMS the same value, so one level exercises both the
-    /// digital-silence and the speech-gap half.
-    func classifyForTests(level: Float, frames: Int = 960) {
-        guard let format = Self.testFormat,
-              let buffer = AVAudioPCMBuffer(pcmFormat: format,
-                                            frameCapacity: AVAudioFrameCount(frames)),
-              let samples = buffer.floatChannelData else { return }
-        buffer.frameLength = AVAudioFrameCount(frames)
-        samples[0].update(repeating: level, count: frames)
-        classify(buffer)
-    }
-
-    /// Pauses that closed a sentence since the last `reset`.
-    var gapFireCountForTests: Int { gapGate.fireCount }
-#endif
 
     /// CMSampleBuffer (interleaved from SCK) -> AVAudioPCMBuffer.
     private static func pcmBuffer(from sampleBuffer: CMSampleBuffer) -> AVAudioPCMBuffer? {

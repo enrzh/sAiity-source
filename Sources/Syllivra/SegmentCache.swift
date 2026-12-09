@@ -116,9 +116,6 @@ final class SegmentCache: @unchecked Sendable {
 /// user's data on a schedule they did not ask for would be its own kind of
 /// wrong — but one setting away.
 enum TranscriptRetention {
-    #if SYLLIVRA_TEST_HOOKS
-    @MainActor static var afterListingForTests: (() async -> Void)?
-    #endif
     static let choices = [0, 7, 30, 90]
 
     /// Days to keep; 0 means keep everything.
@@ -156,9 +153,11 @@ enum TranscriptRetention {
     /// List away from the main actor using the captured library root. Final
     /// admission and removal share a main-actor turn: a retranslation or
     /// caption start cannot slip into a suspended check/deletion gap.
+    /// `afterListing` runs between the off-main listing and the final
+    /// admission checks, the window in which a session may start.
     @MainActor
     @discardableResult
-    static func sweep() async -> (deleted: Int, failed: Int) {
+    static func sweep(afterListing: (@MainActor () async -> Void)? = nil) async -> (deleted: Int, failed: Int) {
         let d = days
         guard d > 0, !CaptionSession.shared.isProcessingTranscript,
               !CaptionSession.shared.isRunning else { return (0, 0) }
@@ -166,9 +165,7 @@ enum TranscriptRetention {
         let doomed = await Task.detached {
             TranscriptStore.sessionsOlderThan(days: d, in: library)
         }.value
-        #if SYLLIVRA_TEST_HOOKS
-        await afterListingForTests?()
-        #endif
+        await afterListing?()
         var deleted = 0, failed = 0
         for session in doomed {
             // No await after this final check. Notification observers may

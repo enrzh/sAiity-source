@@ -52,10 +52,10 @@ struct SentenceAssembler {
     }
 
     /// The committed clauses of the sentence still open. Empty once it closed.
-    private(set) var parts: [String] = []
-    private(set) var words: [TimedWord] = []
-    private(set) var start: Double = 0
-    private(set) var end: Double = 0
+    internal(set) var parts: [String] = []
+    internal(set) var words: [TimedWord] = []
+    internal(set) var start: Double = 0
+    internal(set) var end: Double = 0
     /// Untruncated, unlike the overlay label — never copy from the view.
     /// Survives a close: copy, the speech-gap continuation check and the
     /// recent-captions restore all read the last committed sentence.
@@ -139,13 +139,4 @@ struct SentenceAssembler {
         return (text, chunk)
     }
 
-    #if SYLLIVRA_TEST_HOOKS
-    /// Seed a partial sentence the way a real chunk does.
-    mutating func seedForTests(_ parts: [String], words: [TimedWord]) {
-        self.parts = parts
-        self.words = words
-        start = 0
-        end = Double(parts.count) * 0.5
-    }
-    #endif
 }

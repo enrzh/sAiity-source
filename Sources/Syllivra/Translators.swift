@@ -57,22 +57,17 @@ final class MADLADTranslator: Translating, @unchecked Sendable {
     /// common way to lose this resource, so fail before touching MLX and leave
     /// the original caption visible instead of terminating the app.
     static var hasBundledMetalLibrary: Bool {
-        #if SYLLIVRA_TEST_HOOKS
-        // A test process is not an app: `Bundle.main` is the SwiftPM test
-        // helper inside the toolchain, so the default root is a directory that
-        // has never contained a metallib and the preflight would refuse a run
-        // that is in fact fine. Absent from the shipping binary entirely.
-        if let root = metalLibraryRootOverride {
-            return TranslationPreflight.hasBundledMetalLibrary(resourceRoot: root)
-        }
-        #endif
-        return TranslationPreflight.hasBundledMetalLibrary()
+        TranslationPreflight.hasBundledMetalLibrary()
     }
 
-    #if SYLLIVRA_TEST_HOOKS
-    /// Where a real-model test says its metallib is, for the same reason.
-    static var metalLibraryRootOverride: URL?
-    #endif
+    /// Where this translator looks for the MLX Metal library: the app bundle's
+    /// resources. A caller outside an app bundle (a test process, whose
+    /// `Bundle.main` is the SwiftPM helper) names the directory instead.
+    private let metalLibraryRoot: URL?
+
+    init(metalLibraryRoot: URL? = Bundle.main.resourceURL) {
+        self.metalLibraryRoot = metalLibraryRoot
+    }
 
     func prepare(from source: String, to target: String,
                  progress: @escaping @Sendable (String) -> Void) async throws {
@@ -83,7 +78,7 @@ final class MADLADTranslator: Translating, @unchecked Sendable {
             throw TranslationEngineError.notAvailable(
                 String(localized: "Translation into \(AppLanguage(code: target).displayName) is not available."))
         }
-        guard Self.hasBundledMetalLibrary else {
+        guard TranslationPreflight.hasBundledMetalLibrary(resourceRoot: metalLibraryRoot) else {
             throw TranslationEngineError.runtimeUnavailable(
                 String(localized: "Translation is unavailable because the MLX Metal library is missing from this app build."))
         }

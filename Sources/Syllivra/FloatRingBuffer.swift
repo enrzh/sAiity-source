@@ -84,9 +84,6 @@ struct FloatRingBuffer: Sendable {
             + (first < count ? Array(storage[0..<(count - first)]) : [])
     }
 
-    #if SYLLIVRA_TEST_HOOKS
-    func snapshot() -> [Float] { ordered() }
-    #endif
 
     private mutating func ensureCapacity(for required: Int) {
         guard required > storage.count else { return }

@@ -8,13 +8,13 @@ import Foundation
 /// their own.
 func withIsolatedPreferences<R>(_ body: (Preferences) throws -> R) rethrows -> R {
     let preferences = Preferences(defaults: InMemoryDefaults())
-    return try Preferences.$overrideForTests.withValue(preferences) { try body(preferences) }
+    return try Preferences.$scoped.withValue(preferences) { try body(preferences) }
 }
 
 @MainActor
 func withIsolatedPreferences<R>(_ body: @MainActor (Preferences) async throws -> R) async rethrows -> R {
     let preferences = Preferences(defaults: InMemoryDefaults())
-    return try await Preferences.$overrideForTests.withValue(preferences) { try await body(preferences) }
+    return try await Preferences.$scoped.withValue(preferences) { try await body(preferences) }
 }
 
 /// A `UserDefaults` that keeps its values in memory.

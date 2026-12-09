@@ -209,7 +209,7 @@ extension SavedTranscriptOperationTests {
                 recommended: false, licence: nil, advertisedBytes: 4,
                 directory: directory, markers: ["model.safetensors"],
                 install: nil)
-            try await LoadHealth.$assetsForTests.withValue([asset]) {
+            try await LoadHealth.$scopedCatalogue.withValue([asset]) {
                 let otherHealth = LoadHealth.all
                 var calls = 0
                 do {

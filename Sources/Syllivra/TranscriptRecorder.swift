@@ -22,7 +22,7 @@ final class TranscriptRecorder {
     private(set) var recordingSince: Date?
     private(set) var recordedLines = 0
     /// When the current caption session began, for Save to Transcripts.
-    private(set) var sessionStartedAt: Date?
+    internal(set) var sessionStartedAt: Date?
     /// The session's lines, in spoken order.
     private(set) var lines: [Segment] = []
 
@@ -274,7 +274,4 @@ final class TranscriptRecorder {
         }
     }
 
-    #if SYLLIVRA_TEST_HOOKS
-    func markSessionStartedForTests() { sessionStartedAt = Date() }
-    #endif
 }

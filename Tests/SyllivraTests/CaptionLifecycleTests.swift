@@ -97,15 +97,10 @@ extension SavedTranscriptOperationTests {
                 style.hidden = true
                 CaptionStyle.current = style
                 let requests = Counter()
-                ScreenRecordingPermission.probeOverride = { false }
-                ScreenRecordingPermission.requestOverride = { requests.value += 1 }
-                defer {
-                    ScreenRecordingPermission.probeOverride = nil
-                    ScreenRecordingPermission.requestOverride = nil
-                }
-                let app = CaptionPipeline()
                 let backend = PrepareCountingBackend()
-                app.useCaptionBackendForTests { backend }
+                let app = CaptionPipeline(makeBackend: { backend },
+                                          screenRecording: .init(probe: { false },
+                                                                 request: { requests.value += 1 }))
 
                 app.start()
                 await app.resources.startTask?.value
@@ -136,14 +131,8 @@ extension SavedTranscriptOperationTests {
                 var style = CaptionStyle.current
                 style.hidden = true
                 CaptionStyle.current = style
-                ScreenRecordingPermission.probeOverride = { true }
-                ScreenRecordingPermission.requestOverride = {}
-                defer {
-                    ScreenRecordingPermission.probeOverride = nil
-                    ScreenRecordingPermission.requestOverride = nil
-                }
-                let app = CaptionPipeline()
-                app.useCaptionBackendForTests { OfflineBackend() }
+                let app = CaptionPipeline(makeBackend: { OfflineBackend() },
+                                          screenRecording: .init(probe: { true }, request: {}))
 
                 app.start()
                 await app.resources.startTask?.value
@@ -174,14 +163,8 @@ extension SavedTranscriptOperationTests {
                 var style = CaptionStyle.current
                 style.hidden = true
                 CaptionStyle.current = style
-                ScreenRecordingPermission.probeOverride = { false }
-                ScreenRecordingPermission.requestOverride = {}
                 preferences.onboardingCompletedVersion = Onboarding.currentVersion
-                defer {
-                    ScreenRecordingPermission.probeOverride = nil
-                    ScreenRecordingPermission.requestOverride = nil
-                }
-                let app = CaptionPipeline()
+                let app = CaptionPipeline(screenRecording: .init(probe: { false }, request: {}))
                 let prepared = await app.translation.prepareForTests(FailingTranslator(), target: "de")
                 #expect(!prepared)
                 #expect(app.translation.quarantineForTests)

@@ -7,12 +7,9 @@ import Foundation
 /// the grace period expires.
 @MainActor
 final class IdleEviction {
-    private var task: Task<Void, Never>?
+    private(set) var task: Task<Void, Never>?
     private var generation = 0
 
-#if SYLLIVRA_TEST_HOOKS
-    var isScheduledForTests: Bool { task != nil }
-#endif
 
     func cancel() {
         generation += 1

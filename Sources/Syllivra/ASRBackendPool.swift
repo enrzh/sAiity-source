@@ -30,13 +30,10 @@ final class ASRBackendPool {
     private var evictionTask: Task<Void, Never>?
     private var preparationGeneration = 0
     private var prepared = false
-    private var activeBackend: TranscriptionBackend?
+    private(set) var activeBackend: TranscriptionBackend?
 
     var isPrepared: Bool { prepared }
 
-    #if SYLLIVRA_TEST_HOOKS
-    var hasActiveLeaseForTests: Bool { activeBackend != nil }
-    #endif
 
     init(makeBackend: @escaping () -> TranscriptionBackend,
          idleEvictionDelay: Duration = .seconds(300)) {

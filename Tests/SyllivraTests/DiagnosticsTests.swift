@@ -127,8 +127,8 @@ import Testing
             #expect(timing.cold == false)
             Diagnostics.flushNow()
             #expect(defaults.data(forKey: "saiityRecentRuntimeTimings") != nil)
-            Diagnostics.dropRuntimeHistoryCacheForTests()
-            #expect(Diagnostics.recentTimings == [timing])
+            // A fresh launch: a new history over the same domain.
+            #expect(RuntimeHistory(defaults: defaults).recentTimings == [timing])
         }
     }
 
@@ -155,8 +155,7 @@ import Testing
                 #expect(Diagnostics.recentTimings.isEmpty)
                 #expect(Diagnostics.recentFailures.isEmpty)
                 Diagnostics.recordTiming(operation: "inner", seconds: 0.1)
-                Diagnostics.clearRuntimeHistoryForTests()
-                #expect(Diagnostics.recentTimings.isEmpty)
+                #expect(Diagnostics.recentTimings.map(\.operation) == ["inner"])
             }
             #expect(Diagnostics.recentTimings == previousTimings)
             #expect(Diagnostics.recentFailures == previousFailures)
@@ -170,7 +169,7 @@ import Testing
         let suite = "syllivra.DiagnosticsTests.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        try Diagnostics.withRuntimeHistoryForTests(defaults: defaults) {
+        try Diagnostics.$scopedHistory.withValue(RuntimeHistory(defaults: defaults)) {
             try body(defaults)
         }
     }
@@ -234,10 +233,10 @@ import Testing
                                          seconds: Double($0), cold: nil)
             }
             defaults.set(try JSONEncoder().encode(oversized), forKey: "saiityRecentRuntimeTimings")
-            Diagnostics.dropRuntimeHistoryCacheForTests()
+            let relaunched = RuntimeHistory(defaults: defaults)
 
-            #expect(Diagnostics.recentTimings.count == 20)
-            #expect(Diagnostics.recentTimings.first?.operation == "stale-63")
+            #expect(relaunched.recentTimings.count == 20)
+            #expect(relaunched.recentTimings.first?.operation == "stale-63")
         }
     }
 
