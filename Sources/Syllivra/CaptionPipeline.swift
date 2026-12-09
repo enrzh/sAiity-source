@@ -365,8 +365,8 @@ final class CaptionPipeline {
         recorder.setSaveTranscript(on)
 
         // Say the quiet part once, the first time it is switched on.
-        if recorder.saveTranscript, !UserDefaults.standard.bool(forKey: "recordingNoticeShown") {
-            UserDefaults.standard.set(true, forKey: "recordingNoticeShown")
+        if recorder.saveTranscript, !preferences.recordingNoticeShown {
+            preferences.recordingNoticeShown = true
             let a = NSAlert()
             a.messageText = String(localized: "Transcripts are saved to this Mac")
             a.informativeText = String(localized: """

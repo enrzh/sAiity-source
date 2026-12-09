@@ -75,8 +75,8 @@ nonisolated(unsafe) var delegateRef: AnyObject?
 let app = NSApplication.shared
 if smokeTimeout != nil {
     var arguments = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
-    arguments["transcriptRetentionDays"] = 0
-    arguments["onboardingCompletedVersion"] = Onboarding.currentVersion
+    arguments[Preferences.Key.transcriptRetentionDays] = 0
+    arguments[Preferences.Key.onboardingCompletedVersion] = Onboarding.currentVersion
     UserDefaults.standard.setVolatileDomain(arguments, forName: UserDefaults.argumentDomain)
 }
 MainActor.assumeIsolated {

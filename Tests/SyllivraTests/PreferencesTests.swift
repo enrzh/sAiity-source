@@ -59,6 +59,21 @@ import Testing
         }
     }
 
+    @Test("transcript settings keep their keys and defaults")
+    func transcriptSettings() {
+        withIsolatedPreferences { preferences in
+            let defaults = preferences.defaults
+            #expect(!preferences.saveTranscript && !preferences.recordingNoticeShown)
+            #expect(preferences.transcriptRetentionDays == 0 && TranscriptRetention.days == 0)
+            preferences.saveTranscript = true
+            preferences.recordingNoticeShown = true
+            TranscriptRetention.days = 30
+            #expect(defaults.object(forKey: "saveTranscript") as? Bool == true)
+            #expect(defaults.object(forKey: "recordingNoticeShown") as? Bool == true)
+            #expect(defaults.object(forKey: "transcriptRetentionDays") as? Int == 30)
+        }
+    }
+
     @Test("a test override never reaches the standard instance")
     func overrideIsTaskLocal() {
         withIsolatedPreferences { preferences in

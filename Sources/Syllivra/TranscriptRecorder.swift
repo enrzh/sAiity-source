@@ -13,7 +13,12 @@ import Foundation
 @MainActor
 final class TranscriptRecorder {
     /// Persisted preference. See `setSaveTranscript(_:)`.
-    private(set) var saveTranscript = UserDefaults.standard.bool(forKey: "saveTranscript")
+    var saveTranscript: Bool { preferences.saveTranscript }
+    private let preferences: Preferences
+
+    init(preferences: Preferences = .shared) {
+        self.preferences = preferences
+    }
     private(set) var recordingSince: Date?
     private(set) var recordedLines = 0
     /// When the current caption session began, for Save to Transcripts.
@@ -55,8 +60,7 @@ final class TranscriptRecorder {
     }
 
     func setSaveTranscript(_ on: Bool) {
-        saveTranscript = on
-        UserDefaults.standard.set(saveTranscript, forKey: "saveTranscript")
+        preferences.saveTranscript = on
     }
 
     // MARK: - Lines

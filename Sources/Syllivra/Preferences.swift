@@ -160,6 +160,26 @@ final class Preferences: @unchecked Sendable {
         set { write(\.speechGapHoldMs) { $0.set(newValue, forKey: Key.speechGapHoldMs) } }
     }
 
+    // MARK: - Transcripts
+
+    /// Write each caption session to disk. Off by default.
+    var saveTranscript: Bool {
+        get { read(\.saveTranscript) { $0.bool(forKey: Key.saveTranscript) } }
+        set { write(\.saveTranscript) { $0.set(newValue, forKey: Key.saveTranscript) } }
+    }
+
+    /// The one-time "transcripts are saved to this Mac" notice was shown.
+    var recordingNoticeShown: Bool {
+        get { read(\.recordingNoticeShown) { $0.bool(forKey: Key.recordingNoticeShown) } }
+        set { write(\.recordingNoticeShown) { $0.set(newValue, forKey: Key.recordingNoticeShown) } }
+    }
+
+    /// Days to keep transcripts; 0 keeps everything.
+    var transcriptRetentionDays: Int {
+        get { read(\.transcriptRetentionDays) { $0.integer(forKey: Key.transcriptRetentionDays) } }
+        set { write(\.transcriptRetentionDays) { $0.set(newValue, forKey: Key.transcriptRetentionDays) } }
+    }
+
     // MARK: - Helpers
 
     private func read<T>(_ keyPath: KeyPath<Preferences, T>, _ body: (UserDefaults) -> T) -> T {

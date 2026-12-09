@@ -34,10 +34,11 @@ final class AppState {
     /// enabling recording has to raise the one-time notice and, if a session
     /// is already running, actually start writing. Two code paths setting this
     /// flag meant the window silently skipped both.
-    var saveTranscript = UserDefaults.standard.bool(forKey: "saveTranscript") {
-        didSet {
-            guard saveTranscript != oldValue else { return }
-            CaptionSession.shared.setSaveTranscript(saveTranscript)
+    var saveTranscript: Bool {
+        get { preferences.saveTranscript }
+        set {
+            guard newValue != preferences.saveTranscript else { return }
+            CaptionSession.shared.setSaveTranscript(newValue)
         }
     }
     /// Observation goes through `Preferences`, so bindings invalidate on change.

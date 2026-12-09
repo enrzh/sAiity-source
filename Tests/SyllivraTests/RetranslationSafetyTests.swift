@@ -533,9 +533,7 @@ extension SavedTranscriptOperationTests {
 
     @Test("retention defers while saved transcript work or live resources are busy")
     func retentionDefersProtectedWork() async throws {
-        try await TranscriptTestLibrary.withTemporaryDirectory { root in
-            let previousDays = TranscriptRetention.days
-            defer { TranscriptRetention.days = previousDays }
+        try await TranscriptTestLibrary.withTemporaryDirectory { root in try await withIsolatedPreferences { _ in
             TranscriptRetention.days = 7
             let session = try TranscriptStore.saveSession([Segment(i: 0, t0: 0, t1: 1, text: "keep me", loc: "en", tr: nil, trLoc: nil, words: nil)], locale: "en", translateTo: nil, startedAt: Date().addingTimeInterval(-30 * 86_400))
             let file = session.url.appendingPathComponent("segments.jsonl")
@@ -555,15 +553,13 @@ extension SavedTranscriptOperationTests {
             CaptionSession.shared.publish(.idle)
             #expect(liveSweep.deleted == 0 && liveSweep.failed == 0)
             #expect((try? Data(contentsOf: file)) == original)
-        }
+        } }
     }
 
     @Test("retention uses its captured library and rechecks admission after listing")
     func retentionChecksFinalAdmission() async throws {
-        try await TranscriptTestLibrary.withTemporaryDirectory { root in
-            let days = TranscriptRetention.days
+        try await TranscriptTestLibrary.withTemporaryDirectory { root in try await withIsolatedPreferences { _ in
             defer {
-                TranscriptRetention.days = days
                 TranscriptRetention.afterListingForTests = nil
                 if CaptionSession.shared.isRetranslating { CaptionSession.shared.endRetranslation() }
             }
@@ -582,7 +578,7 @@ extension SavedTranscriptOperationTests {
             let idle = await TranscriptRetention.sweep()
             #expect(idle.deleted == 1 && idle.failed == 0)
             #expect(!FileManager.default.fileExists(atPath: old.url.path))
-        }
+        } }
     }
 
     @Test("cancelling during snapshot capture drains the owned task without loading a model")

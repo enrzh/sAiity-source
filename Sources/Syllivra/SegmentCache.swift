@@ -123,8 +123,8 @@ enum TranscriptRetention {
 
     /// Days to keep; 0 means keep everything.
     static var days: Int {
-        get { UserDefaults.standard.integer(forKey: "transcriptRetentionDays") }
-        set { UserDefaults.standard.set(newValue, forKey: "transcriptRetentionDays") }
+        get { Preferences.shared.transcriptRetentionDays }
+        set { Preferences.shared.transcriptRetentionDays = newValue }
     }
 
     static func label(_ days: Int) -> String {

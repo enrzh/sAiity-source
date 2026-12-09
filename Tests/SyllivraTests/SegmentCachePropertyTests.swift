@@ -238,12 +238,15 @@ import Testing
         #expect(!TranscriptRetention.label(0).contains("0"))
     }
 
-    /// Read-only on purpose: `RetranslationSafetyTests` writes `TranscriptRetention.days`, so this suite never does.
+    /// Runs on a private preferences suite, where nothing has stored a
+    /// retention period, so the check never depends on the user's setting.
     @MainActor
     @Test("sweep with the stored days <= 0 deletes nothing and fails nothing (I07)")
     func sweepNeverActsOnNonPositiveDays() async {
-        guard TranscriptRetention.days <= 0 else { return }
-        let result = await TranscriptRetention.sweep()
-        #expect(result.deleted == 0 && result.failed == 0, "swept \(result) with days \(TranscriptRetention.days)")
+        await withIsolatedPreferences { _ in
+            guard TranscriptRetention.days <= 0 else { return }
+            let result = await TranscriptRetention.sweep()
+            #expect(result.deleted == 0 && result.failed == 0, "swept \(result) with days \(TranscriptRetention.days)")
+        }
     }
 }
