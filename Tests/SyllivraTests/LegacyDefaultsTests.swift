@@ -42,7 +42,21 @@ import Testing
         LegacyDefaults.removeIfNeeded(from: defaults)
         for key in dead { #expect(defaults.object(forKey: key) == nil, "\(key) survived") }
         #expect(defaults.string(forKey: Preferences.Key.translationTiming) == "live")
-        #expect(defaults.integer(forKey: LegacyDefaults.versionKey) == 2)
+        #expect(defaults.integer(forKey: LegacyDefaults.versionKey) == LegacyDefaults.version)
+    }
+
+    @Test("an install that ran the version-2 cleanup drops the unwritten recent targets once")
+    func versionThreeRunsAfterVersionTwo() throws {
+        let suite = "syllivra.LegacyDefaultsTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set(2, forKey: LegacyDefaults.versionKey)
+        defaults.set(["fr", "ja"], forKey: "recentTranslateTargets")
+        defaults.set("de", forKey: Preferences.Key.translateTo)
+        LegacyDefaults.removeIfNeeded(from: defaults)
+        #expect(defaults.object(forKey: "recentTranslateTargets") == nil)
+        #expect(defaults.string(forKey: Preferences.Key.translateTo) == "de")
+        #expect(defaults.integer(forKey: LegacyDefaults.versionKey) == 3)
     }
 
     @Test("the cleanup never names a key the app still stores")

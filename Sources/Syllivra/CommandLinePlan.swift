@@ -2,8 +2,8 @@ import Foundation
 
 /// What the process was asked to do, decided from `argv` alone.
 ///
-/// The dispatch table, the usage text and the CI smoke step all read from
-/// `verbs`, so a verb cannot be handled without being documented, and a verb
+/// `verbs` is checked against the dispatch table and the usage text by the
+/// tests, so a verb cannot be handled without being documented, and a verb
 /// nobody handles cannot be advertised.
 ///
 /// Parsing lives here rather than in `main.swift` because it is the one part of

@@ -34,8 +34,8 @@ final class AppState {
     var launchAtLoginNote = ""
 
     /// Languages to offer when translating an already-recorded transcript:
-    /// the current target first, then recently used ones, then what this Mac
-    /// is set up for. Same sources the menu bar draws on, so the two agree.
+    /// the current target first, then what this Mac is set up for. Same
+    /// sources the menu bar draws on, so the two agree.
     private func recentTargets(current: String?) -> [String] {
         var out: [String] = []
         func add(_ c: String?) {
@@ -49,7 +49,6 @@ final class AppState {
             guard let c, TranslationModel.nativeCode(for: c) != nil else { return }
             add(c)
         }
-        preferences.recentTranslateTargets.forEach(addSupported)
         Locale.preferredLanguages.prefix(4).forEach {
             addSupported(Locale(identifier: $0).language.languageCode?.identifier)
         }

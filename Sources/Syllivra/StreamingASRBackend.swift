@@ -10,8 +10,8 @@ protocol FluidStreamingEngine: AnyObject, Sendable {
     var sampleRate: Double { get }
     func load(progress: @escaping @Sendable (String) -> Void) async throws
     func reset() async
-    /// The engine's running transcript. Cumulative for the whole session on
-    /// both engines, not a delta.
+    /// The engine's running transcript. Cumulative for the whole session, not
+    /// a delta.
     func setPartial(_ callback: @escaping @Sendable (String) -> Void) async
     func process(_ samples: [Float]) async throws
     /// Flush the tail and return the complete session transcript.

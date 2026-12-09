@@ -5,7 +5,7 @@ import MADLADKit
 /// `MADLADKit` (from `soniqo/speech-swift`, the only Swift package that
 /// compiled a dedicated seq2seq translation model on this toolchain).
 ///
-/// Apache-2.0 weights, so unlike NLLB it can ship. int4 is 1.86 GB; int8 is
+/// Apache-2.0 weights, so it can ship. int4 is 1.86 GB; int8 is
 /// 3.33 GB. Decoding is memory-bandwidth-bound at roughly 0.8–1.1 GB read per
 /// token, so expect a couple of seconds per sentence on a laptop — good enough
 /// for the translation line, not for captioning.

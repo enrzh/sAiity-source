@@ -132,7 +132,7 @@ final class SpeechGapGate: @unchecked Sendable {
     }
 
     /// Pauses that closed a sentence in this session. Read on demand, never
-    /// cached: it is the same number the diagnostics window reports.
+    /// cached.
     var fireCount: Int { lock.withLock { fires } }
 
     /// Feed one buffer of capture audio.

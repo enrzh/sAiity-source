@@ -48,10 +48,9 @@ let package = Package(
                                .product(name: "Tokenizers", package: "swift-transformers")],
                 path: "Vendor/MADLADKit", exclude: ["README.md", "LICENSE"],
                 swiftSettings: [.swiftLanguageMode(.v5)]),
-        // Covers the pure logic only — the model registry and the per-engine
-        // language mapping. Both are places where a wrong answer is silent:
-        // a bad removal path deletes the wrong directory, and a bad language
-        // code produces no translation and no error.
+        // Test seams are injected through initialisers and task-locals, and
+        // test-only helpers live in this target: the app target compiles the
+        // same way for tests and for release.
         .testTarget(
             name: "SyllivraTests",
             dependencies: ["Syllivra", "MADLADKit"],

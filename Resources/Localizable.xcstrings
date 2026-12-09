@@ -1005,35 +1005,6 @@
         }
       }
     },
-    "Settings": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Einstellungen"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ajustes"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Réglages"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "設定"
-          }
-        }
-      }
-    },
     "Show sidebar": {
       "extractionState": "manual",
       "localizations": {
@@ -1699,38 +1670,6 @@
         }
       }
     },
-    "Any language": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Jede Sprache"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cualquier idioma"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "N'importe quelle langue"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "あらゆる言語"
-          }
-        }
-      }
-    },
-    "Apache-2.0 (Google MADLAD-400)": {
-      "extractionState": "manual",
-      "shouldTranslate": false
-    },
     "Approve Syllivra in System Settings → General → Login Items.": {
       "extractionState": "manual",
       "localizations": {
@@ -2298,63 +2237,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "保存済みのすべての文字起こしを入れるフォルダを選択します。"
-          }
-        }
-      }
-    },
-    "Clear": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Durchsichtig"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Transparente"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Transparent"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "透明"
-          }
-        }
-      }
-    },
-    "Clear Interrupted…": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Unterbrochene Downloads löschen …"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Borrar descargas interrumpidas…"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Effacer les téléchargements interrompus…"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "中断したダウンロードを削除…"
           }
         }
       }
@@ -3063,63 +2945,6 @@
         }
       }
     },
-    "Delete all transcripts…": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Alle Transkripte löschen …"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Eliminar todas las transcripciones…"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Supprimer toutes les transcriptions…"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "すべての文字起こしを削除…"
-          }
-        }
-      }
-    },
-    "Delete all…": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Alle löschen …"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Eliminar todo…"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tout supprimer…"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "すべて削除…"
-          }
-        }
-      }
-    },
     "Delete and Keep Setting": {
       "extractionState": "manual",
       "localizations": {
@@ -3231,35 +3056,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "完了"
-          }
-        }
-      }
-    },
-    "Done.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fertig."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Listo."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Terminé."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "完了しました。"
           }
         }
       }
@@ -3379,34 +3175,6 @@
         }
       }
     },
-    "Engine": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Engine"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Motor"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Moteur"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "エンジン"
-          }
-        }
-      }
-    },
     "Error: %@": {
       "extractionState": "manual",
       "localizations": {
@@ -3490,35 +3258,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "書き出す"
-          }
-        }
-      }
-    },
-    "Export all…": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Alle exportieren …"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Exportar todo…"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tout exporter…"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "すべて書き出す…"
           }
         }
       }
@@ -3981,35 +3720,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "聞き取り中 · 何も再生されていません"
-          }
-        }
-      }
-    },
-    "Live": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Live"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "En vivo"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "En direct"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ライブ"
           }
         }
       }
@@ -4624,34 +4334,6 @@
         }
       }
     },
-    "Open Settings": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Einstellungen öffnen"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Abrir Ajustes"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ouvrir les Réglages"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "設定を開く"
-          }
-        }
-      }
-    },
     "Open this transcript": {
       "extractionState": "manual",
       "localizations": {
@@ -5006,34 +4688,6 @@
         }
       }
     },
-    "Ready": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bereit"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Listo"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prêt"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "準備完了"
-          }
-        }
-      }
-    },
     "Recording a transcript": {
       "extractionState": "manual",
       "localizations": {
@@ -5206,94 +4860,9 @@
         }
       }
     },
-    "Reset position": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Position zurücksetzen"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Restablecer posición"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Réinitialiser la position"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "位置をリセット"
-          }
-        }
-      }
-    },
-    "Run setup again…": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Einrichtung erneut ausführen …"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Volver a ejecutar la configuración…"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Relancer la configuration…"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "セットアップをもう一度実行…"
-          }
-        }
-      }
-    },
     "SRT": {
       "extractionState": "manual",
       "shouldTranslate": false
-    },
-    "Save diagnostics…": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Diagnose sichern …"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Guardar diagnóstico…"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Enregistrer le diagnostic…"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "診断情報を保存…"
-          }
-        }
-      }
     },
     "Save transcript": {
       "localizations": {
@@ -6515,34 +6084,6 @@
       "extractionState": "manual",
       "shouldTranslate": false
     },
-    "Weight": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stärke"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Peso"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Graisse"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "太さ"
-          }
-        }
-      }
-    },
     "Whole sentences": {
       "extractionState": "manual",
       "localizations": {
@@ -6659,34 +6200,6 @@
         }
       }
     },
-    "in use": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "aktiv"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "en uso"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "en cours d'utilisation"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "使用中"
-          }
-        }
-      }
-    },
     "listening…": {
       "extractionState": "manual",
       "localizations": {
@@ -6770,34 +6283,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "何も再生されていません"
-          }
-        }
-      }
-    },
-    "recommended": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "empfohlen"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "recomendado"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "recommandé"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "推奨"
           }
         }
       }
@@ -7304,35 +6789,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "文字起こしを保存できませんでした"
-          }
-        }
-      }
-    },
-    "Recent timings": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Letzte Laufzeiten"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tiempos recientes"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Durées récentes"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "最近の処理時間"
           }
         }
       }
@@ -8243,15 +7699,6 @@
         "ja": { "stringUnit": { "state": "translated", "value": "スタイル" } }
       }
     },
-    "Test": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Test" } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Test" } },
-        "es": { "stringUnit": { "state": "translated", "value": "Prueba" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "テスト" } }
-      }
-    },
     "Everything runs on this Mac. Audio, text and transcripts never leave it.": {
       "extractionState": "manual",
       "localizations": {
@@ -8484,24 +7931,6 @@
         "fr": { "stringUnit": { "state": "translated", "value": "Tout exporter…" } },
         "es": { "stringUnit": { "state": "translated", "value": "Exportar todo…" } },
         "ja": { "stringUnit": { "state": "translated", "value": "すべて書き出す…" } }
-      }
-    },
-    "Starting": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Startet" } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Démarrage" } },
-        "es": { "stringUnit": { "state": "translated", "value": "Iniciando" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "開始中" } }
-      }
-    },
-    "Translating": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Wird übersetzt" } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Traduction" } },
-        "es": { "stringUnit": { "state": "translated", "value": "Traduciendo" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "翻訳中" } }
       }
     },
     "Start Captions": {

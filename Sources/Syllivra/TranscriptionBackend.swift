@@ -28,20 +28,14 @@ struct TimedWord: Sendable, Codable {
     let text: String
 }
 
-/// A pluggable speech-to-text engine.
-///
-/// Deliberately narrow so an engine can slot in behind it without touching
-/// capture or UI: "feed PCM, get text back", which is exactly this protocol.
 /// Where the capture callback delivers audio, indirected through a box.
 ///
 /// The audio callback lives for as long as the `SCStream` does, while the
-/// backend under it can be replaced — switching recognition engine or latency
-/// tier builds a new one. Capturing the backend directly in that closure meant
-/// the stream kept feeding the OLD, already-stopped backend after a switch, and
-/// because both engines want the same 16 kHz format the capture session was
-/// never rebuilt, so nothing ever corrected it. Two things followed, both
-/// silent: the new engine received no audio at all and captions simply stopped,
-/// and the dead backend's queue grew at roughly 64 KB/s — some 230 MB an hour —
+/// backend under it is leased for one session and handed back afterwards.
+/// Capturing the backend directly in that closure once kept the stream feeding
+/// an old, already-stopped backend. Two things followed, both silent: the
+/// running backend received no audio at all and captions simply stopped, and
+/// the dead backend's queue grew at roughly 64 KB/s — some 230 MB an hour —
 /// with no pump left to drain it, for as long as the app stayed open.
 final class BackendSink: @unchecked Sendable {
     private let lock = NSLock()
@@ -62,8 +56,12 @@ final class BackendSink: @unchecked Sendable {
     }
 }
 
+/// The speech-to-text surface the caption session needs.
+///
+/// Deliberately narrow so capture and UI never depend on the recogniser:
+/// "feed PCM, get text back", which is exactly this protocol.
 protocol TranscriptionBackend: AnyObject, Sendable {
-    /// Shown in the UI so it is always obvious which engine is running.
+    /// Shown in the UI so it is always obvious which model is running.
     var name: String { get }
 
     /// The PCM format this engine wants. Capture converts to it.

@@ -3,7 +3,8 @@ import Foundation
 /// Preferences of features this build no longer has: dictation, the Whisper,
 /// Qwen and Granite recognizers, the GGUF cleanup models, and (version 2) the
 /// recognition/translation engine choice, the speech-model latency tier and
-/// the adaptive tier policy's measurements. Nothing reads them any more, but
+/// the adaptive tier policy's measurements, and (version 3) the recent
+/// translation targets nothing has written since. Nothing reads them any more, but
 /// they stayed in existing users' preference files. Removed once, at launch;
 /// a raised `version` runs the removal again for installs that already ran an
 /// earlier one.
@@ -12,7 +13,7 @@ import Foundation
 /// the caption vocabulary is still stored under those names.
 enum LegacyDefaults {
     static let versionKey = "legacyDefaultsCleanupVersion"
-    static let version = 2
+    static let version = 3
     static let removedKeys = [
         "cleanupModelFile", "customLLMModels", "dictationBubbleStyle", "dictationChord",
         "dictationCleanupEnabled", "dictationEnabled", "dictationNemotronChunkMs",
@@ -24,6 +25,8 @@ enum LegacyDefaults {
         // Version 2: one speech model, one translation model.
         "asrEngine", "translationEngine", "nemotronChunkMs",
         "captionsASRRTF.1120", "captionsASRRTF.2240", "captionsASROverloaded",
+        // Version 3: read to seed the target pickers, never written since.
+        "recentTranslateTargets",
     ]
 
     static func removeIfNeeded(from defaults: UserDefaults = .standard) {

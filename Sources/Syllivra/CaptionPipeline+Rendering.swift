@@ -238,7 +238,7 @@ extension CaptionPipeline {
             // The text detector needs 60 characters and two agreeing readings.
             // Nemotron identifies the language from the audio itself and has an
             // answer within a couple of seconds, which is the difference between
-            // warning about a wrong engine now and warning about it a paragraph
+            // translating from the right source language now and a paragraph
             // from now. It latches once per session, so the text detector still
             // owns any later switch.
             Task { @MainActor [weak self] in

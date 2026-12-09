@@ -52,7 +52,6 @@ final class Preferences: @unchecked Sendable {
 
         // Translation
         static let translateTo = "translateTo"
-        static let recentTranslateTargets = "recentTranslateTargets"
         static let translationTiming = "translationTiming"
 
         // Capture
@@ -211,12 +210,6 @@ final class Preferences: @unchecked Sendable {
             }
         }
         set { write(\.translationTiming) { $0.set(newValue.rawValue, forKey: Key.translationTiming) } }
-    }
-
-    /// Recently used translation targets, newest first. Written by earlier
-    /// builds; read to seed the target pickers.
-    var recentTranslateTargets: [String] {
-        read(\.recentTranslateTargets) { $0.stringArray(forKey: Key.recentTranslateTargets) ?? [] }
     }
 
     // MARK: - Capture

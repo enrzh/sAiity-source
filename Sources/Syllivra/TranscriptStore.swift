@@ -587,23 +587,6 @@ actor TranscriptStore {
         return segs
     }
 
-    /// Delete sessions older than `days`, counting only successful removals.
-    ///
-    /// A transcript is a durable record of a conversation other people were
-    /// part of, and until now nothing ever expired one. Age is taken from the
-    /// session's own start date rather than the file's mtime, which an export
-    /// written into the session directory would otherwise reset.
-    @discardableResult
-    nonisolated static func deleteOlderThan(days: Int) -> (deleted: Int, failed: Int) {
-        let doomed = sessionsOlderThan(days: days)
-        var deleted = 0
-        for s in doomed { if delete(s) { deleted += 1 } }
-        if deleted > 0 {
-            NSLog("Syllivra retention: removed \(deleted) session(s) older than \(days) days")
-        }
-        return (deleted, doomed.count - deleted)
-    }
-
     /// What a retention setting WOULD delete. Separated from the deletion so
     /// the UI can name the number before doing it — a count after the fact is
     /// no use for a decision that cannot be undone.
@@ -611,17 +594,6 @@ actor TranscriptStore {
         guard days > 0 else { return [] }
         let cutoff = Date().addingTimeInterval(-Double(days) * 86_400)
         return list(in: directory).filter { $0.meta.startedAt < cutoff }
-    }
-
-    /// Whether the policy would take this session, on its own dates.
-    ///
-    /// The predicate `sessionsOlderThan` applies, named once so a caller
-    /// checking one session — the settings page counting what "Delete after 30
-    /// days" means for the session in front of the user — cannot disagree with
-    /// the sweep about it.
-    nonisolated static func isExpired(_ session: SessionRef, days: Int) -> Bool {
-        guard days > 0 else { return false }
-        return session.meta.startedAt < Date().addingTimeInterval(-Double(days) * 86_400)
     }
 
     /// Deletion is real: the directory goes, no tombstone, nothing else refers

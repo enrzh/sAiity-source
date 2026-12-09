@@ -32,9 +32,6 @@ import Testing
             #expect(defaults.string(forKey: "translateTo") == "de")
             preferences.translateTo = nil
             #expect(defaults.object(forKey: "translateTo") == nil)
-            #expect(preferences.recentTranslateTargets.isEmpty)
-            defaults.set(["fr", "ja"], forKey: "recentTranslateTargets")
-            #expect(preferences.recentTranslateTargets == ["fr", "ja"])
         }
     }
 

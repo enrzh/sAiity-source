@@ -787,6 +787,13 @@ struct TranscriptStoreTests {
     func retentionDeletesOnlyExpiredSessions() async throws {
         try await withTemporaryLibrary { _ in
             let now = Date()
+            // What TranscriptRetention.sweep does once admitted, without its
+            // process-wide admission checks.
+            func expire(days: Int) -> (deleted: Int, failed: Int) {
+                let doomed = TranscriptStore.sessionsOlderThan(days: days)
+                let deleted = doomed.filter { TranscriptStore.delete($0) }.count
+                return (deleted, doomed.count - deleted)
+            }
             func session(daysOld: Int, text: String) throws -> SessionRef {
                 try TranscriptStore.saveSession(
                     [Segment(i: 0, t0: 0, t1: 1, text: text, loc: "en",
@@ -802,26 +809,23 @@ struct TranscriptStoreTests {
             // deleting a user's data on a schedule they did not ask for is its
             // own kind of wrong.
             #expect(TranscriptStore.sessionsOlderThan(days: 0).isEmpty)
-            let disabled = TranscriptStore.deleteOlderThan(days: 0)
+            let disabled = expire(days: 0)
             #expect(disabled.deleted == 0 && disabled.failed == 0)
             #expect(TranscriptStore.list().count == 3)
 
             #expect(TranscriptStore.sessionsOlderThan(days: 30).map(\.id) == [old.id])
-            #expect(TranscriptStore.isExpired(old, days: 30))
-            #expect(!TranscriptStore.isExpired(recent, days: 30))
-            #expect(TranscriptStore.isExpired(old, days: 0) == false)
 
             // Age from the session's own start date, not the directory's mtime.
             let export = old.url.appendingPathComponent("Syllivra-export.srt")
             try Data().write(to: export)
             #expect(TranscriptStore.sessionsOlderThan(days: 30).map(\.id) == [old.id])
 
-            let expired = TranscriptStore.deleteOlderThan(days: 30)
+            let expired = expire(days: 30)
             #expect(expired.deleted == 1 && expired.failed == 0)
             #expect(!FileManager.default.fileExists(atPath: old.url.path))
             #expect(TranscriptStore.list().map(\.id) == [future.id, recent.id].sorted(by: >))
             // And it is idempotent: the second sweep finds nothing to do.
-            let repeated = TranscriptStore.deleteOlderThan(days: 30)
+            let repeated = expire(days: 30)
             #expect(repeated.deleted == 0 && repeated.failed == 0)
 
             let remaining = TranscriptStore.deleteAll()
@@ -991,8 +995,7 @@ struct TranscriptStoreTests {
 
             #expect(TranscriptStore.list().map(\.id) == [good.id])
             // And the good one survives a sweep: unreadable is not "expired".
-            let result = TranscriptStore.deleteOlderThan(days: 1)
-            #expect(result.deleted == 0 && result.failed == 0)
+            #expect(TranscriptStore.sessionsOlderThan(days: 1).isEmpty)
             #expect(FileManager.default.fileExists(atPath: broken.path))
             #expect(TranscriptStore.list().map(\.id) == [good.id])
         }

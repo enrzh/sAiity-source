@@ -17,7 +17,7 @@ protocol TranslationCoordinatorHost: AnyObject {
     func showLiveTranslation(_ text: String, sentenceID: Int)
 }
 
-/// Owns the caption translator for the app's lifetime: which engine and target,
+/// Owns the caption translator for the app's lifetime: its target,
 /// loading and swapping it, shedding it under memory pressure or when idle,
 /// writing it off after repeated failures, and translating caption sentences
 /// — closed ones for the transcript and the open one live.

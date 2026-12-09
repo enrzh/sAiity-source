@@ -159,11 +159,10 @@ enum SettingsWindowController {
         Task { await state.refresh() }
     }
 
-    /// The title follows the pane on screen. The legacy Models destination
-    /// maps to the Models page, and the old General destination lives inside Setup.
+    /// The title follows the pane on screen.
     static func applyChrome(to window: NSWindow? = nil) {
         guard let w = window ?? self.window else { return }
-        w.title = presentedPane.windowTitle
+        w.title = selectedPane.windowTitle
     }
 
     static func updateSidebarToolbarLabel(_ sidebarVisible: Bool) {
@@ -180,20 +179,6 @@ enum SettingsWindowController {
     /// and disclosures changed, so controls moved under the pointer.
     static let defaultSize = NSSize(width: 880, height: 660)
 
-    private static var presentedPane: SettingsPane {
-        switch selectedPane {
-        case .models: .library
-        case .general: .setup
-        default: selectedPane
-        }
-    }
-
-    static func selectModelsPane() {
-        selectedPane = .models
-        show()
-        NotificationCenter.default.post(name: .syllivraSelectSettingsPane,
-                                        object: SettingsPane.models.rawValue)
-    }
 }
 
 // MARK: - Views
@@ -201,23 +186,13 @@ enum SettingsWindowController {
 enum SettingsPane: String, CaseIterable, Hashable, Identifiable {
     case setup, captions, library, transcripts
 
-    // Legacy destinations remain valid for menu notifications and older tests,
-    // but are deliberately not presented as top-level navigation items.
-    case models, general
-
-    static var allCases: [SettingsPane] {
-        [.setup, .captions, .library, .transcripts]
-    }
-
     var id: String { rawValue }
     var title: LocalizedStringKey {
         switch self {
         case .setup: "General"
         case .captions: "Captions"
         case .library: "Models"
-        case .models: "Models"
         case .transcripts: "Transcripts"
-        case .general: "General"
         }
     }
     var windowTitle: String {
@@ -225,9 +200,7 @@ enum SettingsPane: String, CaseIterable, Hashable, Identifiable {
         case .setup: String(localized: "General")
         case .captions: String(localized: "Captions")
         case .library: String(localized: "Models")
-        case .models: String(localized: "Models")
         case .transcripts: String(localized: "Transcripts")
-        case .general: String(localized: "General")
         }
     }
     var symbol: String {
@@ -235,9 +208,7 @@ enum SettingsPane: String, CaseIterable, Hashable, Identifiable {
         case .setup: "gearshape"
         case .captions: "captions.bubble"
         case .library: "shippingbox"
-        case .models: "shippingbox"
         case .transcripts: "text.document"
-        case .general: "gearshape"
         }
     }
 }
@@ -257,7 +228,7 @@ struct SettingsRootView: View {
 
     init(state: AppState, initialPane: SettingsPane = .captions) {
         self.state = state
-        _selection = State(initialValue: Self.primaryPane(for: initialPane))
+        _selection = State(initialValue: initialPane)
     }
 
     var body: some View {
@@ -298,21 +269,13 @@ struct SettingsRootView: View {
         .onReceive(NotificationCenter.default.publisher(for: .syllivraSelectSettingsPane)) { note in
             guard let raw = note.object as? String,
                   let pane = SettingsPane(rawValue: raw) else { return }
-            selection = Self.primaryPane(for: pane)
+            selection = pane
         }
     }
 
     private func navigationRow(_ pane: SettingsPane) -> some View {
         Label(pane.title, systemImage: pane.symbol)
         .tag(pane)
-    }
-
-    private static func primaryPane(for pane: SettingsPane) -> SettingsPane {
-        switch pane {
-        case .models: .library
-        case .general: .setup
-        default: pane
-        }
     }
 
     @ViewBuilder
@@ -329,8 +292,6 @@ struct SettingsRootView: View {
                 TranscriptsView(state: state)
                     .task { await state.refreshLibraryAsync() }
             }
-        case .models, .general:
-            EmptyView()
         }
     }
 }
