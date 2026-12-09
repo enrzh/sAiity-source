@@ -112,18 +112,18 @@ extension SavedTranscriptOperationTests {
                 else { defaults.removeObject(forKey: "onboardingCompletedVersion") }
             }
             ASREngine.selected = .nemotron
-            let app = AppDelegate()
+            let app = CaptionPipeline()
             let backend = PrepareCountingBackend()
             app.useCaptionBackendForTests { backend }
 
-            app.startCaptionsForTests()
-            await app.captionResourcesForTests.startTask?.value
+            app.start()
+            await app.resources.startTask?.value
 
             #expect(backend.prepares == 0)
-            #expect(!app.captionResourcesForTests.pool.isPrepared)
+            #expect(!app.resources.pool.isPrepared)
             #expect(requests.value == 1)
-            #expect(!app.captionsActiveForTests)
-            #expect(app.captionStatusForTests == ScreenRecordingPermission.Missing().localizedDescription)
+            #expect(!app.state.isActive)
+            #expect(app.statusLine == ScreenRecordingPermission.Missing().localizedDescription)
         }
 
         final class OfflineBackend: TranscriptionBackend, @unchecked Sendable {
@@ -158,14 +158,14 @@ extension SavedTranscriptOperationTests {
                 }
             }
             ASREngine.selected = .nemotron
-            let app = AppDelegate()
+            let app = CaptionPipeline()
             app.useCaptionBackendForTests { OfflineBackend() }
 
-            app.startCaptionsForTests()
-            await app.captionResourcesForTests.startTask?.value
+            app.start()
+            await app.resources.startTask?.value
 
-            #expect(!app.captionsActiveForTests)
-            #expect(app.captionStatusForTests == String(localized: "Couldn't download the speech model. Check your internet connection, then start captions again."))
+            #expect(!app.state.isActive)
+            #expect(app.statusLine == String(localized: "Couldn't download the speech model. Check your internet connection, then start captions again."))
         }
     }
 }
@@ -201,15 +201,15 @@ extension SavedTranscriptOperationTests {
                 if let oldSetup { defaults.set(oldSetup, forKey: "onboardingCompletedVersion") }
                 else { defaults.removeObject(forKey: "onboardingCompletedVersion") }
             }
-            let app = AppDelegate()
-            let prepared = await app.prepareCaptionTranslatorForTests(FailingTranslator(), target: "de")
+            let app = CaptionPipeline()
+            let prepared = await app.translation.prepareForTests(FailingTranslator(), target: "de")
             #expect(!prepared)
-            #expect(app.translatorQuarantineForTests == [.madlad])
-            #expect(app.captionStatusForTests == String(localized: "Translation stopped after an error. Captions continue."))
+            #expect(app.translation.quarantineForTests == [.madlad])
+            #expect(app.statusLine == String(localized: "Translation stopped after an error. Captions continue."))
 
-            app.startCaptionsForTests()
-            #expect(app.translatorQuarantineForTests.isEmpty)
-            await app.captionResourcesForTests.startTask?.value
+            app.start()
+            #expect(app.translation.quarantineForTests.isEmpty)
+            await app.resources.startTask?.value
         }
     }
 }
@@ -223,19 +223,19 @@ extension SavedTranscriptOperationTests {
             var style = oldStyle
             style.hidden = true
             CaptionStyle.current = style
-            let app = AppDelegate()
+            let app = CaptionPipeline()
             defer {
                 app.setCaptionStateForTests(.idle)
                 CaptionStyle.current = oldStyle
             }
             app.setCaptionStateForTests(.running)
-            app.captureStateChangedForTests(.audible)
-            #expect(app.captionStatusForTests == String(localized: "Listening"))
+            app.captureStateChanged(.audible)
+            #expect(app.statusLine == String(localized: "Listening"))
             app.detectLanguageForTests("de")
             let german = Locale.current.localizedString(forLanguageCode: "de") ?? "de"
-            #expect(app.captionStatusForTests == String(localized: "Listening · \(german)"))
-            app.captureStateChangedForTests(.audible)
-            #expect(app.captionStatusForTests == String(localized: "Listening · \(german)"))
+            #expect(app.statusLine == String(localized: "Listening · \(german)"))
+            app.captureStateChanged(.audible)
+            #expect(app.statusLine == String(localized: "Listening · \(german)"))
         }
     }
 }
@@ -245,20 +245,20 @@ extension SavedTranscriptOperationTests {
     @Test("an offline download says to check the connection, also when wrapped")
     func offlineMessage() {
         let offline = String(localized: "Couldn't download the speech model. Check your internet connection, then start captions again.")
-        #expect(AppDelegate.startFailure(for: URLError(.notConnectedToInternet), speechModelDamaged: false)
+        #expect(CaptionPipeline.startFailure(for: URLError(.notConnectedToInternet), speechModelDamaged: false)
                 == (offline, nil))
         let wrapped = NSError(domain: "FluidAudio", code: 7,
                               userInfo: [NSUnderlyingErrorKey: URLError(.networkConnectionLost) as NSError])
-        #expect(AppDelegate.startFailure(for: wrapped, speechModelDamaged: false).message == offline)
+        #expect(CaptionPipeline.startFailure(for: wrapped, speechModelDamaged: false).message == offline)
     }
 
     @Test("each start failure names exactly the one action that fixes it")
     func oneActionPerFailure() {
-        #expect(AppDelegate.startFailure(for: ScreenRecordingPermission.Missing(), speechModelDamaged: false).action
+        #expect(CaptionPipeline.startFailure(for: ScreenRecordingPermission.Missing(), speechModelDamaged: false).action
                 == .openPrivacySettings)
-        let damaged = AppDelegate.startFailure(for: NSError(domain: "x", code: 1), speechModelDamaged: true)
+        let damaged = CaptionPipeline.startFailure(for: NSError(domain: "x", code: 1), speechModelDamaged: true)
         #expect(damaged == (String(localized: "The speech model needs to be downloaded again."), .redownloadSpeechModel))
-        #expect(AppDelegate.startFailure(for: BackendError.notPrepared, speechModelDamaged: false)
+        #expect(CaptionPipeline.startFailure(for: BackendError.notPrepared, speechModelDamaged: false)
                 == (String(localized: "Captions could not start. Try again."), nil))
     }
 
@@ -266,9 +266,9 @@ extension SavedTranscriptOperationTests {
     func diskShortfall() throws {
         let asset = try #require(ASREngine.nemotron.assetDescriptors.first)
         let required = try #require(asset.advertisedBytes)
-        #expect(AppDelegate.diskShortfall(for: asset, available: required - 1)?
+        #expect(CaptionPipeline.diskShortfall(for: asset, available: required - 1)?
             .contains(ModelRegistry.format(required)) == true)
-        #expect(AppDelegate.diskShortfall(for: asset, available: required) == nil)
-        #expect(AppDelegate.diskShortfall(for: asset, available: nil) == nil)
+        #expect(CaptionPipeline.diskShortfall(for: asset, available: required) == nil)
+        #expect(CaptionPipeline.diskShortfall(for: asset, available: nil) == nil)
     }
 }

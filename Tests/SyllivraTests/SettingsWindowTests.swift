@@ -425,13 +425,13 @@ extension SavedTranscriptOperationTests {
 
     @Test("an explicitly requested translation target wins over the captions target")
     func requestedPreparationTargetIsIndependent() {
-        #expect(AppDelegate.translationTargetForPreparation(
+        #expect(TranslationCoordinator.translationTargetForPreparation(
             captionsTarget: nil,
             requestedTarget: "de") == "de")
-        #expect(AppDelegate.translationTargetForPreparation(
+        #expect(TranslationCoordinator.translationTargetForPreparation(
             captionsTarget: "fr",
             requestedTarget: "de") == "de")
-        #expect(AppDelegate.translationTargetForPreparation(
+        #expect(TranslationCoordinator.translationTargetForPreparation(
             captionsTarget: "fr",
             requestedTarget: nil) == "fr")
     }

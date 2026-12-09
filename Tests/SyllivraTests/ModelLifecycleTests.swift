@@ -261,15 +261,15 @@ extension SavedTranscriptOperationTests {
 
     @Test("critical memory pressure cancels a pending translator eviction")
     func criticalPressureCancelsTranslatorEviction() async throws {
-        let app = AppDelegate()
-        app.armTranslatorEvictionForTests(after: .milliseconds(100))
+        let app = CaptionPipeline()
+        app.translation.armEvictionForTests(after: .milliseconds(100))
 
-        #expect(app.translatorEvictionScheduledForTests)
-        app.handleMemoryPressureForTests(.critical)
+        #expect(app.translation.evictionScheduledForTests)
+        app.translation.handleMemoryPressure(.critical)
         try await Task.sleep(for: .milliseconds(300))
 
-        #expect(!app.translatorEvictionScheduledForTests)
-        #expect(!app.translatorReadyForTests)
+        #expect(!app.translation.evictionScheduledForTests)
+        #expect(!app.translation.readyForTests)
     }
 }
 }

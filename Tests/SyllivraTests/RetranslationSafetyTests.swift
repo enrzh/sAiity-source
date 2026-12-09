@@ -229,7 +229,7 @@ extension SavedTranscriptOperationTests {
         try await TranscriptTestLibrary.withTemporaryDirectory { _ in
             let session = try saveSession(["Keep this."])
             defer { TranscriptStore.delete(session) }
-            let app = AppDelegate()
+            let app = CaptionPipeline()
             defer { app.setCaptionStateForTests(.idle) }
             app.setCaptionStateForTests(.stopping)
             #expect(CaptionSession.shared.isRunning)
@@ -644,7 +644,7 @@ extension SavedTranscriptOperationTests {
             let expected = "Translating a saved transcript — wait for that to finish, or cancel it"
             let state = AppState()
             state.assets = [ModelRegistry.status(of: asset), ModelRegistry.status(of: partialAsset)]
-            let app = AppDelegate()
+            let app = CaptionPipeline()
 
             CaptionSession.shared.beginRetranslation()
             await state.delete(asset)

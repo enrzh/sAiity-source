@@ -39,17 +39,17 @@ extension SavedTranscriptOperationTests {
           .timeLimit(.minutes(1)))
     func quitClosesTheOpenSentence() async {
         await snapshottingPreferences {
-            let app = AppDelegate()
+            let app = CaptionPipeline()
             app.openSentenceForTests(["the last thing", "anybody said"])
 
             await app.flushOnQuit()
 
-            #expect(app.pendingSentenceForTests.isEmpty,
+            #expect(app.sentence.parts.isEmpty,
                     "the open sentence survived the quit")
-            #expect(app.sessionLinesForTests.map(\.text) == ["the last thing anybody said"])
+            #expect(app.recorder.lines.map(\.text) == ["the last thing anybody said"])
             // One close, one line: a second quit must not duplicate it.
             await app.flushOnQuit()
-            #expect(app.sessionLinesForTests.count == 1)
+            #expect(app.recorder.lines.count == 1)
         }
     }
 
@@ -57,12 +57,12 @@ extension SavedTranscriptOperationTests {
           .timeLimit(.minutes(1)))
     func quitWithoutAnOpenSentenceAddsNoLine() async {
         await snapshottingPreferences {
-            let app = AppDelegate()
+            let app = CaptionPipeline()
 
             await app.flushOnQuit()
 
-            #expect(app.sessionLinesForTests.isEmpty)
-            #expect(app.pendingTranscriptWritesForTests == 0)
+            #expect(app.recorder.lines.isEmpty)
+            #expect(app.recorder.pendingWrites == 0)
         }
     }
 
@@ -70,16 +70,16 @@ extension SavedTranscriptOperationTests {
           .timeLimit(.minutes(1)))
     func drainLetsAQueuedWriteLand() async throws {
         try await TranscriptTestLibrary.withTemporaryDirectory { _ in
-        let app = AppDelegate()
-        await app.beginRecordingForTests()
+        let app = CaptionPipeline()
+        await app.beginRecording()
         app.openSentenceForTests(["written before quit"])
-        app.closeSentenceForTests()
-        #expect(app.pendingTranscriptWritesForTests == 1,
+        app.closeSentence()
+        #expect(app.recorder.pendingWrites == 1,
                 "closing a sentence queued no transcript write to wait for")
 
         await app.drainTranscriptWrites(within: .seconds(5))
 
-        #expect(app.pendingTranscriptWritesForTests == 0,
+        #expect(app.recorder.pendingWrites == 0,
                 "the drain did not let the queued write run")
         #expect(await TranscriptStore.shared.currentLineCount == 1)
         // Captured before `end()`, which closes the session and forgets its
@@ -99,12 +99,12 @@ extension SavedTranscriptOperationTests {
     @Test("the quit drain is bounded and does not wait when nothing is owed",
           .timeLimit(.minutes(1)))
     func drainReturnsWhenNothingIsPending() async {
-        let app = AppDelegate()
+        let app = CaptionPipeline()
         let started = ContinuousClock.now
         await app.drainTranscriptWrites(within: .seconds(5))
         let elapsed = ContinuousClock.now.duration(to: started)
 
-        #expect(app.pendingTranscriptWritesForTests == 0)
+        #expect(app.recorder.pendingWrites == 0)
         #expect(elapsed < .seconds(1),
                 "the drain waited for a deadline it had no reason to wait for")
     }
@@ -113,7 +113,7 @@ extension SavedTranscriptOperationTests {
     func quitIsDeferredUntilTheFlushFinishes() async {
         await snapshottingPreferences {
             let app = AppDelegate()
-            app.openSentenceForTests(["deferred quit"])
+            app.captions.openSentenceForTests(["deferred quit"])
 
             let reply = app.applicationShouldTerminate(NSApp)
 
@@ -123,11 +123,11 @@ extension SavedTranscriptOperationTests {
             // sleeps: the flush waits on the write chain, so yielding alone
             // would never give it the time it needs.
             let deadline = ContinuousClock.now + .seconds(2)
-            while !app.pendingSentenceForTests.isEmpty, ContinuousClock.now < deadline {
+            while !app.captions.sentence.parts.isEmpty, ContinuousClock.now < deadline {
                 try? await Task.sleep(for: .milliseconds(10))
             }
-            #expect(app.pendingSentenceForTests.isEmpty)
-            #expect(app.sessionLinesForTests.map(\.text) == ["deferred quit"])
+            #expect(app.captions.sentence.parts.isEmpty)
+            #expect(app.captions.recorder.lines.map(\.text) == ["deferred quit"])
         }
     }
 }

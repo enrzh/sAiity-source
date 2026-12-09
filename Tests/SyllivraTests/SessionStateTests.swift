@@ -17,24 +17,24 @@ struct SessionStateTests {
         // The whole point. During `starting` the app may be mid-download with no
         // stream yet — but a model is being read, and the user must be able to
         // stop. Treating it as idle is what let a second Start run.
-        #expect(AppDelegate.SessionState.starting.isActive)
-        #expect(AppDelegate.SessionState.running.isActive)
+        #expect(CaptionSessionState.starting.isActive)
+        #expect(CaptionSessionState.running.isActive)
     }
 
     @Test("Idle and stopping are not active")
     func inactiveStates() {
-        #expect(!AppDelegate.SessionState.idle.isActive)
+        #expect(!CaptionSessionState.idle.isActive)
         // `stopping` is not active: teardown is already under way, and offering
         // Stop again would re-enter it.
-        #expect(!AppDelegate.SessionState.stopping.isActive)
+        #expect(!CaptionSessionState.stopping.isActive)
     }
 
     @Test("stopping owns caption resources until teardown reaches idle")
     func stoppingOccupiesResources() {
-        #expect(!AppDelegate.SessionState.idle.occupiesResources)
-        #expect(AppDelegate.SessionState.starting.occupiesResources)
-        #expect(AppDelegate.SessionState.running.occupiesResources)
-        #expect(AppDelegate.SessionState.stopping.occupiesResources)
+        #expect(!CaptionSessionState.idle.occupiesResources)
+        #expect(CaptionSessionState.starting.occupiesResources)
+        #expect(CaptionSessionState.running.occupiesResources)
+        #expect(CaptionSessionState.stopping.occupiesResources)
     }
 
     @Test("Cancelling an in-flight start stops it before it reaches capture")
