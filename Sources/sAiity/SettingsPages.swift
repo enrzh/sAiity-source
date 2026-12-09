@@ -309,11 +309,6 @@ struct TranscriptsView: View {
     @State private var retranslateProgress: Retranslator.Progress?
     @State private var retranslateNote: String?
     @State private var retranslating: SessionRef?
-    @State private var summarizer = TranscriptSummarizer()
-    @State private var summaryProgress: TranscriptSummarizer.Progress?
-    @State private var summarizing: SessionRef?
-    @State private var summaryFailure: (sessionID: String, message: String)?
-    @State private var summaryIDs: Set<String> = []
     @State private var libraryRevision = 0
     @State private var renamingSession: SessionRef?
     @State private var nameDraft = ""
@@ -332,7 +327,7 @@ struct TranscriptsView: View {
                         Text(TranscriptRetention.label(d)).tag(d)
                     }
                 }
-                .disabled(CaptionSession.shared.isProcessingTranscript || summarizing != nil)
+                .disabled(CaptionSession.shared.isProcessingTranscript)
                 .onChange(of: retentionDays) { old, new in
                     // Ask first: choosing a shorter period deletes everything
                     // already older than it, immediately and irreversibly.
@@ -405,7 +400,6 @@ struct TranscriptsView: View {
                         .help("Open this transcript")
                     }
                     // Keep a running session and its Cancel reachable during search.
-                    if let s = summarizing { sessionRow(s) }
                     if let s = retranslating { sessionRow(s) }
                 } else if !state.sessions.isEmpty {
                     ForEach(state.sessions, id: \.id) { s in
@@ -436,7 +430,7 @@ struct TranscriptsView: View {
                             Button("WebVTT") { exportLibrary("vtt") }
                         }
                         .fixedSize()
-                        .disabled(retranslateProgress != nil || retranslating != nil || summarizing != nil)
+                        .disabled(retranslateProgress != nil || retranslating != nil)
                     }
                     LabeledContent("Delete") {
                         Button("Delete All…", role: .destructive) {
@@ -455,7 +449,7 @@ struct TranscriptsView: View {
                                 Task { await state.refreshLibraryAsync(force: true) }
                             }
                         }
-                        .disabled(CaptionSession.shared.isProcessingTranscript || summarizing != nil || retranslating != nil)
+                        .disabled(CaptionSession.shared.isProcessingTranscript || retranslating != nil)
                     }
                 }
             }
@@ -463,14 +457,6 @@ struct TranscriptsView: View {
         .formStyle(.grouped)
         .task(id: "\(trimmedQuery)|\(state.sessions.map(\.id))|\(state.sessions.map(\.meta.title))|\(libraryRevision)") {
             await refreshSearch()
-        }
-        .task(id: "\(state.sessions.map(\.id))|\(libraryRevision)") {
-            let sessions = state.sessions
-            let ids = await Task.detached {
-                Set(sessions.filter { TranscriptSummaryStore.read($0) != nil }.map(\.id))
-            }.value
-            guard !Task.isCancelled else { return }
-            summaryIDs = ids
         }
         .onReceive(NotificationCenter.default.publisher(for: .saiityTranscriptLibraryChanged)) { _ in
             libraryRevision += 1
@@ -496,15 +482,6 @@ struct TranscriptsView: View {
         .sheet(item: $state.transcriptToOpen, onDismiss: { state.transcriptSegmentToReveal = nil }) { s in
             TranscriptViewerSheet(
                 session: s,
-                summaryProgress: summarizing?.id == s.id ? summaryProgress : nil,
-                isSummarizing: summarizing?.id == s.id,
-                summaryFailure: summaryFailure?.sessionID == s.id ? summaryFailure?.message : nil,
-                modelAvailable: summarizer.modelAvailable,
-                summaryUnavailable: retranslateProgress != nil || summarizing != nil || CaptionSession.shared.isProcessingTranscript,
-                onSummarize: { startSummary(s) },
-                onCancel: { Task { await summarizer.cancelAndWait() } },
-                onRemove: { removeSummary(s) },
-                onSummarizeWithLanguage: { startSummary(s, outputLanguage: $0) },
                 initialSegmentIndex: state.transcriptSegmentToReveal)
         }
     }
@@ -523,9 +500,6 @@ struct TranscriptsView: View {
                         }
                         Text("\(s.meta.lineCount) lines · \(s.meta.locale)")
                             .font(.caption).foregroundStyle(.secondary)
-                        if summaryIDs.contains(s.id) {
-                            Text("Summary").font(.caption).foregroundStyle(.secondary)
-                        }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
@@ -543,7 +517,7 @@ struct TranscriptsView: View {
                             Button(AppLanguage(code: code).displayName) { startRetranslate(s, to: code) }
                         }
                     }
-                    .disabled(retranslateProgress != nil || retranslating != nil || summarizing != nil || CaptionSession.shared.isProcessingTranscript)
+                    .disabled(retranslateProgress != nil || retranslating != nil || CaptionSession.shared.isProcessingTranscript)
                     Button("Rename…") {
                         nameDraft = s.meta.title ?? ""
                         renameFailure = nil
@@ -553,7 +527,7 @@ struct TranscriptsView: View {
                     Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([s.url]) }
                     Divider()
                     Button("Delete", role: .destructive) {
-                        guard summarizing?.id != s.id, retranslating?.id != s.id else { return }
+                        guard retranslating?.id != s.id else { return }
                         guard TranscriptStore.delete(s) else {
                             retranslateNote = String(localized: "Could not delete this transcript.")
                             Task { await state.refreshLibraryAsync(force: true) }
@@ -562,7 +536,7 @@ struct TranscriptsView: View {
                         SessionCatalog.invalidate()
                         Task { await state.refreshLibraryAsync(force: true) }
                     }
-                    .disabled(summarizing?.id == s.id || retranslating?.id == s.id)
+                    .disabled(retranslating?.id == s.id)
                 } label: {
                     Label("Session actions", systemImage: "ellipsis")
                         .labelStyle(.iconOnly)
@@ -577,16 +551,6 @@ struct TranscriptsView: View {
                     label: "Translating \(s.meta.startedAt.formatted(date: .abbreviated, time: .shortened))… \(p.done)/\(p.total)",
                     done: p.done, total: p.total,
                     cancel: { Task { await retranslator.cancelAndWait() } })
-            }
-            if let p = summaryProgress, summarizing?.id == s.id {
-                TranscriptProgressRow(
-                    label: "Summarizing \(s.meta.startedAt.formatted(date: .abbreviated, time: .shortened))… \(p.done)/\(p.total)",
-                    done: p.done, total: p.total,
-                    cancel: { Task { await summarizer.cancelAndWait() } })
-            }
-            if let failure = summaryFailure, failure.sessionID == s.id {
-                Label(failure.message, systemImage: "exclamationmark.triangle")
-                    .font(.caption).foregroundStyle(.orange)
             }
         }
     }
@@ -635,7 +599,7 @@ struct TranscriptsView: View {
     }
 
     private func startRetranslate(_ s: SessionRef, to code: String) {
-        guard retranslating == nil, retranslateProgress == nil, summarizing == nil else { return }
+        guard retranslating == nil, retranslateProgress == nil else { return }
         retranslateNote = nil
         retranslating = s
         Task {
@@ -667,39 +631,6 @@ struct TranscriptsView: View {
             } catch {
                 renameFailure = error.localizedDescription
             }
-        }
-    }
-
-    private func startSummary(_ s: SessionRef, outputLanguage: String? = nil) {
-        guard summarizing == nil, retranslateProgress == nil, retranslating == nil else { return }
-        summaryFailure = nil
-        summarizing = s
-        Task {
-            await summarizer.run(session: s, outputLanguage: outputLanguage) { p in
-                summaryProgress = p
-            } onFinish: { err in
-                if let err {
-                    summaryFailure = (s.id, err)
-                } else {
-                    summaryIDs.insert(s.id)
-                    NotificationCenter.default.post(name: .saiityTranscriptLibraryChanged, object: nil)
-                }
-            }
-            // Keep the controls busy until the model and task have unwound.
-            summaryProgress = nil
-            summarizing = nil
-        }
-    }
-
-    private func removeSummary(_ s: SessionRef) {
-        guard summarizing == nil else { return }
-        do {
-            guard try TranscriptSummaryStore.remove(s) else { throw CocoaError(.fileWriteNoPermission) }
-            summaryFailure = nil
-            summaryIDs.remove(s.id)
-            NotificationCenter.default.post(name: .saiityTranscriptLibraryChanged, object: nil)
-        } catch {
-            summaryFailure = (s.id, String(localized: "The summary could not be removed. The transcript and existing summary were kept."))
         }
     }
 
@@ -735,7 +666,7 @@ struct TranscriptsView: View {
         switch kind {
         case "srt": text = Export.srt(segs)
         case "vtt": text = Export.vtt(segs)
-        default: text = Export.markdown(segs, meta: s.meta, summary: TranscriptSummaryStore.read(s))
+        default: text = Export.markdown(segs, meta: s.meta)
         }
         if let url = Export.write(text, named: "transcript.\(kind)", in: s.url) {
             NSWorkspace.shared.activateFileViewerSelecting([url])
@@ -766,36 +697,12 @@ private struct TranscriptProgressRow: View {
 
 struct TranscriptViewerSheet: View {
     let session: SessionRef
-    let summaryProgress: TranscriptSummarizer.Progress?
-    let isSummarizing: Bool
-    let summaryFailure: String?
-    let modelAvailable: Bool
-    let summaryUnavailable: Bool
-    let onSummarize: () -> Void
-    let onCancel: () -> Void
-    let onRemove: () -> Void
-    var onSummarizeWithLanguage: ((String?) -> Void)? = nil
     var initialSegmentIndex: Int? = nil
     @State private var segments: [Segment] = []
-    @State private var summary: TranscriptSummary?
     @State private var query = ""
-    @State private var spokenLanguages: [String] = []
-    @State private var selectedSummaryLanguage: String?
-    @State private var hasLoaded = false
     @State private var reloadRevision = 0
     @State private var readingSize = 13.0
     @FocusState private var searchFocused: Bool
-
-    private var summaryLanguageChoices: [String] {
-        var choices = spokenLanguages
-        if let raw = Bundle.main.preferredLocalizations.first,
-           let code = TranscriptSummaryPlan.languageCode(raw)
-            ?? TranscriptSummaryPlan.languageCode(TranslationLanguage.baseCode(raw)),
-           !choices.contains(code) {
-            choices.append(code)
-        }
-        return choices
-    }
 
     private var shown: [Segment] {
         let q = query.trimmingCharacters(in: .whitespaces)
@@ -831,77 +738,6 @@ struct TranscriptViewerSheet: View {
                    }) {
             ScrollViewReader { proxy in
             List {
-                VStack(alignment: .leading, spacing: 10) {
-                    ViewThatFits(in: .horizontal) {
-                        HStack {
-                            Text("Summary").font(.headline).fixedSize()
-                            Spacer()
-                            summaryActions
-                        }
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text("Summary").font(.headline)
-                            summaryActions
-                        }
-                    }
-                    Text("Written on this Mac by the dictation cleanup model. It can miss or invent details. The spoken lines below are unchanged.")
-                        .font(.caption).foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    if spokenLanguages.count > 1 {
-                        Text("This transcript uses more than one language. Choose the language for its summary.")
-                            .font(.caption).foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                        Picker("Summary language", selection: $selectedSummaryLanguage) {
-                            Text("Choose a language").tag(Optional<String>.none)
-                            ForEach(summaryLanguageChoices, id: \.self) { code in
-                                Text(verbatim: AppLanguage(code: code).displayName).tag(Optional(code))
-                            }
-                        }
-                        .pickerStyle(.menu)
-                        .disabled(summaryUnavailable || isSummarizing)
-                    }
-                    if !modelAvailable {
-                        Text(String(localized: TranscriptSummarizer.modelRequiredMessage))
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
-                    if let p = summaryProgress {
-                        TranscriptProgressRow(
-                            label: "Summarizing \(session.meta.startedAt.formatted(date: .abbreviated, time: .shortened))… \(p.done)/\(p.total)",
-                            done: p.done, total: p.total, cancel: onCancel)
-                    }
-                    if let summaryFailure {
-                        Label(summaryFailure, systemImage: "exclamationmark.triangle")
-                            .font(.caption).foregroundStyle(.orange)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    if let summary {
-                        if let code = summary.outputLanguage {
-                            LabeledContent("Summary language", value: AppLanguage(code: code).displayName)
-                                .font(.caption).foregroundStyle(.secondary)
-                        }
-                        if !summary.recap.isEmpty {
-                            Text("Recap").font(.caption).foregroundStyle(.secondary)
-                            Text(verbatim: summary.recap).font(.system(size: readingSize)).textSelection(.enabled)
-                        }
-                        if !summary.decisions.isEmpty {
-                            Text("Decisions").font(.caption).foregroundStyle(.secondary)
-                            ForEach(Array(summary.decisions.enumerated()), id: \.offset) { _, line in
-                                Text(verbatim: line).font(.system(size: readingSize)).textSelection(.enabled)
-                            }
-                        }
-                        if !summary.actions.isEmpty {
-                            Text("Actions").font(.caption).foregroundStyle(.secondary)
-                            ForEach(Array(summary.actions.enumerated()), id: \.offset) { _, line in
-                                Text(verbatim: line).font(.system(size: readingSize)).textSelection(.enabled)
-                            }
-                        }
-                        if summary.omittedLineCount > 0 {
-                            Text("Earlier lines were left out of this summary.")
-                                .font(.caption).foregroundStyle(.secondary)
-                        }
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.vertical, 8)
                 if shown.isEmpty, !query.isEmpty {
                     ContentUnavailableView.search(text: query)
                 }
@@ -954,66 +790,25 @@ struct TranscriptViewerSheet: View {
         .presentationSizing(.fitted)
     }
 
-    private var summaryActions: some View {
-        HStack(spacing: 12) {
-            Button {
-                if let onSummarizeWithLanguage {
-                    onSummarizeWithLanguage(selectedSummaryLanguage)
-                } else {
-                    onSummarize()
-                }
-            } label: {
-                if summary == nil { Text("Summarize") }
-                else { Text("Summarize Again") }
-            }
-            .disabled(!hasLoaded || !modelAvailable || summaryUnavailable || isSummarizing
-                      || (spokenLanguages.count > 1 && selectedSummaryLanguage == nil))
-            if summary != nil {
-                Button("Remove Summary", role: .destructive, action: onRemove)
-                    .disabled(isSummarizing || CaptionSession.shared.isSummarizing)
-            }
-        }
-        .buttonStyle(.bordered)
-        .fixedSize()
-    }
-
     private func reload(afterContentLoaded: @escaping () async -> Void) async {
-        hasLoaded = false
         let session = session
-        await Self.load(session: session, content: { lines, savedSummary in
+        await Self.load(session: session, content: { lines in
             segments = lines
-            summary = savedSummary
             await afterContentLoaded()
-        }, languages: { codes in
-            spokenLanguages = codes
-            if let selectedSummaryLanguage, !summaryLanguageChoices.contains(selectedSummaryLanguage) {
-                self.selectedSummaryLanguage = nil
-            }
-            hasLoaded = true
         })
     }
 
     @MainActor
     static func load(session: SessionRef,
-                     analyze: @escaping @Sendable ([Segment]) async -> [String] = { TranscriptSummaryPlan.sessionLanguages($0) },
-                     content: ([Segment], TranscriptSummary?) async -> Void,
-                     languages: ([String]) -> Void) async {
-        let reading = Task.detached(priority: .userInitiated) { () -> ([Segment], TranscriptSummary?) in
-            let segments = TranscriptStore.segments(of: session)
-            return (segments, TranscriptSummaryStore.read(session))
+                     content: ([Segment]) async -> Void) async {
+        let reading = Task.detached(priority: .userInitiated) { () -> [Segment] in
+            TranscriptStore.segments(of: session)
         }
         let loaded = await withTaskCancellationHandler {
             await reading.value
         } onCancel: { reading.cancel() }
         guard !Task.isCancelled else { return }
-        await content(loaded.0, loaded.1)
-        guard !Task.isCancelled else { return }
-        let analysis = Task.detached(priority: .utility) { await analyze(loaded.0) }
-        let codes = await withTaskCancellationHandler {
-            await analysis.value
-        } onCancel: { analysis.cancel() }
-        guard !Task.isCancelled else { return }
-        languages(codes)
+        await content(loaded)
     }
 }
 

@@ -46,14 +46,10 @@ final class CaptionSession {
     func beginRetranslation() { retranslationRuns += 1 }
     func endRetranslation() { retranslationRuns = max(0, retranslationRuns - 1) }
 
-    private(set) var isSummarizing = false
-    func setSummarizing(_ on: Bool) { isSummarizing = on }
-    var isProcessingTranscript: Bool { isRetranslating || isSummarizing }
+    var isProcessingTranscript: Bool { isRetranslating }
 
     var transcriptWorkMessage: String.LocalizationValue {
-        isSummarizing
-            ? "Summarizing a saved transcript — wait for that to finish, or cancel it"
-            : "Translating a saved transcript — wait for that to finish, or cancel it"
+        "Translating a saved transcript — wait for that to finish, or cancel it"
     }
 
     /// Drop every loaded model so its files can actually be removed. No-op when

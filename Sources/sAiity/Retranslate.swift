@@ -100,10 +100,6 @@ final class Retranslator {
             onFinish(String(localized: "Model files are being removed. Wait for that to finish."))
             return
         }
-        guard !CaptionSession.shared.isSummarizing else {
-            onFinish(String(localized: CaptionSession.shared.transcriptWorkMessage))
-            return
-        }
         guard !CaptionSession.shared.isRunning else {
             onFinish(String(localized: "Stop the captions first — the translator is busy with the live session."))
             return

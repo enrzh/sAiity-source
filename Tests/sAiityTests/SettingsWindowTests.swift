@@ -258,60 +258,15 @@ extension SavedTranscriptOperationTests {
         }
     }
 
-    @Test("transcript content is available while summary-language analysis is still pending")
+    @Test("transcript content loads original and translated lines")
     func transcriptDisplaysBeforeLanguageAnalysis() async throws {
         try await TranscriptTestLibrary.withTemporaryDirectory { root in
             let lines = [Segment(i: 0, t0: 0, t1: 1, text: "Synthetic original 日本語", loc: "ja", tr: "Synthetic translation", trLoc: "en", words: nil)]
             let session = try TranscriptStore.saveSession(lines, locale: "ja", translateTo: "en", in: root)
-            let (gate, release) = AsyncStream<[String]>.makeStream()
-            var entered = false
             var displayed: [Segment] = []
-            var analyzed: [String]?
-            let loading = Task {
-                await TranscriptViewerSheet.load(session: session, analyze: { _ in
-                    await MainActor.run { entered = true }
-                    for await codes in gate { return codes }
-                    return []
-                }, content: { displayed = $0; #expect($1 == nil) }, languages: { analyzed = $0 })
-            }
-            let deadline = ContinuousClock.now + .seconds(2)
-            while !entered, ContinuousClock.now < deadline { try? await Task.sleep(for: .milliseconds(1)) }
-            #expect(entered)
+            await TranscriptViewerSheet.load(session: session, content: { displayed = $0 })
             #expect(displayed.map(\.text) == lines.map(\.text))
             #expect(displayed.map(\.tr) == lines.map(\.tr))
-            #expect(analyzed == nil)
-            release.yield(["ja"]); release.finish()
-            await loading.value
-            #expect(analyzed == ["ja"])
-        }
-    }
-
-    @Test("closing a transcript cancels its detached language analysis")
-    func transcriptClosingCancelsLanguageAnalysis() async throws {
-        try await TranscriptTestLibrary.withTemporaryDirectory { root in
-            let session = try TranscriptStore.saveSession([Segment(i: 0, t0: 0, t1: 1, text: "Synthetic test", loc: "en", tr: nil, trLoc: nil, words: nil)], locale: "en", translateTo: nil, in: root)
-            let (gate, release) = AsyncStream<[String]>.makeStream()
-            var entered = false
-            var cancelled = false
-            var publishedLanguages = false
-            let loading = Task {
-                await TranscriptViewerSheet.load(session: session, analyze: { _ in
-                    await MainActor.run { entered = true }
-                    for await codes in gate { return codes }
-                    await MainActor.run { cancelled = Task.isCancelled }
-                    return []
-                }, content: { _, _ in }, languages: { _ in publishedLanguages = true })
-            }
-            var deadline = ContinuousClock.now + .seconds(2)
-            while !entered, ContinuousClock.now < deadline { try? await Task.sleep(for: .milliseconds(1)) }
-            #expect(entered)
-            loading.cancel()
-            deadline = ContinuousClock.now + .seconds(2)
-            while !cancelled, ContinuousClock.now < deadline { try? await Task.sleep(for: .milliseconds(1)) }
-            #expect(cancelled)
-            #expect(!publishedLanguages)
-            release.finish()
-            await loading.value
         }
     }
 
@@ -323,11 +278,11 @@ extension SavedTranscriptOperationTests {
             for run in 0..<3 {
                 let began = ContinuousClock.now
                 var ready: Duration = .zero
-                await TranscriptViewerSheet.load(session: session, content: { loaded, _ in
+                await TranscriptViewerSheet.load(session: session, content: { loaded in
                     ready = began.duration(to: .now)
                     #expect(loaded.map(\.text) == lines.map(\.text))
                     #expect(loaded.map(\.tr) == lines.map(\.tr))
-                }, languages: { #expect($0 == ["en"]) })
+                })
                 print("SYLLIVRA_PERF transcript lines=2000 run=\(run) ready=\(ready) total=\(began.duration(to: .now))")
             }
         }

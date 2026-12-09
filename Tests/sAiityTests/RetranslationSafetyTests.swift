@@ -523,11 +523,6 @@ extension SavedTranscriptOperationTests {
             #expect(session.url.deletingLastPathComponent() == root)
             #expect(TranscriptRetention.days == 7)
             #expect(TranscriptStore.sessionsOlderThan(days: 7, in: root).map(\.url) == [session.url])
-            CaptionSession.shared.setSummarizing(true)
-            let summarySweep = await TranscriptRetention.sweep()
-            CaptionSession.shared.setSummarizing(false)
-            #expect(summarySweep.deleted == 0 && summarySweep.failed == 0)
-            #expect((try? Data(contentsOf: file)) == original)
             CaptionSession.shared.beginRetranslation()
             let translationSweep = await TranscriptRetention.sweep()
             CaptionSession.shared.endRetranslation()
@@ -548,7 +543,7 @@ extension SavedTranscriptOperationTests {
             defer {
                 TranscriptRetention.days = days
                 TranscriptRetention.afterListingForTests = nil
-                CaptionSession.shared.setSummarizing(false)
+                if CaptionSession.shared.isRetranslating { CaptionSession.shared.endRetranslation() }
             }
             TranscriptRetention.days = 7
             let old = try TranscriptStore.saveSession([Segment(i: 0, t0: 0, t1: 1, text: "expired temporary fixture", loc: "en", tr: nil, trLoc: nil, words: nil)],
@@ -556,11 +551,11 @@ extension SavedTranscriptOperationTests {
             let file = old.url.appendingPathComponent("segments.jsonl")
             let original = try Data(contentsOf: file)
             #expect(TranscriptStore.sessionsDir == root)
-            TranscriptRetention.afterListingForTests = { CaptionSession.shared.setSummarizing(true) }
+            TranscriptRetention.afterListingForTests = { CaptionSession.shared.beginRetranslation() }
             let protected = await TranscriptRetention.sweep()
             #expect(protected.deleted == 0 && protected.failed == 0)
             #expect(try Data(contentsOf: file) == original)
-            CaptionSession.shared.setSummarizing(false)
+            CaptionSession.shared.endRetranslation()
             TranscriptRetention.afterListingForTests = nil
             let idle = await TranscriptRetention.sweep()
             #expect(idle.deleted == 1 && idle.failed == 0)
@@ -644,6 +639,39 @@ extension SavedTranscriptOperationTests {
                 atPath: partial.appendingPathComponent("weights.part").path),
                 "an interrupted download was cleared from under a running re-translation")
         }
+    }
+
+    @Test("combining marks CJK Thai and RTL keep their exact logical UTF8 order in copy payloads and exports")
+    func unicodeCopyAndExportOrderIsPreserved() async throws {
+        try await TranscriptTestLibrary.withTemporaryDirectory { _ in
+            let texts = ["Cafe\u{301} 12", "日本語 34", "مرحبا 56", "שלום 78", "สวัสดี 90", "ABC אבג 12"]
+            let segments = texts.enumerated().map { index, text in
+                Segment(i: index, t0: Double(index), t1: Double(index) + 1, text: text, loc: "en",
+                        tr: nil, trLoc: nil, words: nil)
+            }
+            let session = try TranscriptStore.saveSession(segments, locale: "auto", translateTo: nil)
+            let loaded = TranscriptStore.segments(of: session)
+            #expect(loaded.map { Array($0.text.utf8) } == texts.map { Array($0.utf8) })
+            // Test the copy payload only: never take ownership of the real clipboard.
+            #expect(Array(Export.txt(loaded).utf8) == Array(texts.joined(separator: "\n").utf8))
+            let outputs = [Export.markdown(loaded, meta: session.meta, localized: false),
+                           Export.srt(loaded), Export.vtt(loaded)]
+            for output in outputs {
+                let bytes = Data(output.utf8)
+                for text in texts { #expect(bytes.range(of: Data(text.utf8)) != nil) }
+            }
+        }
+    }
+
+    @Test("saved transcript work remains busy until the last retranslation owner exits")
+    func retranslationOwnersRemainBusy() {
+        CaptionSession.shared.beginRetranslation()
+        CaptionSession.shared.beginRetranslation()
+        #expect(CaptionSession.shared.isProcessingTranscript)
+        CaptionSession.shared.endRetranslation()
+        #expect(CaptionSession.shared.isProcessingTranscript)
+        CaptionSession.shared.endRetranslation()
+        #expect(!CaptionSession.shared.isProcessingTranscript)
     }
 }
 }

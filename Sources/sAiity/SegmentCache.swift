@@ -152,8 +152,8 @@ enum TranscriptRetention {
     /// Apply the policy. Called at launch, on change, and every six hours.
     ///
     /// List away from the main actor using the captured library root. Final
-    /// admission and removal share a main-actor turn: a summary, retranslation
-    /// or caption start cannot slip into a suspended check/deletion gap.
+    /// admission and removal share a main-actor turn: a retranslation or
+    /// caption start cannot slip into a suspended check/deletion gap.
     @MainActor
     @discardableResult
     static func sweep() async -> (deleted: Int, failed: Int) {

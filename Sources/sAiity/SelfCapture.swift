@@ -169,10 +169,6 @@ enum SelfCapture {
         guard let session = try? TranscriptStore.saveSession(segments, locale: "en", translateTo: nil),
               let _ = try? TranscriptStore.saveSession(segments, locale: "de", translateTo: nil) else { return }
         try? await TranscriptStore.shared.renameSession(session, title: "製品レビュー — Café 👩🏽‍💻")
-        let summary = TranscriptSummary(recap: "The team agreed to ship Friday and share the notes.",
-                                        decisions: ["Ship on Friday."], actions: ["Send the meeting notes."],
-                                        omittedLineCount: 0, createdAt: Date())
-        try? TranscriptSummaryStore.write(summary, to: session)
         SettingsWindowController.selectedPane = .transcripts
         NotificationCenter.default.post(name: .saiitySelectSettingsPane, object: SettingsPane.transcripts.rawValue)
         SettingsWindowController.show()
@@ -181,15 +177,9 @@ enum SelfCapture {
         captureWindow(named: "transcripts", into: directory)
 
         let displayedSession = SettingsWindowController.state.sessions.first(where: { $0.id == session.id }) ?? session
-        for variant in ["summary", "missing-model", "progress", "failure", "search-match"] {
-            if variant == "missing-model" { try? TranscriptSummaryStore.remove(session) }
-            else { try? TranscriptSummaryStore.write(summary, to: session) }
-            let progress = variant == "progress" ? TranscriptSummarizer.Progress(done: 2, total: 3, note: "Summarizing…") : nil
+        for variant in ["default", "search-match"] {
             let viewer = TranscriptViewerSheet(
-                session: displayedSession, summaryProgress: progress, isSummarizing: progress != nil,
-                summaryFailure: variant == "failure" ? String(localized: "The summary did not finish. The transcript is unchanged.") : nil,
-                modelAvailable: variant != "missing-model", summaryUnavailable: progress != nil,
-                onSummarize: {}, onCancel: {}, onRemove: {},
+                session: displayedSession,
                 initialSegmentIndex: variant == "search-match" ? 80 : nil)
             let parent = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 860, height: 760),
                                   styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
