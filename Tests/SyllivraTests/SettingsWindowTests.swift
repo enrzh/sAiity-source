@@ -63,64 +63,139 @@ extension SavedTranscriptOperationTests.SettingsWindowTests {
         #expect(state.modelError != nil && releases == 0 && !session.isRemovingModels)
     }
 
-    @Test("unselected old warm owner drains before unlink and keeps removal admission closed")
-    func oldWarmOwnerDrainsBeforeUnlink() async throws {
-        try await withIsolatedPreferences { _ in
+    /// The production path end to end: the pipeline launch attaches (its own
+    /// `releaseModels`, a real pool holding a warm recogniser), `AppState.delete`,
+    /// and the unlink in `ModelRegistry.remove`. The unlink boundary is observed
+    /// through `LoadHealth.changed`, which `remove` posts synchronously just
+    /// before it removes the directory when the asset carries a load-failure
+    /// record — so the probe runs at the last moment the files still exist.
+    @Test("Delete stops the session, releases the model in use, then unlinks; Start and Download are refused throughout")
+    func deletionReleasesBeforeUnlink() async throws {
+        try await withIsolatedPreferences { preferences in
             let scratch = try #require(ProcessInfo.processInfo.environment["CODEX_TASK_TMP"])
-            let directory = URL(fileURLWithPath: scratch)
-                .appendingPathComponent("old-warm-\(UUID().uuidString)")
+            let directory = URL(fileURLWithPath: scratch).appendingPathComponent("in-use-\(UUID().uuidString)")
             let file = directory.appendingPathComponent("model.bin")
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             try Data("fake".utf8).write(to: file)
             defer { try? FileManager.default.removeItem(at: directory) }
+            let asset = ModelAsset(id: "test.in-use.\(UUID().uuidString)", family: .recognition,
+                title: "Synthetic model in use", detail: "", recommended: false, licence: nil,
+                advertisedBytes: 4, directory: directory, markers: ["model.bin"], install: nil)
+            preferences.assetLoadFailures = [asset.id: "synthetic"]
 
+            preferences.onboardingCompletedVersion = Onboarding.currentVersion
             let session = CaptionSession.shared
-            let previousRelease = session.releaseModels
-            let wasRemoving = session.isRemovingModels
-            try #require(!wasRemoving && !session.isProcessingTranscript)
-            defer {
-                session.releaseModels = previousRelease
-                session.setRemovingModels(wasRemoving)
-            }
-            // No caption session is running (none is attached in a test process).
-            try #require(session.state == .idle)
-            let state = AppState()
+            try #require(!session.isRemovingModels)
+            let backend = SavedTranscriptOperationTests.ModelLifecycleTests.FakeLifecycleBackend()
+            let gated = CaptionPipeline(makeBackend: { backend },
+                                        screenRecording: .init(probe: { false }, request: {}))
+            let delegate = AppDelegate(captions: gated)
+            delegate.connectSession()
+            try #require(session.pipeline === gated)
+            // The recogniser is warm: what a deletion has to release first.
+            try await gated.resources.pool.prepare { _ in }
+            try #require(gated.resources.pool.isPrepared && backend.releases == 0)
+
+            var events: [String] = []
+            gated.onStatusChanged = { if gated.statusLine == String(localized: "Stopping…") { events.append("stop") } }
             let gate = AsyncStream<Void>.makeStream()
             defer { gate.continuation.yield(()); gate.continuation.finish() }
-            var releaseEntered = false, releaseFinished = false, deleteFinished = false
-            var events: [String] = []
-            session.releaseModels = {
-                #expect(session.isRemovingModels)
-                #expect(FileManager.default.fileExists(atPath: file.path))
-                releaseEntered = true
-                events.append("release-enter")
+            var releaseEntered = false
+            backend.onRelease = {
+                await MainActor.run {
+                    events.append("release-enter")
+                    releaseEntered = true
+                }
                 for await _ in gate.stream { break }
-                // Nothing is unlinked while the release is still running.
-                #expect(FileManager.default.fileExists(atPath: file.path))
-                releaseFinished = true
-                events.append("release-exit")
+                await MainActor.run { events.append("release-exit") }
             }
-            let asset = ModelAsset(id: "test.old-warm.\(UUID().uuidString)", family: .translation,
-                title: "Synthetic old warm owner", detail: "", recommended: false, licence: nil,
-                advertisedBytes: 4, directory: directory, markers: ["model.bin"],
-                install: nil)
+            var probed = false
+            let probe = NotificationCenter.default.addObserver(forName: LoadHealth.changed, object: nil, queue: nil) { _ in
+                // Other tests post this too, possibly off the main thread.
+                // Only this asset's record being cleared is the unlink boundary.
+                guard Thread.isMainThread, preferences.assetLoadFailures[asset.id] == nil else { return }
+                MainActor.assumeIsolated {
+                    guard !probed, FileManager.default.fileExists(atPath: file.path) else { return }
+                    probed = true
+                    events.append("unlink")
+                    #expect(session.isRemovingModels, "files are removed with removal admission open")
+                    #expect(backend.releases == 1, "files are removed while the model is still loaded")
+                    gated.start()
+                    #expect(gated.state == .idle, "Start was admitted at the unlink boundary")
+                }
+            }
+            defer { NotificationCenter.default.removeObserver(probe) }
+
+            let state = AppState(preferences: preferences)
+            var deleteFinished = false
             let deletion = Task { @MainActor in await state.delete(asset); deleteFinished = true }
-            let deadline = ContinuousClock.now + .seconds(2)
+            let deadline = ContinuousClock.now + .seconds(3)
             while !releaseEntered, !deleteFinished, ContinuousClock.now < deadline { await Task.yield() }
-            #expect(releaseEntered && !deleteFinished)
-            if releaseEntered {
-                #expect(session.isRemovingModels)
-                #expect(FileManager.default.fileExists(atPath: file.path))
-            }
-            // Always unblock and await the task, including the expected RED path.
+            try #require(releaseEntered && !deleteFinished)
+
+            // While the model is being released: removal is announced, the
+            // files are there, and neither Start nor Download gets in.
+            #expect(session.isRemovingModels)
+            #expect(FileManager.default.fileExists(atPath: file.path))
+            gated.start()
+            #expect(gated.state == .idle)
+            #expect(gated.statusLine == String(localized: "Model files are being removed. Wait for that to finish."))
+            let other = AppState(preferences: preferences)
+            let installs = SavedTranscriptOperationTests.SettingsWiringTests.Counter()
+            let synthetic = ModelAsset(id: "test.download-during-removal", family: .translation, title: "Synthetic",
+                detail: "", recommended: false, licence: nil, advertisedBytes: nil,
+                directory: directory.appendingPathExtension("download"), markers: ["model.bin"],
+                install: { _ in installs.value += 1 })
+            #expect(await other.download(synthetic) == false)
+            #expect(installs.value == 0, "a download ran during model removal")
+            #expect(other.modelError == String(localized: "Model files are being removed. Wait for that to finish."))
+
             gate.continuation.yield(())
             gate.continuation.finish()
             await deletion.value
-            #expect(releaseFinished)
-            #expect(events == ["release-enter", "release-exit"])
+            #expect(probed, "the unlink boundary was never observed")
+            // Cleanup preparation and the final release pass each stop the
+            // session; the model is released once, inside the first, and the
+            // files go last.
+            #expect(events.first == "stop" && events.last == "unlink", "\(events)")
+            #expect(events.filter { $0 != "stop" } == ["release-enter", "release-exit", "unlink"], "\(events)")
+            #expect(backend.releases == 1)
             #expect(state.modelError == nil)
-            #expect(!FileManager.default.fileExists(atPath: file.path))
+            #expect(!FileManager.default.fileExists(atPath: directory.path))
             #expect(!session.isRemovingModels)
+            #expect(!gated.resources.pool.isPrepared)
+        }
+    }
+
+    @Test("Delete while captions run is refused before any release or unlink")
+    func deletionRefusesARunningSession() async throws {
+        try await withIsolatedPreferences { preferences in
+            let scratch = try #require(ProcessInfo.processInfo.environment["CODEX_TASK_TMP"])
+            let directory = URL(fileURLWithPath: scratch).appendingPathComponent("running-\(UUID().uuidString)")
+            let file = directory.appendingPathComponent("model.bin")
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            try Data("fake".utf8).write(to: file)
+            defer { try? FileManager.default.removeItem(at: directory) }
+            let asset = ModelAsset(id: "test.running.\(UUID().uuidString)", family: .recognition,
+                title: "Synthetic model", detail: "", recommended: false, licence: nil,
+                advertisedBytes: 4, directory: directory, markers: ["model.bin"], install: nil)
+            let backend = SavedTranscriptOperationTests.ModelLifecycleTests.FakeLifecycleBackend()
+            let pipeline = CaptionPipeline(makeBackend: { backend },
+                                           screenRecording: .init(probe: { false }, request: {}))
+            let delegate = AppDelegate(captions: pipeline)
+            delegate.connectSession()
+            try await pipeline.resources.pool.prepare { _ in }
+            pipeline.setCaptionStateForTests(.running)
+            defer { pipeline.setCaptionStateForTests(.idle) }
+
+            let state = AppState(preferences: preferences)
+            await state.delete(asset)
+            #expect(state.modelError == String(localized: "Captions are running. Stop them first."))
+            #expect(FileManager.default.fileExists(atPath: file.path))
+            #expect(backend.releases == 0 && pipeline.resources.pool.isPrepared)
+            #expect(pipeline.state == .running, "a refused delete must not stop the user's session")
+            #expect(!CaptionSession.shared.isRemovingModels)
+            await pipeline.resources.pool.invalidate()
         }
     }
 }

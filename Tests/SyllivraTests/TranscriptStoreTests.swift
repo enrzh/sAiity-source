@@ -779,61 +779,6 @@ struct TranscriptStoreTests {
         }
     }
 
-    /// Retention deletes real directories. The age has to come from the
-    /// session's own start date — an export written into the session directory
-    /// updates its mtime, and mtime would make an old meeting look brand new
-    /// forever, which is the direction that silently never deletes anything.
-    @Test("retention deletes sessions past the age and keeps the rest")
-    func retentionDeletesOnlyExpiredSessions() async throws {
-        try await withTemporaryLibrary { _ in
-            let now = Date()
-            // What TranscriptRetention.sweep does once admitted, without its
-            // process-wide admission checks.
-            func expire(days: Int) -> (deleted: Int, failed: Int) {
-                let doomed = TranscriptStore.sessionsOlderThan(days: days)
-                let deleted = doomed.filter { TranscriptStore.delete($0) }.count
-                return (deleted, doomed.count - deleted)
-            }
-            func session(daysOld: Int, text: String) throws -> SessionRef {
-                try TranscriptStore.saveSession(
-                    [Segment(i: 0, t0: 0, t1: 1, text: text, loc: "en",
-                             tr: nil, trLoc: nil, words: nil)],
-                    locale: "en-US", translateTo: nil,
-                    startedAt: now.addingTimeInterval(-Double(daysOld) * 86_400))
-            }
-            let old = try session(daysOld: 400, text: "ancient")
-            let recent = try session(daysOld: 2, text: "yesterday")
-            let future = try session(daysOld: -1, text: "clock skew")
-
-            // The sweep is a no-op when retention is off, which is the default:
-            // deleting a user's data on a schedule they did not ask for is its
-            // own kind of wrong.
-            #expect(TranscriptStore.sessionsOlderThan(days: 0).isEmpty)
-            let disabled = expire(days: 0)
-            #expect(disabled.deleted == 0 && disabled.failed == 0)
-            #expect(TranscriptStore.list().count == 3)
-
-            #expect(TranscriptStore.sessionsOlderThan(days: 30).map(\.id) == [old.id])
-
-            // Age from the session's own start date, not the directory's mtime.
-            let export = old.url.appendingPathComponent("Syllivra-export.srt")
-            try Data().write(to: export)
-            #expect(TranscriptStore.sessionsOlderThan(days: 30).map(\.id) == [old.id])
-
-            let expired = expire(days: 30)
-            #expect(expired.deleted == 1 && expired.failed == 0)
-            #expect(!FileManager.default.fileExists(atPath: old.url.path))
-            #expect(TranscriptStore.list().map(\.id) == [future.id, recent.id].sorted(by: >))
-            // And it is idempotent: the second sweep finds nothing to do.
-            let repeated = expire(days: 30)
-            #expect(repeated.deleted == 0 && repeated.failed == 0)
-
-            let remaining = TranscriptStore.deleteAll()
-            #expect(remaining.deleted == 2 && remaining.failed == 0)
-            #expect(TranscriptStore.list().isEmpty)
-        }
-    }
-
     /// The listing is cached on a file stamp, and the cached lines on their own
     /// stamp. Both caches have to notice a change: a transcript list that keeps
     /// showing a deleted meeting, or a viewer that keeps showing the words of a
@@ -994,10 +939,98 @@ struct TranscriptStoreTests {
                 locale: "en-US", translateTo: nil, startedAt: Date())
 
             #expect(TranscriptStore.list().map(\.id) == [good.id])
-            // And the good one survives a sweep: unreadable is not "expired".
+            // Unreadable is not "expired" either; the retention sweep's own
+            // test (TranscriptRetentionSweepTests) deletes around one.
             #expect(TranscriptStore.sessionsOlderThan(days: 1).isEmpty)
             #expect(FileManager.default.fileExists(atPath: broken.path))
-            #expect(TranscriptStore.list().map(\.id) == [good.id])
         }
     }
+}
+
+/// The retention policy as the app runs it: `TranscriptRetention.sweep`, the
+/// function launch, the setting and the six-hour timer call. It reads the
+/// process-wide caption session, so it lives in the shared serial namespace.
+extension SavedTranscriptOperationTests {
+@MainActor
+@Suite(.serialized) struct TranscriptRetentionSweepTests {
+    /// Retention deletes real directories. The age has to come from the
+    /// session's own start date — an export written into the session directory
+    /// updates its mtime, and mtime would make an old meeting look brand new
+    /// forever, which is the direction that silently never deletes anything.
+    @Test("sweep: 0 keeps everything; N days deletes only sessions started more than N days ago; unreadable metadata and the recording session survive")
+    func sweepAppliesThePolicy() async throws {
+        try await TranscriptTestLibrary.withTemporaryDirectory { root in try await withIsolatedPreferences { preferences in
+            // Never against a real library.
+            try #require(TranscriptStore.sessionsDir == root)
+            try #require(root.path.hasPrefix(FileManager.default.temporaryDirectory.path))
+            try #require(!CaptionSession.shared.isRunning && !CaptionSession.shared.isProcessingTranscript)
+            let fm = FileManager.default
+            let now = Date()
+            func session(daysOld: Double, _ text: String) throws -> SessionRef {
+                try TranscriptStore.saveSession(
+                    [Segment(i: 0, t0: 0, t1: 1, text: text, loc: "en", tr: nil, trLoc: nil, words: nil)],
+                    locale: "en-US", translateTo: nil, startedAt: now.addingTimeInterval(-daysOld * 86_400))
+            }
+            let ancient = try session(daysOld: 400, "ancient")
+            let monthOld = try session(daysOld: 31, "a month ago")
+            let recent = try session(daysOld: 2, "the day before yesterday")
+            let future = try session(daysOld: -1, "clock skew")
+            // Touched today: must still count as 31 days old.
+            try Data().write(to: monthOld.url.appendingPathComponent("Syllivra-export.srt"))
+            // Named and dated like an ancient session, but its metadata cannot
+            // be read: never deleted.
+            let broken = root.appendingPathComponent("2020-01-01T000000", isDirectory: true)
+            try fm.createDirectory(at: broken, withIntermediateDirectories: true)
+            try Data(repeating: 0, count: 8).write(to: broken.appendingPathComponent("meta.json"))
+            try fm.setAttributes([.modificationDate: Date(timeIntervalSince1970: 1_577_836_800)],
+                                 ofItemAtPath: broken.path)
+            func exists(_ s: SessionRef) -> Bool { fm.fileExists(atPath: s.url.path) }
+
+            // Keep everything: retention 0 never deletes, however old.
+            TranscriptRetention.days = 0
+            var result = await TranscriptRetention.sweep()
+            #expect(result.deleted == 0 && result.failed == 0)
+            #expect([ancient, monthOld, recent, future].allSatisfy(exists))
+
+            // 30 days: exactly the two sessions that started more than 30 days ago.
+            TranscriptRetention.days = 30
+            result = await TranscriptRetention.sweep()
+            #expect(result.deleted == 2 && result.failed == 0)
+            #expect(!exists(ancient) && !exists(monthOld))
+            #expect(exists(recent) && exists(future))
+            #expect(fm.fileExists(atPath: broken.appendingPathComponent("meta.json").path))
+            #expect(TranscriptStore.list(in: root).map(\.id) == [future.id, recent.id].sorted(by: >))
+            result = await TranscriptRetention.sweep()
+            #expect(result.deleted == 0 && result.failed == 0, "a second sweep found more to delete")
+
+            // A session being recorded is never deleted: with captions
+            // running, a 1-day policy leaves even the 2-day-old session.
+            TranscriptRetention.days = 1
+            preferences.onboardingCompletedVersion = Onboarding.currentVersion
+            let pipeline = CaptionPipeline(screenRecording: .init(probe: { false }, request: {}))
+            let delegate = AppDelegate(captions: pipeline)
+            delegate.connectSession()
+            pipeline.setCaptionStateForTests(.running)
+            defer { pipeline.setCaptionStateForTests(.idle) }
+            let before = Set(try fm.contentsOfDirectory(atPath: root.path))
+            await pipeline.beginRecording()
+            try #require(pipeline.recorder.isRecording)
+            let liveName = try #require(Set(try fm.contentsOfDirectory(atPath: root.path)).subtracting(before).first)
+            let live = root.appendingPathComponent(liveName)
+            result = await TranscriptRetention.sweep()
+            #expect(result.deleted == 0 && result.failed == 0)
+            #expect(exists(recent) && fm.fileExists(atPath: live.path))
+
+            // Once it has stopped, the same policy applies again — and the
+            // session just recorded is younger than a day, so it stays.
+            await pipeline.recorder.endRecording()
+            pipeline.setCaptionStateForTests(.idle)
+            result = await TranscriptRetention.sweep()
+            #expect(result.deleted == 1 && result.failed == 0)
+            #expect(!exists(recent) && exists(future))
+            #expect(fm.fileExists(atPath: live.path))
+            #expect(fm.fileExists(atPath: broken.appendingPathComponent("meta.json").path))
+        } }
+    }
+}
 }
