@@ -64,7 +64,8 @@ struct SpeechActivityDetector: Sendable {
     }
 
     mutating func process(rms: Float, frames: Int, sampleRate: Float) -> SpeechActivityEvent? {
-        guard frames > 0, sampleRate > 0, rms.isFinite else { return nil }
+        // An infinite or absurd rate would overflow the Int conversions below.
+        guard frames > 0, sampleRate > 0, sampleRate <= 1e9, rms.isFinite else { return nil }
 
         let start = observedSamples
         observedSamples += frames
@@ -80,9 +81,9 @@ struct SpeechActivityDetector: Sendable {
         let onsetThreshold = max(configuration.absoluteThreshold,
                                   noiseFloor * configuration.onsetMultiplier)
         let offsetThreshold = currentThreshold
-        let minimumSpeechFrames = max(1, Int(Double(configuration.minimumSpeechMs) / 1000 * Double(sampleRate)))
-        let postRollFrames = max(1, Int(Double(configuration.postRollMs) / 1000 * Double(sampleRate)))
-        let configuredHoldFrames = max(1, Int(Double(configuration.holdMs) / 1000 * Double(sampleRate)))
+        let minimumSpeechFrames = max(1, Int(Double(configuration.minimumSpeechMs) * Double(sampleRate) / 1000))
+        let postRollFrames = max(1, Int(Double(configuration.postRollMs) * Double(sampleRate) / 1000))
+        let configuredHoldFrames = max(1, Int(Double(configuration.holdMs) * Double(sampleRate) / 1000))
         let endFrames = max(postRollFrames, configuredHoldFrames)
 
         if !speaking {
@@ -91,7 +92,7 @@ struct SpeechActivityDetector: Sendable {
                 speechFrames += frames
                 if speechFrames >= minimumSpeechFrames {
                     speaking = true
-                    let preRoll = max(0, Int(Double(configuration.preRollMs) / 1000 * Double(sampleRate)))
+                    let preRoll = max(0, Int(Double(configuration.preRollMs) * Double(sampleRate) / 1000))
                     speechStartSample = max(0, observedSamples - speechFrames - preRoll)
                     return .speechStarted(sampleRange: (speechStartSample ?? start)..<observedSamples)
                 }

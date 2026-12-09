@@ -30,14 +30,15 @@ enum SpeechGap {
     @Defaults("speechGapHoldMs") static var holdMs = defaultHoldMs
 
     static let defaultHoldMs = 750
-    /// Below 300 ms this fires inside ordinary speech; above 2 s a finished
+    /// Below 400 ms the detector's post-roll decides, so shorter holds would be
+    /// indistinguishable; above 2 s a finished
     /// sentence waits long enough that the length cap usually closes it first,
     /// which is the thing the pause detection exists to avoid.
-    static let range = 300...2000
+    static let range = 400...2000
 
     /// Frames of quiet at `rate` that make up the threshold.
     static func holdFrames(at rate: Double) -> Int {
-        Int(Double(holdMs) / 1000 * rate)
+        Int(Double(holdMs) * rate / 1000)   // multiply first: x / 1000 * rate loses a frame at 1150 ms
     }
 }
 

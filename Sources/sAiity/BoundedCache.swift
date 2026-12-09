@@ -1,8 +1,9 @@
 import Foundation
 
-/// Small LRU cache for hot-path derived results. A caption session can run for
-/// hours, so an unbounded dictionary would turn every distinct subtitle into a
-/// retained translation even after it has left the screen.
+/// Small FIFO cache (oldest write evicted first; reads do not refresh) for
+/// hot-path derived results. A caption session can run for hours, so an
+/// unbounded dictionary would turn every distinct subtitle into a retained
+/// translation even after it has left the screen.
 struct BoundedCache<Key: Hashable, Value> {
     let capacity: Int
     private var values: [Key: Value] = [:]

@@ -36,7 +36,7 @@ final class SegmentCache: @unchecked Sendable {
 
     private let lock = NSLock()
     private var entries: [String: Entry] = [:]
-    /// Insertion order, oldest first — a plain LRU queue.
+    /// Insertion order, oldest first — evicted FIFO; reads do not refresh.
     private var order: [String] = []
     /// Bounded by BYTES, not entries.
     ///
@@ -77,6 +77,8 @@ final class SegmentCache: @unchecked Sendable {
                 bytes -= old.cost
                 order.removeAll { $0 == path }
             }
+            // An entry that can never fit must not flush the others.
+            guard c <= maxBytes else { return }
             // Whole-library scans must not evict the hits they are about to visit.
             guard evictExisting || c <= maxBytes - bytes else { return }
             entries[path] = Entry(stamp: stamp, segments: segments, cost: c)

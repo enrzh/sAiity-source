@@ -18,7 +18,7 @@ enum BubbleGeometry {
     /// on both sides.
     static func autoWidth(visible: CGFloat, fraction: CGFloat, margin: CGFloat) -> CGFloat {
         let m = max(0, margin)
-        let usable = max(minWidth, visible - m * 2)
+        let usable = min(visible, max(minWidth, visible - m * 2))
         return min(max(fraction * visible, minWidth), usable)
     }
 
@@ -38,7 +38,7 @@ enum BubbleGeometry {
                       margin: CGFloat, respectMargin: Bool) -> NSRect {
         var f = rect
         let side = respectMargin ? max(0, margin) : 0
-        f.size.width = min(f.width, visible.width - side * 2)
+        f.size.width = max(0, min(f.width, visible.width - side * 2))
         // Guard the degenerate case rather than trusting it cannot happen: if the
         // width ever did equal the usable span, `min(max(…))` collapses to a
         // single legal x and the bubble sits hard against one edge. Centring is a
@@ -47,7 +47,7 @@ enum BubbleGeometry {
         let upper = visible.maxX - f.width - side
         f.origin.x = upper <= lower ? visible.midX - f.width / 2
                                     : min(max(f.minX, lower), upper)
-        f.origin.y = max(f.minY, visible.minY)
+        f.origin.y = min(max(f.minY, visible.minY), visible.maxY)
         if f.maxY > visible.maxY { f.size.height = visible.maxY - f.minY }
         return f
     }

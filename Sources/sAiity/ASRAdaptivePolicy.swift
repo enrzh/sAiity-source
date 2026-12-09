@@ -46,7 +46,7 @@ enum ASRAdaptivePolicy {
            let balancedRTF = measuredRTF[balanced], balancedRTF <= balancedRTFFloor {
             return fast
         }
-        return installed.contains(preferred) ? preferred : balanced
+        return tiers.contains(preferred) ? preferred : balanced
     }
 
     static func chooseRuntimeTier(preferred: Int,
@@ -56,12 +56,12 @@ enum ASRAdaptivePolicy {
         choose(preferred: preferred,
                available: available,
                installed: installed,
-               measuredRTF: Dictionary(uniqueKeysWithValues: available.compactMap { tier in
+               measuredRTF: Dictionary(available.compactMap { tier in
                    guard let value = UserDefaults.standard.object(forKey: metricKey(tier, scope: scope)) as? Double else {
                        return nil
                    }
                    return (tier, value)
-               }),
+               }, uniquingKeysWith: { first, _ in first }),
                preferFastWhenUnmeasured: true)
     }
 

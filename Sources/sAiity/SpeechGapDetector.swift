@@ -12,16 +12,16 @@ import Foundation
 struct SpeechGapDetector {
     init(holdFrames: Int) {
         var configuration = SpeechActivityDetector.Configuration()
-        configuration.holdMs = max(1, Int(Double(holdFrames) / 48_000 * 1000))
+        configuration.holdMs = max(1, Int(Double(holdFrames) * 1000 / 48_000))
         activity = SpeechActivityDetector(configuration: configuration)
     }
 
     private var activity: SpeechActivityDetector
 
     var holdFrames: Int {
-        get { Int(Double(activity.configuration.holdMs) / 1000 * 48_000) }
+        get { Int(Double(activity.configuration.holdMs) * 48_000 / 1000) }
         set {
-            activity.configuration.holdMs = max(1, Int(Double(newValue) / 48_000 * 1000))
+            activity.configuration.holdMs = max(1, Int(Double(newValue) * 1000 / 48_000))
         }
     }
 
