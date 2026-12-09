@@ -83,16 +83,16 @@ import Testing
 
     @Test("benchmark scorer reports WER and preserves language order")
     func benchmarkScoring() {
-        #expect(DictationBenchmarkScorer.wordErrorRate(
+        #expect(CaptionBenchmarkScorer.wordErrorRate(
             reference: "Ich denke we should ship today",
             hypothesis: "Ich denke we should ship today") == 0)
-        #expect(DictationBenchmarkScorer.wordErrorRate(
+        #expect(CaptionBenchmarkScorer.wordErrorRate(
             reference: "send the report today",
             hypothesis: "send report") > 0)
-        #expect(DictationBenchmarkScorer.preservesLanguageSequence(
+        #expect(CaptionBenchmarkScorer.preservesLanguageSequence(
             expected: ["de-DE", "en-US", "de"],
             actual: ["de", "de-DE", "en", "en-US", "de-DE"]))
-        #expect(!DictationBenchmarkScorer.preservesLanguageSequence(
+        #expect(!CaptionBenchmarkScorer.preservesLanguageSequence(
             expected: ["de", "en", "de"], actual: ["en", "de"]))
     }
 
@@ -105,7 +105,7 @@ import Testing
         let data = Data(#"{"fixtures":[{"audio":"de.wav","expectedText":"Das ist ein Test.","expectedLanguages":["de"],"maxWER":0.25}]}"#.utf8)
         try data.write(to: root.appendingPathComponent("manifest.json"))
 
-        let manifest = try DictationBenchmarkManifest.load(from: root)
+        let manifest = try CaptionBenchmarkManifest.load(from: root)
         #expect(manifest["de.wav"]?.expectedText == "Das ist ein Test.")
         #expect(manifest["de.wav"]?.expectedLanguages == ["de"])
         #expect(manifest["de.wav"]?.maxWER == 0.25)

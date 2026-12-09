@@ -35,7 +35,7 @@ struct CaptionsView: View {
         }
         .sheet(isPresented: $showsVocabulary) {
             SheetShell(title: "Vocabulary",
-                       subtitle: "Used by captions and dictation.",
+                       subtitle: "Used by captions.",
                        width: 520, height: 460) {
                 ScrollView {
                     VocabularyEditor()
@@ -74,7 +74,7 @@ struct CaptionsView: View {
                 Text("Translation is falling behind; some lines stay untranslated.")
                     .foregroundStyle(.orange)
             }
-            ForEach(permissions.missing(for: .captions)) { permission in
+            ForEach(permissions.missingForCaptions()) { permission in
                 PermissionRow(permission: permission, status: permissions.status(permission))
             }
             Picker(selection: $state.engine) {
@@ -185,8 +185,8 @@ struct CaptionsView: View {
                 Text("Off keeps recognition and transcripts running with nothing on screen.")
             }
             if showsBubble.wrappedValue {
-                BubbleStylePicker(style: $state.style, context: .captions)
-                BubbleTextSizeSlider(style: $state.style, context: .captions)
+                BubbleStylePicker(style: $state.style)
+                BubbleTextSizeSlider(style: $state.style)
                 LabeledContent("Preview") {
                     HStack {
                         Button("Show Preview") {

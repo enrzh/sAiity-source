@@ -567,14 +567,6 @@ struct TranscriptSummaryTests {
             await busy.run(session: session, onProgress: { _ in }, onFinish: { failure = $0 })
             #expect(failure == String(localized: "Stop the captions first — the translator is busy with the live session."))
             #expect(TranscriptSummaryStore.read(session) == nil)
-
-            let dictating = TranscriptSummarizer()
-            dictating.dictationBusyForTests = true
-            dictating.generatorOverrideForTests = { _ in "RECAP: Should not run." }
-            failure = nil
-            await dictating.run(session: session, onProgress: { _ in }, onFinish: { failure = $0 })
-            #expect(failure == String(localized: "Wait until dictation finishes — the model is in use."))
-            #expect(TranscriptSummaryStore.read(session) == nil)
         }
     }
 }

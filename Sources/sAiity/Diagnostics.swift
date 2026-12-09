@@ -45,52 +45,6 @@ public struct DiagnosticsTimingSummary: Equatable, Sendable {
 }
 
 enum DiagnosticsTimingSummarizer {
-    static func slowestStage(_ timings: [DiagnosticsRuntimeTiming]) -> DiagnosticsRuntimeTiming? {
-        let stages = ["dictation.preparation", "dictation.preparation-wait", "dictation.capture-start", "dictation.transcription",
-                      "dictation.cleanup", "dictation.translation", "dictation.delivery"]
-        return timings.filter { stages.contains($0.operation) && $0.seconds.isFinite && $0.seconds >= 0 }
-            .max { $0.seconds < $1.seconds }
-    }
-
-    static func stageTitle(_ operation: String) -> String {
-        switch operation {
-        case "dictation.preparation": String(localized: "Preparing recognition")
-        case "dictation.preparation-wait": String(localized: "Waiting for recognition")
-        case "dictation.capture-start": String(localized: "Starting microphone")
-        case "dictation.transcription", "model.recognition": String(localized: "Recognizing speech")
-        case "dictation.cleanup": String(localized: "Cleaning text")
-        case "dictation.translation": String(localized: "Translating text")
-        case "dictation.delivery": String(localized: "Delivering result")
-        case "dictation.total": String(localized: "Whole dictation")
-        case "dictation.release-to-result": String(localized: "From release to result")
-        case "dictation.release-to-insert": String(localized: "From release to delivery")
-        case "dictation.cleanup.requests": String(localized: "Cleanup model requests")
-        case "model.load": String(localized: "Loading a local model")
-        case "model.generation": String(localized: "Generating text")
-        case "model.prompt": String(localized: "Reading model input")
-        case "model.decode": String(localized: "Decoding text")
-        default: operation
-        }
-    }
-
-    static func slowestExplanation(_ operation: String) -> String {
-        switch operation {
-        case "dictation.preparation", "dictation.preparation-wait": String(localized: "Most time was spent preparing speech recognition.")
-        case "dictation.capture-start": String(localized: "Most time was spent starting the microphone.")
-        case "dictation.transcription": String(localized: "Most time was spent recognizing speech.")
-        case "dictation.cleanup": String(localized: "Most time was spent cleaning text.")
-        case "dictation.translation": String(localized: "Most time was spent translating text.")
-        case "dictation.delivery": String(localized: "Most time was spent delivering the result.")
-        default: ""
-        }
-    }
-
-    static func latestRun(_ timings: [DiagnosticsRuntimeTiming]) -> [DiagnosticsRuntimeTiming] {
-        let recent = timings.prefix(20)
-        guard let runID = recent.first(where: { $0.runID != nil })?.runID else { return [] }
-        return recent.filter { $0.runID == runID }
-    }
-
     static func summarize(_ timings: [DiagnosticsRuntimeTiming]) -> [DiagnosticsTimingSummary] {
         let allowed = ["inserted", "paste-dispatched", "copied", "copy-failed", "cancelled", "failed"]
         func outcome(_ value: String?) -> String? { value.flatMap { allowed.contains($0) ? $0 : nil } }
@@ -323,10 +277,6 @@ public enum Diagnostics {
         DiagnosticsTimingSummarizer.summarize(recentTimings)
     }
 
-    public static var recentLatestRun: [DiagnosticsRuntimeTiming] {
-        DiagnosticsTimingSummarizer.latestRun(recentTimings)
-    }
-
     public static var latestFailure: DiagnosticsRuntimeFailure? { recentFailures.first }
 
     public static func recordFailure(operation: String, reason: String) {
@@ -351,7 +301,7 @@ public enum Diagnostics {
         let operation = operation.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !operation.isEmpty, seconds.isFinite, seconds >= 0 else { return }
         let timing = DiagnosticsRuntimeTiming(date: Date(), operation: operation, seconds: seconds, cold: cold,
-                                 runID: runID ?? LocalGeneration.dictationRunID, outcome: outcome, fallbackReason: fallbackReason,
+                                 runID: runID, outcome: outcome, fallbackReason: fallbackReason,
                                  modelLoadCount: modelLoadCount, modelCallCount: modelCallCount)
         if let observer = LocalGeneration.timingObserver {
             observer(timing)
@@ -474,9 +424,6 @@ public enum Diagnostics {
                 out.append("  \(summary.operation): n=\(summary.count) p50=\(String(format: "%.3f", summary.p50))s p95=\(String(format: "%.3f", summary.p95))s [\(condition), \(summary.outcome ?? "unspecified")]")
             }
         }
-        out.append("latest dictation run:")
-        let run = DiagnosticsTimingSummarizer.latestRun(timings)
-        out.append(contentsOf: run.isEmpty ? ["  none"] : run.map(timingLine))
         return out
     }
 
@@ -490,12 +437,8 @@ public enum Diagnostics {
         out.append("app: \(v) (\(b))")
         out.append("macOS: \(ProcessInfo.processInfo.operatingSystemVersionString)")
         out.append("")
-        // Both tiers, because they are two separate preferences now. A report
-        // naming only one cannot explain why press-to-talk and the caption
-        // bubble behave differently on the same Mac.
         out.append("recognition: \(ASREngine.selected?.rawValue ?? "none selected")"
-                   + " · nemotron captions tier \(NemotronEngine.selectedChunkMs) ms"
-                   + " · dictation tier \(NemotronEngine.dictationSelectedChunkMs) ms")
+                   + " · nemotron captions tier \(NemotronEngine.selectedChunkMs) ms")
         out.append("translation: \(TranslationEngine.selected?.rawValue ?? "none selected")"
                    + " · cleanup model \(LocalModel.cleanupSelected?.file ?? "—")")
         out.append("mlx metallib: \(MADLADTranslator.hasBundledMetalLibrary ? "present" : "missing")")

@@ -1,22 +1,23 @@
 import Foundation
 
 /// Small, local vocabulary protection for names, products, and technical terms
-/// that speech cleanup models commonly rewrite. This is prompt/validation
-/// protection, not a claim that the ASR model supports neural hotwords.
-enum DictationVocabulary {
+/// that speech recognition commonly gets wrong. This is text protection, not a
+/// claim that the ASR model supports neural hotwords.
+enum CaptionVocabulary {
     struct Correction: Codable, Equatable, Identifiable, Sendable {
         let heard: String
         let replacement: String
         var id: String { heard.folding(options: [.caseInsensitive], locale: Locale(identifier: "en_US_POSIX")) }
     }
 
-    private static let key = "dictationVocabulary"
-    private static let correctionsKey = "dictationCorrections"
+    // Stored under the original key names so existing lists survive.
+    static let key = "dictationVocabulary"
+    static let correctionsKey = "dictationCorrections"
     private static let maxTerms = 50
     private static let maxLength = 64
     static let changed = Notification.Name("saiityVocabularyChanged")
     // ponytail: serialize the bounded 50+50 dictionary; snapshot reads if contention is measured.
-    // The bounded dictionary is shared by settings, captions and dictation.
+    // The bounded dictionary is shared by settings and captions.
     // Reentrant because compound reads reuse the same cached accessors. Never
     // notify while holding it: observers may hop to another thread and read.
     private static let cacheLock = NSRecursiveLock()
@@ -135,15 +136,6 @@ enum DictationVocabulary {
         return result as String
     }
 
-    static func applying(to input: DictationTranscriptionResult) -> DictationTranscriptionResult {
-        cacheLock.lock()
-        defer { cacheLock.unlock() }
-        let regions = input.regions.map {
-            DictationRegionTranscript(text: preservingSpelling(in: $0.text), language: $0.language)
-        }
-        return regions == input.regions ? input : .init(regions: regions)
-    }
-
     static var serialized: String {
         get { terms.joined(separator: ", ") }
         set { terms = parse(newValue) }
@@ -153,12 +145,6 @@ enum DictationVocabulary {
         protectedTerms.filter {
             text.range(of: $0, options: [.caseInsensitive, .diacriticInsensitive]) != nil
         }
-    }
-
-    static var promptInstruction: String {
-        let values = protectedTerms
-        guard !values.isEmpty else { return "" }
-        return "Protected vocabulary: " + values.joined(separator: ", ") + ". Preserve the exact spelling and casing of these terms whenever they appear."
     }
 
     /// Apply approved corrections, then protect configured spelling/casing.

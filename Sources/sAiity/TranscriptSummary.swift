@@ -273,7 +273,6 @@ final class TranscriptSummarizer {
     var generatorOverrideForTests: (@Sendable (String) async -> String?)?
     var modelAvailableForTests: Bool?
     var captionsBusyForTests: Bool?
-    var dictationBusyForTests: Bool?
     #endif
 
     func cancel() {
@@ -303,10 +302,6 @@ final class TranscriptSummarizer {
             onFinish(String(localized: "Stop the captions first — the translator is busy with the live session."))
             return
         }
-        if dictationBusy {
-            onFinish(String(localized: "Wait until dictation finishes — the model is in use."))
-            return
-        }
         guard modelAvailable else {
             onFinish(String(localized: Self.modelRequiredMessage))
             return
@@ -331,16 +326,6 @@ final class TranscriptSummarizer {
         if let captionsBusyForTests { return captionsBusyForTests }
         #endif
         return CaptionSession.shared.isRunning
-    }
-
-    private var dictationBusy: Bool {
-        #if SAIITY_TEST_HOOKS
-        // `NSApp` is nil under `swift test`. A missing override means dictation
-        // is not occupying the model; tests that need the busy path set the flag.
-        return dictationBusyForTests == true
-        #else
-        return (NSApp?.delegate as? AppDelegate)?.dictationBlocksLibraryGeneration == true
-        #endif
     }
 
     var modelAvailable: Bool {
@@ -451,11 +436,9 @@ final class TranscriptSummarizer {
         #endif
         guard let model = LocalModel.cleanupSelected, model.isCleanupCompatible() else { return .failed }
         let url = model.localURL
-        // Same nil-`NSApp` case as dictationBusy: no delegate means no gate and
-        // no warm cleanup model to release.
+        // `NSApp` is nil under `swift test`: no delegate means no gate.
         let gate = (NSApp?.delegate as? AppDelegate)?.translationInferenceGate
         let work: @Sendable () async throws -> Generation = {
-            await (NSApp?.delegate as? AppDelegate)?.releaseWarmCleanupModel()
             return try await TranscriptSummaryEngine.generate(url: url, pieces: pieces,
                                                              omitted: omitted, outputLanguage: outputLanguage, progress: report)
         }

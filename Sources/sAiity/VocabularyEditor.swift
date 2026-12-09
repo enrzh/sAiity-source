@@ -2,8 +2,8 @@ import SwiftUI
 
 /// Both pages edit the same local dictionary; old comma-separated entries stay valid.
 struct VocabularyEditor: View {
-    @State private var terms = DictationVocabulary.terms
-    @State private var corrections = DictationVocabulary.corrections
+    @State private var terms = CaptionVocabulary.terms
+    @State private var corrections = CaptionVocabulary.corrections
     @State private var name = ""
     @State private var heard = ""
     @State private var replacement = ""
@@ -16,7 +16,7 @@ struct VocabularyEditor: View {
                     Text(verbatim: term).textSelection(.enabled)
                     Spacer()
                     Button("Remove", role: .destructive) {
-                        DictationVocabulary.terms = terms.filter { $0 != term }
+                        CaptionVocabulary.terms = terms.filter { $0 != term }
                     }
                     .accessibilityLabel(String(localized: "Remove") + " " + term)
                 }
@@ -29,7 +29,7 @@ struct VocabularyEditor: View {
                     .disabled(!canAddName)
                     .accessibilityLabel("Add name or term")
             }
-            Text("Keep recognized names and technical terms spelled correctly. Shared with captions and dictation.")
+            Text("Keep recognized names and technical terms spelled correctly.")
                 .font(.caption).foregroundStyle(.secondary)
 
             Divider()
@@ -42,7 +42,7 @@ struct VocabularyEditor: View {
                     Text(verbatim: correction.replacement).textSelection(.enabled)
                     Spacer()
                     Button("Remove", role: .destructive) {
-                        DictationVocabulary.corrections = corrections.filter { $0.id != correction.id }
+                        CaptionVocabulary.corrections = corrections.filter { $0.id != correction.id }
                     }
                     .accessibilityLabel(String(localized: "Remove correction for") + " " + correction.heard)
                 }
@@ -72,37 +72,37 @@ struct VocabularyEditor: View {
                 .font(.caption).foregroundStyle(.secondary)
         }
         .onAppear {
-            terms = DictationVocabulary.terms
-            corrections = DictationVocabulary.corrections
+            terms = CaptionVocabulary.terms
+            corrections = CaptionVocabulary.corrections
         }
-        .onReceive(NotificationCenter.default.publisher(for: DictationVocabulary.changed)) { _ in
-            terms = DictationVocabulary.terms
-            corrections = DictationVocabulary.corrections
+        .onReceive(NotificationCenter.default.publisher(for: CaptionVocabulary.changed)) { _ in
+            terms = CaptionVocabulary.terms
+            corrections = CaptionVocabulary.corrections
         }
     }
 
     private var canAddName: Bool {
-        DictationVocabulary.validEntry(name) && terms.count < 50
+        CaptionVocabulary.validEntry(name) && terms.count < 50
             && !terms.contains { $0.compare(name.trimmingCharacters(in: .whitespacesAndNewlines),
                                            options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }
     }
 
     private var canAddCorrection: Bool {
-        DictationVocabulary.validEntry(heard) && DictationVocabulary.validEntry(replacement)
+        CaptionVocabulary.validEntry(heard) && CaptionVocabulary.validEntry(replacement)
             && corrections.count < 50 && heard.trimmingCharacters(in: .whitespacesAndNewlines)
                 != replacement.trimmingCharacters(in: .whitespacesAndNewlines)
-            && !corrections.contains { $0.id == DictationVocabulary.Correction(heard: heard.trimmingCharacters(in: .whitespacesAndNewlines), replacement: replacement).id }
+            && !corrections.contains { $0.id == CaptionVocabulary.Correction(heard: heard.trimmingCharacters(in: .whitespacesAndNewlines), replacement: replacement).id }
     }
 
     private func addName() {
         guard canAddName else { return }
-        DictationVocabulary.terms = terms + [name]
+        CaptionVocabulary.terms = terms + [name]
         name = ""
     }
 
     private func addCorrection() {
         guard canAddCorrection else { return }
-        DictationVocabulary.corrections = corrections + [.init(heard: heard, replacement: replacement)]
+        CaptionVocabulary.corrections = corrections + [.init(heard: heard, replacement: replacement)]
         heard = ""
         replacement = ""
     }

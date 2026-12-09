@@ -2,58 +2,10 @@ import AppKit
 import Carbon.HIToolbox
 import Observation
 import Testing
-import WhisperKit
 
 @testable import sAiity
 
 extension SavedTranscriptOperationTests.SettingsWindowTests {
-    @Test("Explicit Whisper Settings and prewarm entry reject model removal before preparation")
-    func explicitWhisperRespectsRemoval() async throws {
-        let session = CaptionSession.shared
-        let previous = session.isRemovingModels
-        defer { session.setRemovingModels(previous) }
-        let app = AppDelegate(), calls = DictationControllerTests.EventLog()
-        app.whisperPreparationForTests = { _, _ in await MainActor.run { calls.values.append("prepare") } }
-        session.setRemovingModels(true)
-        do {
-            try await app.prepareSelectedWhisperModelForUse(.base)
-            Issue.record("Whisper Settings preparation entered during removal")
-        } catch { #expect(error is TranslationEngineError) }
-        do {
-            try await app.prepareSelectedWhisperModelForUse()
-            Issue.record("Whisper prewarm entered during removal")
-        } catch { #expect(error is TranslationEngineError) }
-        #expect(calls.values.isEmpty)
-        session.setRemovingModels(false)
-        try await app.prepareSelectedWhisperModelForUse(.base)
-        #expect(calls.values == ["prepare"])
-    }
-
-    @Test("An admitted Whisper preparation prevents unlink until its actual return")
-    func admittedWhisperPreventsUnlink() async throws {
-        let scratch = try #require(ProcessInfo.processInfo.environment["CODEX_TASK_TMP"])
-        let file = URL(fileURLWithPath: scratch).appendingPathComponent("held-whisper-\(UUID().uuidString)")
-        try Data("fake".utf8).write(to: file)
-        defer { try? FileManager.default.removeItem(at: file) }
-        let app = AppDelegate(), gate = DictationControllerTests.ContinuationGate()
-        app.whisperPreparationForTests = { _, _ in await gate.wait() }
-        let preparing = Task { try await app.prepareSelectedWhisperModelForUse(.base) }
-        let deadline = ContinuousClock.now + .seconds(2)
-        while !gate.entered, ContinuousClock.now < deadline { await Task.yield() }
-        try #require(gate.entered)
-        let state = AppState()
-        let asset = ModelAsset(id: "test.held-whisper", family: .recognition, title: "Synthetic", detail: "",
-            recommended: false, licence: nil, advertisedBytes: 4, storage: .file(file, expectedBytes: 4),
-            removal: .remove(file), use: .never, install: nil)
-        await state.delete(asset, prepareForCleanup: { await app.prepareForModelCleanup() })
-        #expect(FileManager.default.fileExists(atPath: file.path) && state.modelError != nil)
-        #expect(!CaptionSession.shared.isRemovingModels)
-        gate.open()
-        try await preparing.value
-        await state.delete(asset, prepareForCleanup: { await app.prepareForModelCleanup() })
-        #expect(!FileManager.default.fileExists(atPath: file.path) && state.modelError == nil)
-    }
-
     @Test("Downloads and model removal have exclusive actor admission")
     func downloadAdmissionHonorsModelRemoval() async throws {
         let coordinator = DownloadCoordinator()
@@ -137,31 +89,6 @@ extension SavedTranscriptOperationTests.SettingsWindowTests {
 }
 
 extension SavedTranscriptOperationTests.SettingsWindowTests {
-    @Test("model removal rejects dictation prepare and press, then permits a later press",
-          arguments: [false, true])
-    func removalAdmissionBlocksDictation(prewarm: Bool) async {
-        let previous = CaptionSession.shared.isRemovingModels
-        defer { CaptionSession.shared.setRemovingModels(previous) }
-        let log = DictationControllerTests.EventLog(), backend = DictationControllerTests.FakeBackend(log: DictationControllerTests.EventLog())
-        let capture = DictationControllerTests.FakeCapture(log: log), inserter = DictationControllerTests.FakeInserter()
-        let controller = DictationController(makeBackend: { backend }, capture: capture,
-            inserter: inserter, captionsActive: { false }, modelRemovalActive: { CaptionSession.shared.isRemovingModels }, cleanupConfiguration: { .disabled })
-        CaptionSession.shared.setRemovingModels(true)
-        if prewarm { controller.prepare() } else { controller.press() }
-        await controller.waitForWorkForTests()
-        #expect(backend.prepares == 0 && backend.starts == 0)
-        #expect(capture.startCalls == 0 && inserter.inserted.isEmpty)
-        #expect(!controller.isBusy)
-        CaptionSession.shared.setRemovingModels(false)
-        controller.press()
-        await controller.waitForWorkForTests()
-        #expect(capture.startCalls == 1 && backend.prepares == 1)
-        controller.cancel()
-        await controller.waitForWorkForTests()
-    }
-}
-
-extension SavedTranscriptOperationTests.SettingsWindowTests {
     @Test("Delete refuses a busy runtime before cancellation, release or unlink")
     func deletionRefusesBusyRuntime() async throws {
         let scratch = try #require(ProcessInfo.processInfo.environment["CODEX_TASK_TMP"])
@@ -186,7 +113,7 @@ extension SavedTranscriptOperationTests.SettingsWindowTests {
     @Test("Forget keeps custom metadata until native release and uses the guarded removal path")
     func forgetWaitsForNativeBeforeMetadata() async throws {
         let defaults = UserDefaults.standard
-        let keys = ["customLLMModels", "cleanupModelFile", "qwenModelFile", "assetLoadFailures", "translationEngine", "dictationTranslationEngine"]
+        let keys = ["customLLMModels", "cleanupModelFile", "qwenModelFile", "assetLoadFailures", "translationEngine"]
         let previous = keys.map { ($0, defaults.object(forKey: $0)) }
         defer { for (key, value) in previous { defaults.set(value, forKey: key) } }
         let model = LocalModel(source: .importedFile, file: "gemma-forget-\(UUID().uuidString).gguf",
@@ -224,19 +151,6 @@ extension SavedTranscriptOperationTests.SettingsWindowTests {
         #expect(!FileManager.default.fileExists(atPath: model.localURL.path))
     }
 
-    @Test("Model cleanup also unloads a retained unselected cleanup model")
-    func cleanupQuiescenceReleasesWarmModel() async {
-        let app = AppDelegate()
-        var stops = 0
-        _ = await app.cleanupSessionForTests.cleanup(.init(text: "Send the report, I mean the revised report.", language: "en"), modelKey: "synthetic-old") {
-            .init(cleanup: { _, _, _ in "Send the revised report." }, stop: { stops += 1 })
-        }
-        #expect(stops == 0)
-        #expect(await app.prepareForModelCleanup())
-        #expect(stops == 1)
-        await app.cleanupSessionForTests.invalidate()
-    }
-
     @Test("unselected old warm owner drains before unlink and keeps removal admission closed")
     func oldWarmOwnerDrainsBeforeUnlink() async throws {
         let scratch = try #require(ProcessInfo.processInfo.environment["CODEX_TASK_TMP"])
@@ -246,9 +160,9 @@ extension SavedTranscriptOperationTests.SettingsWindowTests {
         defer { try? FileManager.default.removeItem(at: file) }
 
         let defaults = UserDefaults.standard
-        let keys = ["asrEngine", "translationEngine", "dictationTranslationEngine",
-                    "dictationCleanupEnabled", "translateDictation", "translateTo",
-                    "dictationTranslateTo", "dictationTranslateToMigrated", CaptionStyle.key,
+        let keys = ["asrEngine", "translationEngine",
+                    "translateTo",
+                    CaptionStyle.key,
                     "cleanupModelFile", "qwenModelFile", "assetLoadFailures"]
         let previous = keys.map { ($0, defaults.object(forKey: $0)) }
         let session = CaptionSession.shared
@@ -334,81 +248,14 @@ extension SavedTranscriptOperationTests {
         #expect(!view.performKeyEquivalent(with: event), "ordinary menus work after capture ends")
     }
 
-    @Test("dictation captures a Command chord and waits for its complete release")
-    func dictationShortcutCapturesCommandRelease() throws {
-        let view = DictationShortcutRecorder.RecorderView(frame: .init(x: 0, y: 0, width: 170, height: 28))
-        let window = NSWindow(contentRect: view.frame, styleMask: [.titled], backing: .buffered, defer: false)
-        window.contentView = view
-        defer { window.makeFirstResponder(nil); window.orderOut(nil) }
-        var captured: DictationChord?
-        view.onChange = { captured = $0 }
-        #expect(view.accessibilityPerformPress())
-        view.flagsChanged(with: try key(.flagsChanged, code: kVK_Command, flags: .command, window: window))
-        #expect(view.performKeyEquivalent(with: try key(code: kVK_ANSI_Q, flags: .command, window: window)))
-        view.keyUp(with: try key(.keyUp, code: kVK_ANSI_Q, flags: .command, window: window))
-        #expect(captured == nil)
-        view.flagsChanged(with: try key(.flagsChanged, code: kVK_Command, window: window))
-        #expect(captured == DictationChord(keyCodes: [UInt16(kVK_Command), UInt16(kVK_ANSI_Q)]))
-    }
-
     @Test("shortcut labels do not intercept clicks on the recorder")
     func shortcutLabelsLeaveFullClickTarget() {
-        let views: [NSView] = [ShortcutRecorder.RecorderView(), DictationShortcutRecorder.RecorderView()]
+        let views: [NSView] = [ShortcutRecorder.RecorderView()]
         for view in views {
             view.frame = .init(x: 0, y: 0, width: 170, height: 28)
             view.layoutSubtreeIfNeeded()
             #expect(view.hitTest(.init(x: 85, y: 14)) === view)
         }
-    }
-
-    @Test("caption shortcut recording suspends dictation and restores it on focus loss")
-    func captionShortcutSuspendsUntilFocusLeaves() {
-        let view = ShortcutRecorder.RecorderView(frame: .init(x: 0, y: 0, width: 130, height: 28))
-        let window = NSWindow(contentRect: view.frame, styleMask: [.titled], backing: .buffered, defer: false)
-        window.contentView = view
-        var notifications: [Bool] = []
-        let observer = NotificationCenter.default.addObserver(forName: .saiityDictationShortcutRecordingChanged, object: nil, queue: .main) { note in
-            MainActor.assumeIsolated { notifications.append(note.object as? Bool ?? false) }
-        }
-        defer { NotificationCenter.default.removeObserver(observer); window.makeFirstResponder(nil); window.orderOut(nil) }
-        #expect(view.accessibilityPerformPress())
-        #expect(notifications == [true])
-        window.makeFirstResponder(nil)
-        #expect(notifications == [true, false])
-    }
-
-    @Test("shortcut recording ends when the settings window loses key focus")
-    func shortcutRecordingEndsWhenWindowDeactivates() {
-        let views: [NSView] = [ShortcutRecorder.RecorderView(), DictationShortcutRecorder.RecorderView()]
-        for view in views {
-            view.frame = .init(x: 0, y: 0, width: 170, height: 28)
-            let window = NSWindow(contentRect: view.frame, styleMask: [.titled], backing: .buffered, defer: false)
-            window.contentView = view
-            var notifications: [Bool] = []
-            let observer = NotificationCenter.default.addObserver(forName: .saiityDictationShortcutRecordingChanged, object: nil, queue: .main) { note in
-                MainActor.assumeIsolated { notifications.append(note.object as? Bool ?? false) }
-            }
-            #expect(view.accessibilityPerformPress())
-            #expect(notifications == [true])
-            NotificationCenter.default.post(name: NSWindow.didResignKeyNotification, object: window)
-            #expect(notifications == [true, false], "switching apps must restore global shortcut handlers")
-            window.makeFirstResponder(nil)
-            window.orderOut(nil)
-            NotificationCenter.default.removeObserver(observer)
-        }
-    }
-
-    @Test("dictation shortcut recording can be armed with the keyboard")
-    func dictationShortcutKeyboardActivation() throws {
-        let view = DictationShortcutRecorder.RecorderView(frame: .init(x: 0, y: 0, width: 170, height: 28))
-        let window = NSWindow(contentRect: view.frame, styleMask: [.titled], backing: .buffered, defer: false)
-        window.contentView = view
-        defer { window.makeFirstResponder(nil); window.orderOut(nil) }
-        #expect(window.makeFirstResponder(view))
-        view.keyDown(with: try key(code: kVK_Space, window: window))
-        #expect(view.accessibilityValue() as? String == String(localized: "Press the full chord, then release…"))
-        view.keyDown(with: try key(code: kVK_Escape, window: window))
-        #expect(view.accessibilityValue() as? String == view.chord.displayString)
     }
 
     @Test("transcript content is available while summary-language analysis is still pending")
@@ -521,42 +368,6 @@ extension SavedTranscriptOperationTests {
         #expect(state.needsModelRepair(.init(asset: asset, isInstalled: false, isPartial: true, bytesOnDisk: 50)))
     }
 
-    @Test("cleanup download uses only the still-selected model after success")
-    func cleanupDownloadPreservesSelectionIntent() async {
-        for success in [false, true] {
-            for changed in [false, true] {
-                var current = "selected.gguf"
-                var enabled = false
-                await DictationView.cleanupDownloadAction(file: "selected.gguf", selected: { current }, download: {
-                    if changed { current = "other.gguf" }
-                    return success
-                }, enable: { enabled = true })
-                #expect(enabled == (success && !changed))
-            }
-        }
-    }
-
-    @Test("turning cleanup off while downloading does not enable it on completion")
-    func cleanupDownloadRespectsOffSelection() async {
-        var current: String? = "selected.gguf"
-        var enabled = false
-        await DictationView.cleanupDownloadAction(file: "selected.gguf", selected: { current }, download: {
-            current = nil
-            return true
-        }, enable: { enabled = true })
-        #expect(!enabled)
-    }
-
-    @Test("dictation readiness checks its model and microphone before calling it ready")
-    func dictationReadinessUsesRealPrerequisites() {
-        #expect(GeneralView.dictationStatusLabel(enabled: true, input: true, accessibility: true,
-                                              modelReady: false, microphone: .authorized) == String(localized: "Not downloaded yet — see Models."))
-        #expect(GeneralView.dictationStatusLabel(enabled: true, input: true, accessibility: true,
-                                              modelReady: true, microphone: .denied) == String(localized: "Microphone access needed"))
-        #expect(GeneralView.dictationStatusLabel(enabled: true, input: true, accessibility: true,
-                                              modelReady: true, microphone: .notDetermined) == String(localized: "Microphone requested on first use"))
-    }
-
     @Test("persist-only settings use existing keys and still invalidate observed bindings")
     func defaultsBackedPreferencesRemainObservable() {
         let defaults = UserDefaults.standard
@@ -594,7 +405,7 @@ extension SavedTranscriptOperationTests {
 
     @Test("settings keeps the everyday destinations separate")
     func settingsNavigationIsCompact() {
-        #expect(SettingsPane.allCases == [.setup, .dictation, .captions, .library, .transcripts])
+        #expect(SettingsPane.allCases == [.setup, .captions, .library, .transcripts])
         #expect(SettingsPane.setup.windowTitle == "General")
     }
 
@@ -632,391 +443,10 @@ extension SavedTranscriptOperationTests {
         #expect(FileManager.default.fileExists(atPath: completeURL.path))
     }
 
-    @Test("download captures model and refreshes readiness")
-    func downloadActionUsesCapturedModelAndRefreshesReadiness() async {
-        var events: [String] = []
-        await DictationView.downloadAction(.base, prepare: { choice in events.append("prepare-\(choice)") }, refresh: { events.append("refresh") }, setError: { error in events.append("error-\(error.localizedDescription)") })
-        #expect(events == ["prepare-base", "refresh"])
-    }
-
-    @Test("download failure stores error and refreshes state")
-    func downloadFailureSetsModelErrorAndRefreshesState() async {
-        var events: [String] = []
-        await DictationView.downloadAction(.small, prepare: { _ in throw NSError(domain: "test", code: 1, userInfo: [NSLocalizedDescriptionKey: "failed"]) }, refresh: { events.append("refresh") }, setError: { error in events.append("error-\(error.localizedDescription)") })
-        #expect(events == ["error-failed", "refresh"])
-    }
-
-    @Test("retry clears failure before using captured model")
-    func retryClearsFailureThenUsesCapturedModel() async {
-        var events: [String] = []
-        await DictationView.retryAction(.small, clearError: { events.append("clear") }, prepare: { choice in events.append("prepare-\(choice)") }, refresh: { events.append("refresh") }, setError: { _ in events.append("error") })
-        #expect(events == ["clear", "prepare-small", "refresh"])
-    }
-
-    @Test("remove invalidates before deleting and refreshes readiness")
-    func removeInvalidatesBeforeDeletingAndRefreshesReadiness() async throws {
-        var events: [String] = []
-        try await DictationView.removeAction(.base, invalidate: { events.append("invalidate") }, remove: { choice in events.append("remove-\(choice)") }, refresh: { events.append("refresh") }, setError: { error in events.append("error-\(error.localizedDescription)") })
-        #expect(events == ["invalidate", "remove-base", "refresh"])
-    }
-
-    @Test("permission recovery opens input monitoring settings")
-    func permissionRecoveryOpensInputMonitoringSettings() {
-        var opened: String?
-        DictationView.permissionRecoveryAction("Privacy_ListenEvent") { opened = $0 }
-        #expect(opened == "Privacy_ListenEvent")
-    }
-
-    @Test("not ready action selects existing models pane")
-    func notReadyActionSelectsExistingModelsPane() {
-        var selected = false
-        DictationView.notReadyAction { selected = true }
-        #expect(selected)
-    }
-
-    @Test("dictation cleanup exposes supported Gemma assets only")
-    func dictationCleanupAssetsAreDownloadableAndFamilyRestricted() {
-        let statuses = TranslationEngine.qwen.assetDescriptors.map(ModelRegistry.status(of:))
-            + TranslationEngine.madlad.assetDescriptors.map(ModelRegistry.status(of:))
-        let cleanup = DictationView.cleanupAssets(from: statuses)
-
-        #expect(!cleanup.isEmpty)
-        #expect(cleanup.allSatisfy {
-            let title = $0.asset.title.lowercased()
-            return title.contains("gemma")
-        })
-        #expect(!cleanup.contains { $0.asset.id == AssetID.madlad })
-        #expect(cleanup.contains { $0.asset.id == AssetID.llm(file: "gemma-3-1b-it-Q4_K_M.gguf") })
-        #expect(cleanup.contains { $0.asset.id == AssetID.llm(file: "gemma-3-4b-it-Q4_K_M.gguf") })
-        #expect(!cleanup.contains { $0.asset.title.lowercased().contains("qwen") })
-    }
-
-    @Test("dictation cleanup is on by default and persists independently")
-    func dictationCleanupIsIndependent() {
-        let defaults = UserDefaults.standard
-        let keys = ["dictationCleanupEnabled", "dictationRecognizer", "asrEngine",
-                    "translateTo", "translateDictation", "dictationTranslateTo",
-                    "dictationTranslateToMigrated", CaptionStyle.key]
-        let snapshot = keys.map { ($0, defaults.object(forKey: $0)) }
-        defer { snapshot.forEach { key, value in value.map { defaults.set($0, forKey: key) } ?? defaults.removeObject(forKey: key) } }
-        defaults.removeObject(forKey: "dictationCleanupEnabled")
-        defaults.removeObject(forKey: "dictationRecognizer")
-        let state = AppState()
-        let cleanupReady = state.llmModel?.isDownloaded == true
-        #expect(state.dictationCleanupEnabled == cleanupReady)
-        state.dictationCleanupEnabled = false
-        #expect(defaults.bool(forKey: "dictationCleanupEnabled") == false)
-        state.dictationCleanupEnabled = true
-        #expect(state.dictationCleanupEnabled == cleanupReady)
-        state.engine = .nemotron
-        state.dictationRecognizer = .whisper
-        #expect(ASREngine.selected == .nemotron)
-        #expect(state.dictationRecognizer == .whisper)
-        #expect(WhisperDictationBackend.isSelected)
-    }
-
-    @Test("dictation source coverage follows the pinned recognizer vocabulary")
-    func dictationLocaleCoversLanguageCatalog() {
-        #expect(Set(WhisperDictationBackend.supportedLanguageCodes) == Set(Constants.languageCodes))
-        #expect(Set(WhisperDictationBackend.supportedLanguageCodes) != Set(LanguageCatalog.all.map(\.code)))
-        #expect(WhisperDictationBackend.ModelChoice.allCases == [.base, .small])
-        #expect(WhisperDictationBackend.isReady(.base, under: URL(fileURLWithPath: "/definitely-missing")) == false)
-    }
-
-    @Test("dictation recognizer choices update runtime selection without changing captions")
-    func dictationRecognizerChoicesAreIndependent() {
-        let defaults = UserDefaults.standard
-        let snapshot = ["dictationRecognizer", "asrEngine", "dictationStreamingEngine", "whisperDictationSelected",
-                        "dictationCleanupEnabled", "translateDictation", "translateTo",
-                        CaptionStyle.key].map { ($0, defaults.object(forKey: $0)) }
-        defer { snapshot.forEach { key, value in value.map { defaults.set($0, forKey: key) } ?? defaults.removeObject(forKey: key) } }
-        defaults.set(ASREngine.parakeetEou.rawValue, forKey: "asrEngine")
-        defaults.set(ASREngine.parakeetEou.rawValue, forKey: "dictationStreamingEngine")
-        #expect(ASREngine.dictationSelected == nil)
-        #expect(ASREngine.dictationEffective == .nemotron)
-        DictationRecognizer.selected = .streaming
-        let state = AppState()
-        state.dictationRecognizer = .whisper
-        WhisperDictationBackend.model = .small
-        #expect(DictationRecognizer.selected == .whisper)
-        #expect(WhisperDictationBackend.isSelected)
-        #expect(WhisperDictationBackend.model == .small)
-        #expect(ASREngine.selected != .parakeetEou)
-    }
-
-    @Test("dictation profiles map to the existing runtime controls")
-    func dictationProfilesApplyWithoutChangingCaptionEngine() {
-        let defaults = UserDefaults.standard
-        let keys = ["dictationRecognizer", "dictationStreamingEngine", "nemotronChunkMs",
-                    "dictationNemotronChunkMs", "asrEngine",
-                    "dictationCleanupEnabled", "whisperDictationLocale",
-                    "translateTo", "translateDictation", CaptionStyle.key]
-        let snapshot = keys.map { ($0, defaults.object(forKey: $0)) }
-        defer {
-            snapshot.forEach { key, value in
-                if let value { defaults.set(value, forKey: key) }
-                else { defaults.removeObject(forKey: key) }
-            }
-        }
-
-        defaults.set(ASREngine.parakeetEou.rawValue, forKey: "asrEngine")
-        defaults.removeObject(forKey: "dictationRecognizer")
-        defaults.removeObject(forKey: "dictationStreamingEngine")
-        defaults.removeObject(forKey: "nemotronChunkMs")
-        defaults.removeObject(forKey: "dictationNemotronChunkMs")
-        defaults.removeObject(forKey: "dictationCleanupEnabled")
-        defaults.removeObject(forKey: "whisperDictationLocale")
-
-        let state = AppState()
-        let cleanupReady = state.llmModel?.isDownloaded == true
-        #expect(state.dictationProfile == (cleanupReady ? DictationProfile.balanced : .custom))
-
-        state.dictationProfile = .fast
-        #expect(state.dictationRecognizer == .streaming)
-        #expect(defaults.string(forKey: "dictationStreamingEngine") == ASREngine.nemotron.rawValue)
-        #expect(state.dictationNemotronTier == 1120)
-        #expect(!state.dictationCleanupEnabled)
-
-        state.dictationProfile = .accurate
-        #expect(state.dictationRecognizer == .whisper)
-        #expect(WhisperDictationBackend.locale == "auto")
-        #expect(state.dictationCleanupEnabled == cleanupReady)
-        #expect(ASREngine.selected != .parakeetEou)
-    }
-
-    @Test("dictation chooses its own recognition model and a preset keeps the choice in sync")
-    func dictationModelChoiceIsWritableAndKeptInSync() {
-        let defaults = UserDefaults.standard
-        let keys = ["dictationRecognizer", "dictationStreamingEngine", "asrEngine",
-                    "dictationCleanupEnabled", "dictationNemotronChunkMs", "nemotronChunkMs",
-                    "whisperDictationLocale", CaptionStyle.key]
-        let snapshot = keys.map { ($0, defaults.object(forKey: $0)) }
-        defer {
-            snapshot.forEach { key, value in
-                if let value { defaults.set(value, forKey: key) }
-                else { defaults.removeObject(forKey: key) }
-            }
-        }
-        defaults.set(ASREngine.parakeetEou.rawValue, forKey: "asrEngine")
-        defaults.removeObject(forKey: "dictationStreamingEngine")
-
-        let state = AppState()
-        // No choice of its own yet, so it falls back to the recommendation —
-        // never to the caption engine, which is a separate preference.
-        #expect(state.dictationEngine == nil)
-
-        state.dictationEngine = .qwen17
-        #expect(ASREngine.dictationSelected == .qwen17)
-        #expect(ASREngine.dictationEffective == .qwen17)
-        // Dictation's own key, and the caption one is left alone: this is the
-        // separation the profile tests already depend on.
-        #expect(defaults.string(forKey: "dictationStreamingEngine") == ASREngine.qwen17.rawValue)
-        #expect(ASREngine.selected != .qwen17)
-
-        // A retired value is dropped rather than resurrected, so an old
-        // preference cannot come back through the control.
-        state.dictationEngine = .whisperTurbo
-        #expect(ASREngine.dictationSelected == nil)
-        #expect(ASREngine.dictationEffective == .nemotron)
-        #expect(defaults.object(forKey: "dictationStreamingEngine") == nil)
-
-        // The failure this control was built to avoid: choosing a preset used
-        // to write the key straight to defaults, past the observable, so the
-        // picker kept showing the model the user had just moved away from.
-        state.dictationEngine = .qwen06
-        state.dictationProfile = .fast
-        #expect(state.dictationEngine == .nemotron)
-        #expect(defaults.string(forKey: "dictationStreamingEngine") == ASREngine.nemotron.rawValue)
-    }
-
-    @Test("a dictation profile never touches the caption tier or restarts captions")
-    func dictationProfileDoesNotChangeCaptionEngine() {
-        let defaults = UserDefaults.standard
-        let keys = ["dictationRecognizer", "dictationStreamingEngine", "nemotronChunkMs",
-                    "dictationNemotronChunkMs", "asrEngine", "dictationCleanupEnabled",
-                    "whisperDictationLocale", CaptionStyle.key]
-        let snapshot = keys.map { ($0, defaults.object(forKey: $0)) }
-        defer {
-            snapshot.forEach { key, value in
-                if let value { defaults.set(value, forKey: key) }
-                else { defaults.removeObject(forKey: key) }
-            }
-        }
-        defaults.set(ASREngine.nemotron.rawValue, forKey: "asrEngine")
-        defaults.set(NemotronEngine.chunkMs, forKey: "nemotronChunkMs")
-        defaults.removeObject(forKey: "dictationNemotronChunkMs")
-        defaults.removeObject(forKey: "dictationRecognizer")
-        defaults.removeObject(forKey: "dictationStreamingEngine")
-        defaults.removeObject(forKey: "dictationCleanupEnabled")
-        defaults.removeObject(forKey: "whisperDictationLocale")
-
-        var engineChanges = 0
-        var dictationChanges = 0
-        let state = AppState()
-        // Observers go in after construction: `AppState.init` reconciles stored
-        // settings and may legitimately post an engine change of its own, which
-        // is not what this test is about.
-        let engineToken = NotificationCenter.default.addObserver(
-            forName: .saiityEngineChanged, object: nil, queue: .main) { _ in
-                engineChanges += 1
-            }
-        let dictationToken = NotificationCenter.default.addObserver(
-            forName: .saiityDictationSettingChanged, object: nil, queue: .main) { _ in
-                dictationChanges += 1
-            }
-        defer {
-            NotificationCenter.default.removeObserver(engineToken)
-            NotificationCenter.default.removeObserver(dictationToken)
-        }
-
-        let captionTierBefore = state.nemotronTier
-        #expect(captionTierBefore == NemotronEngine.chunkMs)
-
-        // Fast is the profile that used to rewrite the shared caption key.
-        state.dictationProfile = .fast
-        #expect(state.dictationNemotronTier == 1120)
-        #expect(defaults.integer(forKey: "nemotronChunkMs") == captionTierBefore)
-        #expect(state.nemotronTier == captionTierBefore)
-        #expect(NemotronEngine.selectedChunkMs == captionTierBefore)
-        // One dictation refresh, and no engine change at all: an
-        // `saiityEngineChanged` here is what stops and rebuilds a live caption
-        // session's backend.
-        #expect(engineChanges == 0)
-        #expect(dictationChanges >= 1)
-
-        state.dictationProfile = .balanced
-        #expect(state.dictationNemotronTier == NemotronEngine.chunkMs)
-        #expect(state.nemotronTier == captionTierBefore)
-        #expect(engineChanges == 0)
-    }
-
-    @Test("dictation's tier is its own preference and follows captions only until it chooses")
-    func dictationTierIsIndependentOfCaptionTier() {
-        let defaults = UserDefaults.standard
-        let keys = [NemotronEngine.captionTierKey, NemotronEngine.dictationTierKey]
-        let snapshot = keys.map { ($0, defaults.object(forKey: $0)) }
-        defer {
-            snapshot.forEach { key, value in
-                if let value { defaults.set(value, forKey: key) }
-                else { defaults.removeObject(forKey: key) }
-            }
-        }
-
-        // Nothing chosen anywhere: both surfaces read the default tier.
-        defaults.removeObject(forKey: NemotronEngine.captionTierKey)
-        defaults.removeObject(forKey: NemotronEngine.dictationTierKey)
-        #expect(NemotronEngine.selectedChunkMs == NemotronEngine.chunkMs)
-        #expect(NemotronEngine.dictationSelectedChunkMs == NemotronEngine.chunkMs)
-        #expect(!NemotronEngine.hasExplicitDictationChunkSelection)
-
-        // A caption choice is inherited by dictation, and counts as an explicit
-        // pin — exactly the behaviour the shared key used to provide.
-        defaults.set(1120, forKey: NemotronEngine.captionTierKey)
-        #expect(NemotronEngine.dictationSelectedChunkMs == 1120)
-        #expect(NemotronEngine.hasExplicitDictationChunkSelection)
-
-        // Dictation's own choice then wins and the caption tier is left alone.
-        NemotronEngine.dictationSelectedChunkMs = NemotronEngine.chunkMs
-        #expect(defaults.integer(forKey: NemotronEngine.dictationTierKey) == NemotronEngine.chunkMs)
-        #expect(defaults.integer(forKey: NemotronEngine.captionTierKey) == 1120)
-        #expect(NemotronEngine.selectedChunkMs == 1120)
-        #expect(NemotronEngine.dictationSelectedChunkMs == NemotronEngine.chunkMs)
-
-        // A tier that is not a real one is refused rather than persisted, so a
-        // later read cannot resolve a download against a 404 URL.
-        NemotronEngine.dictationSelectedChunkMs = 7
-        #expect(NemotronEngine.dictationSelectedChunkMs == NemotronEngine.chunkMs)
-    }
-
-    @Test("a Nemotron tier either surface names counts as in use")
-    func nemotronTierInUseCoversBothSurfaces() {
-        let defaults = UserDefaults.standard
-        let keys = [NemotronEngine.captionTierKey, NemotronEngine.dictationTierKey,
-                    "asrEngine", "dictationStreamingEngine", "dictationRecognizer"]
-        let snapshot = keys.map { ($0, defaults.object(forKey: $0)) }
-        defer {
-            snapshot.forEach { key, value in
-                if let value { defaults.set(value, forKey: key) }
-                else { defaults.removeObject(forKey: key) }
-            }
-        }
-        defaults.set(ASREngine.nemotron.rawValue, forKey: "asrEngine")
-        defaults.set(NemotronEngine.chunkMs, forKey: NemotronEngine.captionTierKey)
-        defaults.set(ASREngine.nemotron.rawValue, forKey: "dictationStreamingEngine")
-        defaults.set(DictationRecognizer.streaming.rawValue, forKey: "dictationRecognizer")
-        defaults.set(1120, forKey: NemotronEngine.dictationTierKey)
-
-        let inUse = AssetUse.whenNemotronTier(chunkMs: 1120)
-        #expect(inUse.isSelected, "the tier dictation runs is not reported as in use")
-        // The tier only the caption side names, too.
-        #expect(AssetUse.whenNemotronTier(chunkMs: NemotronEngine.chunkMs).isSelected)
-        // A third tier that neither names is free to delete.
-        #expect(!AssetUse.whenNemotronTier(chunkMs: 480).isSelected)
-    }
-
-    @Test("dictation translation is opt-in and persisted")
-    func dictationTranslationIsOptIn() {
-        let defaults = UserDefaults.standard
-        let keys = ["translateDictation", "dictationTranslateTo", "dictationTranslateToMigrated",
-                    "asrEngine", "dictationCleanupEnabled", "translateTo", CaptionStyle.key]
-        let snapshot = keys.map { ($0, defaults.object(forKey: $0)) }
-        defer {
-            snapshot.forEach { key, value in
-                if let value { defaults.set(value, forKey: key) }
-                else { defaults.removeObject(forKey: key) }
-            }
-        }
-
-        defaults.set(true, forKey: "dictationTranslateToMigrated")
-        defaults.set("de", forKey: "dictationTranslateTo")
-        defaults.removeObject(forKey: "translateDictation")
-        let state = AppState()
-        #expect(state.translateDictation == false)
-
-        state.translateDictation = true
-        #expect(defaults.bool(forKey: "translateDictation"))
-
-        state.translateDictation = false
-        #expect(defaults.bool(forKey: "translateDictation") == false)
-    }
-
-    @Test("a retired dictation engine falls back, and a supported one is honoured")
-    func dictationTranslationEngineIsIndependent() {
-        let defaults = UserDefaults.standard
-        let keys = ["translationEngine", "dictationTranslationEngine", "asrEngine",
-                    "dictationCleanupEnabled", "translateDictation", "translateTo",
-                    "dictationTranslateTo", "dictationTranslateToMigrated", CaptionStyle.key]
-        let snapshot = keys.map { ($0, defaults.object(forKey: $0)) }
-        defer {
-            snapshot.forEach { key, value in
-                if let value { defaults.set(value, forKey: key) }
-                else { defaults.removeObject(forKey: key) }
-            }
-        }
-
-        // The local LLM is still retired, so a stale preference for it must
-        // normalize away and leave dictation following the captions choice.
-        defaults.set(TranslationEngine.madlad.rawValue, forKey: "translationEngine")
-        defaults.set(TranslationEngine.qwen.rawValue, forKey: "dictationTranslationEngine")
-        let retired = AppState()
-        #expect(retired.dictationTranslationEngine == nil)
-        #expect(TranslationEngine.dictationEffective == .madlad)
-        // Keep the retired raw value for rollback; the normalized view is what
-        // every runtime path consumes.
-        #expect(defaults.string(forKey: "dictationTranslationEngine") == TranslationEngine.qwen.rawValue)
-
-        // Hy-MT2 is selectable again, so a dictation preference for it is a
-        // real choice rather than a stale one, and it is honoured as written.
-        defaults.set(TranslationEngine.hyMT2.rawValue, forKey: "dictationTranslationEngine")
-        let supported = AppState()
-        #expect(supported.dictationTranslationEngine == .hyMT2)
-        #expect(TranslationEngine.dictationEffective == .hyMT2)
-    }
-
     @Test("legacy Qwen translation selections fall back to MADLAD")
     func legacyQwenSelectionDoesNotRemainInVisiblePicker() {
         let defaults = UserDefaults.standard
-        let keys = ["translationEngine", "dictationTranslationEngine"]
+        let keys = ["translationEngine"]
         let snapshot = keys.map { ($0, defaults.object(forKey: $0)) }
         defer {
             snapshot.forEach { key, value in
@@ -1025,70 +455,12 @@ extension SavedTranscriptOperationTests {
             }
         }
         defaults.set(TranslationEngine.qwen.rawValue, forKey: "translationEngine")
-        defaults.set(TranslationEngine.qwen.rawValue, forKey: "dictationTranslationEngine")
         #expect(TranslationEngine.visibleSelection(TranslationEngine.selected) == nil)
         #expect(TranslationEngine.effective == .madlad)
-        #expect(TranslationEngine.dictationEffective == .madlad)
     }
 
-    @Test("first dictation target initialization inherits captions once, including Off")
-    func dictationTargetMigratesOnce() {
-        let defaults = UserDefaults.standard
-        let keys = ["translateTo", "dictationTranslateTo", "dictationTranslateToMigrated",
-                    "asrEngine", "dictationCleanupEnabled", "translateDictation", CaptionStyle.key]
-        let snapshot = keys.map { ($0, defaults.object(forKey: $0)) }
-        defer {
-            snapshot.forEach { key, value in
-                if let value { defaults.set(value, forKey: key) }
-                else { defaults.removeObject(forKey: key) }
-            }
-        }
-
-        defaults.set("de", forKey: "translateTo")
-        defaults.removeObject(forKey: "dictationTranslateTo")
-        defaults.removeObject(forKey: "dictationTranslateToMigrated")
-        let inherited = AppState()
-        #expect(inherited.dictationTranslateTo == "de")
-        #expect(defaults.bool(forKey: "dictationTranslateToMigrated"))
-
-        inherited.dictationTranslateTo = "fr"
-        inherited.translateTo = "ja"
-        let independent = AppState()
-        #expect(independent.dictationTranslateTo == "fr")
-        #expect(independent.translateTo == "ja")
-
-        defaults.removeObject(forKey: "dictationTranslateTo")
-        defaults.removeObject(forKey: "dictationTranslateToMigrated")
-        defaults.removeObject(forKey: "translateTo")
-        let off = AppState()
-        #expect(off.dictationTranslateTo == nil)
-        #expect(defaults.bool(forKey: "dictationTranslateToMigrated"))
-    }
-
-    @Test("dictation language picker has its own presentation state")
-    func dictationPickerIsIndependent() {
-        let defaults = UserDefaults.standard
-        let keys = ["asrEngine", "dictationCleanupEnabled", "translateDictation", "translateTo",
-                    "dictationTranslateTo", "dictationTranslateToMigrated", CaptionStyle.key]
-        let snapshot = keys.map { ($0, defaults.object(forKey: $0)) }
-        defer {
-            snapshot.forEach { key, value in
-                if let value { defaults.set(value, forKey: key) }
-                else { defaults.removeObject(forKey: key) }
-            }
-        }
-        let state = AppState()
-        #expect(state.showTranslationPicker == false)
-        #expect(state.showDictationTranslationPicker == false)
-
-        state.showDictationTranslationPicker = true
-
-        #expect(state.showDictationTranslationPicker)
-        #expect(state.showTranslationPicker == false)
-    }
-
-    @Test("dictation preparation uses its own target when captions are off")
-    func dictationPreparationTargetIsIndependent() {
+    @Test("an explicitly requested translation target wins over the captions target")
+    func requestedPreparationTargetIsIndependent() {
         #expect(AppDelegate.translationTargetForPreparation(
             captionsTarget: nil,
             requestedTarget: "de") == "de")
@@ -1100,38 +472,8 @@ extension SavedTranscriptOperationTests {
             requestedTarget: nil) == "fr")
     }
 
-    @Test("dictation picker request selects the Dictation pane")
-    func dictationPickerRequestSelectsDictationPane() {
-        let defaults = UserDefaults.standard
-        let keys = ["asrEngine", "dictationCleanupEnabled", "translateDictation", "translateTo",
-                    "dictationTranslateTo", "dictationTranslateToMigrated", CaptionStyle.key]
-        let snapshot = keys.map { ($0, defaults.object(forKey: $0)) }
-        defer {
-            snapshot.forEach { key, value in
-                if let value { defaults.set(value, forKey: key) }
-                else { defaults.removeObject(forKey: key) }
-            }
-            settingsWindow()?.close()
-            SettingsWindowController.state.showDictationTranslationPicker = false
-        }
-        SettingsWindowController.showDictationTranslationPicker()
-
-        guard let window = settingsWindow() else {
-            Issue.record("settings window was not created")
-            return
-        }
-
-        #expect(SettingsWindowController.state.showDictationTranslationPicker)
-        #expect(SettingsWindowController.selectedPane == .dictation)
-        #expect(window.title == SettingsPane.dictation.windowTitle)
-        #expect(window.standardWindowButton(.miniaturizeButton)?.isEnabled == true)
-        #expect(window.standardWindowButton(.zoomButton)?.isEnabled == true)
-        #expect(window.contentViewController != nil)
-        #expect(abs((window.contentView?.bounds.height ?? 0) - SettingsWindowController.defaultSize.height) < 1)
-    }
-
-    @Test("recognition deletion releases dictation's fallback backend")
-    func recognitionDeletionReleasesDictationBackendWithoutSelectedEngine() async {
+    @Test("recognition deletion releases the backend without a selected engine")
+    func recognitionDeletionReleasesBackendWithoutSelectedEngine() async {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("saiity-delete-\(UUID().uuidString)", isDirectory: true)
         try? FileManager.default.createDirectory(at: directory,
@@ -1151,8 +493,7 @@ extension SavedTranscriptOperationTests {
             use: .never,
             install: nil)
         let defaults = UserDefaults.standard
-        let keys = ["asrEngine", "dictationCleanupEnabled", "translateDictation", "translateTo",
-                    "dictationTranslateTo", "dictationTranslateToMigrated", CaptionStyle.key]
+        let keys = ["asrEngine", "translateTo", CaptionStyle.key]
         let snapshot = keys.map { ($0, defaults.object(forKey: $0)) }
         defer {
             snapshot.forEach { key, value in
@@ -1189,8 +530,7 @@ extension SavedTranscriptOperationTests {
     @Test("settings uses the navigation shell")
     func settingsUsesNavigationShell() {
         let defaults = UserDefaults.standard
-        let keys = ["asrEngine", "dictationCleanupEnabled", "translateDictation", "translateTo",
-                    "dictationTranslateTo", "dictationTranslateToMigrated", CaptionStyle.key]
+        let keys = ["asrEngine", "translateTo", CaptionStyle.key]
         let snapshot = keys.map { ($0, defaults.object(forKey: $0)) }
         defer {
             snapshot.forEach { key, value in
@@ -1206,11 +546,11 @@ extension SavedTranscriptOperationTests {
             return
         }
 
-        let titles = [SettingsPane.setup, .captions, .dictation, .library, .transcripts].map(\.windowTitle)
+        let titles = [SettingsPane.setup, .captions, .library, .transcripts].map(\.windowTitle)
         #expect(titles.contains(window.title))
         #expect(SettingsPane.library.windowTitle == "Models")
         #expect(SettingsPane.transcripts.windowTitle == "Transcripts")
-        #expect(SettingsWindowController.selectedPane == .dictation || SettingsWindowController.selectedPane == .captions)
+        #expect(SettingsWindowController.selectedPane == .captions)
         #expect(window.titlebarAppearsTransparent == false)
         #expect(window.isOpaque)
         #expect(window.toolbar != nil)

@@ -21,12 +21,9 @@ protocol Translating: AnyObject, Sendable {
     /// "the model declined to translate this line", which is the opposite of
     /// what happened and reads to the user exactly like a model refusing.
     ///
-    /// It also made the two callers disagree about the same nil: the caption
-    /// path kept the translator loaded forever while the status line claimed
-    /// translation was running, and the dictation path retired the engine on
-    /// the first line the model legitimately declined. Retiring MADLAD is
-    /// terminal — `TranslationRuntimeFallback` has no fallback to offer — so
-    /// both outcomes ended with translation silently dead.
+    /// It also made the caption path keep the translator loaded forever while
+    /// the status line claimed translation was running, so translation ended
+    /// silently dead.
     func translate(_ text: String, from source: String, to target: String) async throws -> String?
     /// Optional one-call path for several independent regions. Engines that do
     /// not support strict markers return nil, and a malformed marker response is
@@ -49,14 +46,14 @@ struct TranslationRegion: Equatable, Sendable {
     let source: String
 }
 
-/// Shared by captions and dictation. Unknown or mixed source text must reach
+/// Unknown or mixed source text must reach
 /// automatic translation; one source-language hint cannot skip an entire line.
 enum TranslationProcedure {
     static func isAlreadyInTarget(_ text: String, target: String) -> Bool {
         guard TranslationLanguage.satisfiesOutputVariant(in: text, target: target) else { return false }
         // A high-confidence dominant reading can hide a short foreign word
         // ("Can you bitte send it today?"). Such words must reach translation.
-        let protected = DictationVocabulary.termsPresent(in: text)
+        let protected = CaptionVocabulary.termsPresent(in: text)
         let words = text.split(whereSeparator: { !$0.isLetter }).map(String.init)
         if words.contains(where: { word in
             guard word.count >= 4, !protected.contains(word),
@@ -201,7 +198,7 @@ enum TranslationLanguage {
 
 /// Native MLX/llama calls are not safe to overlap, even when they belong to
 /// different Swift tasks. Keep one FIFO gate for every translation operation so
-/// a live caption cannot enter while dictation is loading or decoding.
+/// a live caption cannot enter while a retranslation is loading or decoding.
 actor TranslationInferenceGate {
     private var tail: Task<Void, Never>?
 
@@ -310,23 +307,6 @@ enum TranslationEngine: String, CaseIterable, Sendable, Codable {
         }
     }
 
-    /// Dictation can use a different local model than captions. Keep this
-    /// optional so existing installations continue following their captions
-    /// choice until a dedicated dictation engine is selected.
-    static var dictationSelected: TranslationEngine? {
-        get {
-            visibleSelection(UserDefaults.standard.string(forKey: "dictationTranslationEngine")
-                .flatMap(TranslationEngine.init(rawValue:)))
-        }
-        set {
-            if let value = visibleSelection(newValue) {
-                UserDefaults.standard.set(value.rawValue, forKey: "dictationTranslationEngine")
-            } else {
-                UserDefaults.standard.removeObject(forKey: "dictationTranslationEngine")
-            }
-        }
-    }
-
     /// Suggested when nothing is chosen: the measured fast path and the broad
     /// coverage default. Legacy alternatives are compatibility-only.
     static let recommended: TranslationEngine = .madlad
@@ -335,11 +315,6 @@ enum TranslationEngine: String, CaseIterable, Sendable, Codable {
     /// point translation is switched on.
     static var effective: TranslationEngine {
         visibleSelection(selected) ?? recommended
-    }
-
-    /// Preserve existing behavior when no dedicated dictation choice exists.
-    static var dictationEffective: TranslationEngine {
-        visibleSelection(dictationSelected ?? selected) ?? recommended
     }
 
     var displayName: String {

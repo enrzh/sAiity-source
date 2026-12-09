@@ -1,11 +1,10 @@
 import Foundation
 
-/// Chooses among already-installed Nemotron tiers using the previous dictation
+/// Chooses among already-installed Nemotron tiers using the previous caption
 /// session's measured real-time factor. It only changes the next session and
 /// never starts a download to chase a faster tier.
 enum ASRAdaptivePolicy {
     enum Scope: String {
-        case dictation
         case captions
     }
 
@@ -53,7 +52,7 @@ enum ASRAdaptivePolicy {
     static func chooseRuntimeTier(preferred: Int,
                                   available: [Int],
                                   installed: Set<Int>,
-                                  scope: Scope = .dictation) -> Int {
+                                  scope: Scope = .captions) -> Int {
         choose(preferred: preferred,
                available: available,
                installed: installed,
@@ -63,14 +62,13 @@ enum ASRAdaptivePolicy {
                    }
                    return (tier, value)
                }),
-               preferFastWhenUnmeasured: scope == .captions
-                   || UserDefaults.standard.bool(forKey: overloadKey(scope: scope)))
+               preferFastWhenUnmeasured: true)
     }
 
-    static func record(realTimeFactor: Double, tier: Int, scope: Scope = .dictation) {
+    static func record(realTimeFactor: Double, tier: Int, scope: Scope = .captions) {
         guard realTimeFactor.isFinite, realTimeFactor >= 0 else { return }
         UserDefaults.standard.set(realTimeFactor, forKey: metricKey(tier, scope: scope))
-        if scope == .captions, realTimeFactor <= fastRTFCeiling {
+        if realTimeFactor <= fastRTFCeiling {
             UserDefaults.standard.set(false, forKey: overloadKey(scope: scope))
         }
     }

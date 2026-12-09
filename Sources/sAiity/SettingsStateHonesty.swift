@@ -3,29 +3,20 @@ import Foundation
 /// Stored settings that claim work the Mac cannot do.
 ///
 /// Recognition stays unset until the recommended model is actually on disk.
-/// Translation stays off while its target is Off. Cleanup stays off while its
-/// model is not ready. Callers in Setup, Captions, and Dictation read the
-/// corrected values instead of each inventing a fallback.
+/// Translation stays off while its target is Off. Callers in Setup and
+/// Captions read the corrected values instead of each inventing a fallback.
 struct SettingsStateHonesty: Equatable {
     var recognition: ASREngine?
     var showCaptionTranslation: Bool
-    var dictationTranslationEnabled: Bool
-    var cleanupEnabled: Bool
 
     static func reconcile(recognition: ASREngine?,
                           recommendedRecognitionInstalled: Bool,
                           showCaptionTranslation: Bool,
-                          captionTarget: String?,
-                          dictationTranslationEnabled: Bool,
-                          dictationTarget: String?,
-                          cleanupEnabled: Bool,
-                          cleanupReady: Bool) -> SettingsStateHonesty {
+                          captionTarget: String?) -> SettingsStateHonesty {
         SettingsStateHonesty(
             recognition: ASREngine.visibleSelection(recognition)
                 ?? (recommendedRecognitionInstalled ? ASREngine.recommended : nil),
-            showCaptionTranslation: showCaptionTranslation && !isOff(captionTarget),
-            dictationTranslationEnabled: dictationTranslationEnabled && !isOff(dictationTarget),
-            cleanupEnabled: cleanupEnabled && cleanupReady)
+            showCaptionTranslation: showCaptionTranslation && !isOff(captionTarget))
     }
 
     /// "Not set" only while no recognizer is chosen. Auto describes the

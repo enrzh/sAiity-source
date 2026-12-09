@@ -3,10 +3,6 @@ import Foundation
 import ServiceManagement
 import SwiftUI
 
-#if canImport(FoundationModels)
-import FoundationModels
-#endif
-
 extension Notification.Name {
     static let saiitySaveTranscriptChanged = Notification.Name("sAiitySaveTranscriptChanged")
     static let saiityEngineChanged = Notification.Name("sAiityEngineChanged")
@@ -14,8 +10,6 @@ extension Notification.Name {
     static let saiityResetBubble = Notification.Name("sAiityResetBubble")
     /// "Include my microphone" changed; a running capture must act on it now.
     static let saiityMicSettingChanged = Notification.Name("sAiityMicSettingChanged")
-    static let saiityDictationSettingChanged = Notification.Name("sAiityDictationSettingChanged")
-    static let saiityDictationShortcutRecordingChanged = Notification.Name("sAiityDictationShortcutRecordingChanged")
     static let saiitySelectSettingsPane = Notification.Name("sAiitySelectSettingsPane")
     static let saiityToggleSettingsSidebar = Notification.Name("sAiityToggleSettingsSidebar")
     /// Start or stop captioning, from anywhere.
@@ -40,23 +34,6 @@ final class AppState {
     func openTranscript(_ session: SessionRef, revealing segment: Int? = nil) {
         transcriptSegmentToReveal = segment
         transcriptToOpen = session
-    }
-
-    var recentDictations: [RecentDictationResult] = []
-    var showsRecentDictations = false
-    var dictationUsesOriginalText = false
-    @ObservationIgnored @Defaults("keepRecentDictations") private var recentDictationsPreference = false
-    var keepRecentDictations: Bool {
-        get { access(keyPath: \.keepRecentDictations); return recentDictationsPreference }
-        set {
-            withMutation(keyPath: \.keepRecentDictations) { recentDictationsPreference = newValue }
-            if !newValue { recentDictations.removeAll() }
-        }
-    }
-    @ObservationIgnored @Defaults("originalTextApplications") private var applicationPreference: [String] = []
-    var originalTextApplications: [String] {
-        get { access(keyPath: \.originalTextApplications); return applicationPreference }
-        set { withMutation(keyPath: \.originalTextApplications) { applicationPreference = Array(Set(newValue)).sorted() } }
     }
 
     /// Routed through AppDelegate rather than written directly: enabling
@@ -117,24 +94,6 @@ final class AppState {
         }
     }
 
-    /// Dictation's Nemotron tier, stored apart from the caption tier.
-    ///
-    /// Sharing one key was the bug: this property's setter is the engine-changed
-    /// path, so choosing a dictation profile posted `saiityEngineChanged` and
-    /// rebuilt the caption backend — press-to-talk silently restarting a live
-    /// caption session, and a "Balanced" caption preference overwritten by a
-    /// "Fast" dictation choice. A dictation change now refreshes dictation's
-    /// runtime and nothing else.
-    var dictationNemotronTier = NemotronEngine.dictationSelectedChunkMs {
-        didSet {
-            guard dictationNemotronTier != oldValue else { return }
-            NemotronEngine.dictationSelectedChunkMs = dictationNemotronTier
-            NotificationCenter.default.post(name: .saiityDictationSettingChanged,
-                                            object: nil,
-                                            userInfo: ["refreshRuntime": true])
-        }
-    }
-
     /// Languages to offer when translating an already-recorded transcript:
     /// the current target first, then recently used ones, then what this Mac
     /// is set up for. Same sources the menu bar draws on, so the two agree.
@@ -155,11 +114,6 @@ final class AppState {
 
     var recentTargetsForMenu: [String] {
         recentTargets(current: translateTo, defaultsKey: "recentTranslateTargets")
-    }
-
-    var recentDictationTargetsForMenu: [String] {
-        recentTargets(current: dictationTranslateTo,
-                      defaultsKey: "recentDictationTranslateTargets")
     }
 
     /// Every downloadable asset with its live disk state, from one registry.
@@ -267,8 +221,6 @@ final class AppState {
         didSet {
             guard translationEngine != oldValue else { return }
             TranslationEngine.selected = translationEngine
-            // Whisper replaces recognition, so switching to or from it changes
-            // which ASR backend runs.
             NotificationCenter.default.post(name: .saiityTranslateTargetChanged, object: nil,
                                             userInfo: ["target": translateTo as Any])
         }
@@ -313,200 +265,6 @@ final class AppState {
         }
     }
 
-    /// Press-to-talk is separate from live captions, and starts off on a fresh
-    /// install.
-    ///
-    /// The event tap is live from launch whenever this is on, which means an
-    /// always-listening global shortcut and a microphone the app can open at any
-    /// moment. That is a decision to make, not a default to inherit.
-    ///
-    /// Migration, which this got wrong first. Reading
-    /// `object(forKey:) as? Bool ?? false` looks safe — a stored `true` stays on
-    /// — but "no stored value" is not one case, it is two. In 2.5.5 dictation was
-    /// **on by default**, so a user who accepted that default never wrote a
-    /// preference at all, and the key is absent for them. They are exactly the
-    /// "never set" branch, so upgrading would have switched their hotkey off
-    /// with nothing on screen to say why. Meanwhile a genuine fresh install
-    /// also has no value, and for that one off is the right answer.
-    ///
-    /// `Onboarding.hasLaunchedBefore` separates them: the onboarding version is
-    /// written both by finishing and by dismissing, so any install that has run
-    /// before has it and a new one does not.
-    var dictationEnabled = AppState.resolveDictationEnabled() {
-        didSet {
-            guard dictationEnabled != oldValue else { return }
-            UserDefaults.standard.set(dictationEnabled, forKey: "dictationEnabled")
-            NotificationCenter.default.post(name: .saiityDictationSettingChanged, object: nil)
-        }
-    }
-    private static let dictationEnabledKey = "dictationEnabled"
-
-    /// Decide press-to-talk once, and write the decision down.
-    ///
-    /// Writing it back matters as much as choosing it: the `didSet` on
-    /// `dictationEnabled` only writes when the value *changes*, so an install
-    /// that resolves to the same value it loaded would never persist anything and
-    /// the next release would face the identical ambiguity. After this runs
-    /// once, the key is always present and always means what it says.
-    ///
-    /// `nonisolated` because it is preference-store arithmetic with no UI in it,
-    /// and because a migration is exactly the sort of thing that must be
-    /// testable without an actor hop.
-    nonisolated static func resolveDictationEnabled() -> Bool {
-        let defaults = UserDefaults.standard
-        if let stored = defaults.object(forKey: dictationEnabledKey) as? Bool {
-            return stored
-        }
-        // 2.5.5 shipped this on by default, so an install that has run before
-        // almost certainly means it and must keep it. A fresh install has not
-        // decided, and off is the right answer for a global microphone shortcut
-        // that is live from launch.
-        let resolved = Onboarding.hasLaunchedBefore
-        defaults.set(resolved, forKey: dictationEnabledKey)
-        return resolved
-    }
-
-    var dictationRecognizer: DictationRecognizer = DictationRecognizer.selected {
-        didSet {
-            guard dictationRecognizer != oldValue else { return }
-            DictationRecognizer.selected = dictationRecognizer
-            NotificationCenter.default.post(name: .saiityDictationSettingChanged, object: nil)
-        }
-    }
-
-    /// Dictation's streaming recognizer, which has always been able to hold a
-    /// model of its own — `dictationStreamingEngine` predates the caption picker —
-    /// but had no control anywhere in the window. The detail section only printed
-    /// the value, so the key was writable from defaults and unwritable from
-    /// Settings: every install stayed on whatever it first resolved to.
-    ///
-    /// Optional for the same reason `engine` is: nil is a real state to show,
-    /// not a value to invent. The setter normalizes through
-    /// `ASREngine.dictationSelected`, which drops a retired or unselectable
-    /// choice rather than letting an old preference come back.
-    var dictationEngine: ASREngine? = ASREngine.dictationSelected {
-        didSet {
-            guard dictationEngine != oldValue else { return }
-            ASREngine.dictationSelected = dictationEngine
-            // refreshRuntime, not the bare post the recognizer uses: the
-            // backend reads `dictationEffective` when it is built, so a model
-            // change that only updated UserDefaults would leave the running
-            // pool on the old model until something else rebuilt it.
-            NotificationCenter.default.post(name: .saiityDictationSettingChanged,
-                                            object: nil,
-                                            userInfo: ["refreshRuntime": true])
-        }
-    }
-
-    /// The profile is inferred from the real controls. A manual tweak becomes
-    /// Custom immediately instead of leaving a stale preset badge behind.
-    var dictationProfile: DictationProfile {
-        get {
-            let streaming = ASREngine.dictationEffective
-            if dictationRecognizer == .whisper,
-               WhisperDictationBackend.locale == "auto",
-               dictationCleanupEnabled { return .accurate }
-            if dictationRecognizer == .streaming,
-               streaming == .nemotron,
-               dictationNemotronTier == 1120,
-               !dictationCleanupEnabled { return .fast }
-            if dictationRecognizer == .streaming,
-               streaming == .nemotron,
-               dictationNemotronTier == NemotronEngine.chunkMs,
-               dictationCleanupEnabled { return .balanced }
-            return .custom
-        }
-        set {
-            guard newValue != .custom else { return }
-            // The streaming model goes through `dictationEngine`, never
-            // straight to UserDefaults: that key is what the picker reads, so
-            // writing it behind the observable left the control showing the
-            // model the user had just moved away from.
-            switch newValue {
-            case .fast:
-                dictationRecognizer = .streaming
-                dictationEngine = ASREngine.nemotron
-                dictationNemotronTier = 1120
-                dictationCleanupEnabled = false
-            case .balanced:
-                dictationRecognizer = .streaming
-                dictationEngine = ASREngine.nemotron
-                dictationNemotronTier = NemotronEngine.chunkMs
-                dictationCleanupEnabled = true
-            case .accurate:
-                dictationRecognizer = .whisper
-                WhisperDictationBackend.locale = "auto"
-                dictationCleanupEnabled = true
-            case .custom:
-                break
-            }
-            NotificationCenter.default.post(name: .saiityDictationSettingChanged,
-                                            object: nil,
-                                            userInfo: ["refreshRuntime": true])
-        }
-    }
-    /// Optional dedicated engine for press-to-talk translation. When unset,
-    /// dictation follows the existing Captions engine for compatibility.
-    var dictationTranslationEngine: TranslationEngine? = TranslationEngine.visibleSelection(TranslationEngine.dictationSelected) {
-        didSet {
-            guard dictationTranslationEngine != oldValue else { return }
-            TranslationEngine.dictationSelected = dictationTranslationEngine
-            NotificationCenter.default.post(name: .saiityDictationSettingChanged, object: nil)
-        }
-    }
-    var dictationCleanupEnabled = UserDefaults.standard.object(forKey: "dictationCleanupEnabled") as? Bool ?? true {
-        didSet {
-            enforceSettingsHonesty()
-            guard dictationCleanupEnabled != oldValue else { return }
-            UserDefaults.standard.set(dictationCleanupEnabled, forKey: "dictationCleanupEnabled")
-            NotificationCenter.default.post(name: .saiityDictationSettingChanged, object: nil)
-        }
-    }
-    /// Show the dictated words while they are still being spoken, and let the
-    /// finished text take their place when the result lands.
-    ///
-    /// A display preference with a real cost. Drafts were gated behind the
-    /// Fast profile because a live draft means the streaming backend runs
-    /// *during* the utterance instead of being deferred to the stop, and Fast
-    /// is the profile that turns cleanup and translation off — the two cases
-    /// where the raw words are not the answer, so showing them was worse than
-    /// showing nothing. Asking for this explicitly inverts that judgement: the
-    /// point is to watch the raw text arrive and then watch the finished text
-    /// replace it.
-    var dictationRealtimeText = UserDefaults.standard.bool(forKey: "dictationRealtimeText") {
-        didSet {
-            guard dictationRealtimeText != oldValue else { return }
-            UserDefaults.standard.set(dictationRealtimeText, forKey: "dictationRealtimeText")
-            NotificationCenter.default.post(name: .saiityDictationSettingChanged, object: nil)
-        }
-    }
-    var dictationChord = DictationChord.current {
-        didSet {
-            guard dictationChord != oldValue else { return }
-            DictationChord.current = dictationChord
-            NotificationCenter.default.post(name: .saiityDictationSettingChanged, object: nil)
-        }
-    }
-    /// Translate the final dictation with the shared local engine and its own
-    /// target. Off by default because it adds a model step and latency.
-    var translateDictation = UserDefaults.standard.bool(forKey: "translateDictation") {
-        didSet {
-            enforceSettingsHonesty()
-            guard translateDictation != oldValue else { return }
-            UserDefaults.standard.set(translateDictation, forKey: "translateDictation")
-            NotificationCenter.default.post(name: .saiityDictationSettingChanged, object: nil)
-        }
-    }
-    /// Independent from captions after the one-time migration on first launch.
-    /// A nil value is a real persisted Off state, not a signal to follow captions.
-    var dictationTranslateTo: String? = DictationTargetPreference.load() {
-        didSet {
-            guard dictationTranslateTo != oldValue else { return }
-            DictationTargetPreference.save(dictationTranslateTo)
-            enforceSettingsHonesty()
-            NotificationCenter.default.post(name: .saiityDictationSettingChanged, object: nil)
-        }
-    }
     struct RunningApp: Sendable {
         let bundleID: String
         let name: String
@@ -539,16 +297,11 @@ final class AppState {
         }
     }
 
-    /// Caption and dictation bubbles keep separate persisted appearances, even
-    /// though they share the same rendering surface.
     var style: CaptionStyle = CaptionStyle.current {
         didSet {
             enforceSettingsHonesty()
             CaptionStyle.current = style
         }
-    }
-    var dictationStyle: CaptionStyle = CaptionStyle.currentDictation {
-        didSet { CaptionStyle.currentDictation = dictationStyle }
     }
 
     private func applyModelInventory(_ inventory: ModelInventory) {
@@ -647,18 +400,11 @@ final class AppState {
         if translationEngine != TranslationEngine.visibleSelection(translationEngine) {
             translationEngine = nil
         }
-        if dictationTranslationEngine != TranslationEngine.visibleSelection(dictationTranslationEngine) {
-            dictationTranslationEngine = nil
-        }
         let next = SettingsStateHonesty.reconcile(
             recognition: engine,
             recommendedRecognitionInstalled: !ASREngine.recommended.needsDownload,
             showCaptionTranslation: style.showTranslation,
-            captionTarget: translateTo,
-            dictationTranslationEnabled: translateDictation,
-            dictationTarget: dictationTranslateTo,
-            cleanupEnabled: dictationCleanupEnabled,
-            cleanupReady: llmModel?.isDownloaded == true)
+            captionTarget: translateTo)
         if engine != next.recognition {
             engine = next.recognition
             ASREngine.selected = next.recognition
@@ -668,14 +414,6 @@ final class AppState {
             corrected.showTranslation = next.showCaptionTranslation
             style = corrected
             CaptionStyle.current = corrected
-        }
-        if translateDictation != next.dictationTranslationEnabled {
-            translateDictation = next.dictationTranslationEnabled
-            UserDefaults.standard.set(next.dictationTranslationEnabled, forKey: "translateDictation")
-        }
-        if dictationCleanupEnabled != next.cleanupEnabled {
-            dictationCleanupEnabled = next.cleanupEnabled
-            UserDefaults.standard.set(next.cleanupEnabled, forKey: "dictationCleanupEnabled")
         }
     }
 
@@ -797,7 +535,7 @@ final class AppState {
             ready = true
         }
         if !ready {
-            modelError = String(localized: "Stop captions or dictation before clearing this model's files.")
+            modelError = String(localized: "Stop captions before clearing this model's files.")
         } else {
             // Parent cancellation must not skip a gate and leave a live native
             // owner. This task is always awaited before touching the files.
@@ -902,9 +640,6 @@ final class AppState {
     /// The searchable target-language sheet. Also raised from the menu bar's
     /// "All languages…" item, which is why it lives on shared state.
     var showTranslationPicker = false
-    /// Separate sheet state so a menu request for dictation can never open the
-    /// captions picker with the wrong binding.
-    var showDictationTranslationPicker = false
 
     /// Whether the selected engine can reach the selected target. Recomputed on
     /// every change to either, because a stored target outlives an engine swap.
@@ -955,11 +690,6 @@ final class AppState {
         // is one of the ways "selecting a model appears to do nothing".
         engine = ASREngine.selected
         translationEngine = TranslationEngine.visibleSelection(TranslationEngine.selected)
-        dictationTranslationEngine = TranslationEngine.visibleSelection(TranslationEngine.dictationSelected)
-        // Same gap as the caption engine: a dictation model chosen elsewhere
-        // (defaults, a preset) has to be re-read or the window shows whatever
-        // was current when AppState was created.
-        dictationEngine = ASREngine.dictationSelected
         llmModel = LocalModel.cleanupSelected
         // Was missing, so a target picked from the menu bar never appeared here.
         adoptTarget(UserDefaults.standard.string(forKey: "translateTo"))
@@ -1145,7 +875,7 @@ enum SettingsWindowController {
     static let settingsWindowIdentifier = NSUserInterfaceItemIdentifier("saiity.settings")
     /// Shared, so the menu bar can raise a specific sheet in this window.
     static let state = AppState()
-    static var selectedPane: SettingsPane = .dictation
+    static var selectedPane: SettingsPane = .captions
 
     static func openTranscript(_ session: SessionRef) {
         state.openTranscript(session)
@@ -1247,40 +977,25 @@ enum SettingsWindowController {
         }
     }
 
-    /// Open the dictation target picker in the pane that owns it. Menu-bar
-    /// commands can arrive while another settings pane is selected, so
-    /// presenting the shared sheet state alone is not enough.
-    static func showDictationTranslationPicker() {
-        selectedPane = .dictation
-        show()
-        NotificationCenter.default.post(name: .saiitySelectSettingsPane,
-                                        object: SettingsPane.dictation.rawValue)
-        state.showDictationTranslationPicker = true
-    }
-
     static func selectModelsPane() {
         selectedPane = .models
         show()
         NotificationCenter.default.post(name: .saiitySelectSettingsPane,
                                         object: SettingsPane.models.rawValue)
     }
-
-    static func refreshDictationRuntime() {
-        (NSApp.delegate as? AppDelegate)?.refreshDictationRuntime()
-    }
 }
 
 // MARK: - Views
 
 enum SettingsPane: String, CaseIterable, Hashable, Identifiable {
-    case setup, captions, dictation, library, transcripts
+    case setup, captions, library, transcripts
 
     // Legacy destinations remain valid for menu notifications and older tests,
     // but are deliberately not presented as top-level navigation items.
     case models, general
 
     static var allCases: [SettingsPane] {
-        [.setup, .dictation, .captions, .library, .transcripts]
+        [.setup, .captions, .library, .transcripts]
     }
 
     var id: String { rawValue }
@@ -1288,7 +1003,6 @@ enum SettingsPane: String, CaseIterable, Hashable, Identifiable {
         switch self {
         case .setup: "General"
         case .captions: "Captions"
-        case .dictation: "Dictation"
         case .library: "Models"
         case .models: "Models"
         case .transcripts: "Transcripts"
@@ -1299,7 +1013,6 @@ enum SettingsPane: String, CaseIterable, Hashable, Identifiable {
         switch self {
         case .setup: String(localized: "General")
         case .captions: String(localized: "Captions")
-        case .dictation: String(localized: "Dictation")
         case .library: String(localized: "Models")
         case .models: String(localized: "Models")
         case .transcripts: String(localized: "Transcripts")
@@ -1310,7 +1023,6 @@ enum SettingsPane: String, CaseIterable, Hashable, Identifiable {
         switch self {
         case .setup: "gearshape"
         case .captions: "captions.bubble"
-        case .dictation: "mic"
         case .library: "shippingbox"
         case .models: "shippingbox"
         case .transcripts: "text.document"
@@ -1321,7 +1033,7 @@ enum SettingsPane: String, CaseIterable, Hashable, Identifiable {
 
 /// The settings window is a work surface, not a collection of unrelated tabs.
 /// Keep navigation visible so a user can see where model, caption, and
-/// dictation decisions live without opening and closing panes repeatedly.
+/// transcript decisions live without opening and closing panes repeatedly.
 struct SettingsRootView: View {
     @Bindable var state: AppState
     @State private var selection: SettingsPane
@@ -1396,8 +1108,6 @@ struct SettingsRootView: View {
             SettingsPage(isRefreshing: state.isRefreshing) { GeneralView(state: state) }
         case .captions:
             SettingsPage(isRefreshing: state.isRefreshing) { CaptionsView(state: state) }
-        case .dictation:
-            SettingsPage(isRefreshing: state.isRefreshing) { DictationView(state: state) }
         case .library:
             SettingsPage(isRefreshing: state.isRefreshing) { ModelsView(state: state) }
         case .transcripts:

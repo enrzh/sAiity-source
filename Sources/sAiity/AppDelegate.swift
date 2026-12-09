@@ -16,9 +16,6 @@ import UniformTypeIdentifiers
 /// Class-level isolation makes that a build error instead.
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
-    #if SAIITY_TEST_HOOKS
-    var whisperPreparationForTests: (@Sendable (WhisperDictationBackend.ModelChoice, @escaping @Sendable (Progress) -> Void) async throws -> Void)?
-    #endif
     private var statusItem: NSStatusItem!
     /// Launch Services may deliver an open URL before AppKit has finished
     /// launching the delegate. Queue it until the status item and menu exist.
@@ -32,380 +29,65 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                                                             updaterDelegate: nil,
                                                             userDriverDelegate: nil)
     private let overlay = OverlayWindow()
-    private let dictationToast = DictationToastWindow(contentRect: .zero,
-                                                       styleMask: [.borderless],
-                                                       backing: .buffered,
-                                                       defer: false)
-    private let dictationCapture = DictationMicrophoneCapture()
-    private lazy var waveformDelivery = WaveformUpdateCoalescer { [weak self] levels in
-        self?.dictationToast.updateWaveform(levels)
-    }
-    private var dictationHotkeyRetryTask: Task<Void, Never>?
     /// Each recognition path owns a warm model and leases it while feeding audio.
     private lazy var captionResources: CaptionSessionResources = CaptionSessionResources(makeBackend: { [weak self] in
         let pool = self?.captionResources.pool
         return AppDelegate.makeActiveBackend(metricScope: { [weak pool] in pool?.metricScope ?? .captions })
     })
-    private lazy var dictationBackendPool: ASRBackendPool = ASRBackendPool(makeBackend: AppDelegate.makeDictationStreamingBackend,
-        sharingWith: captionResources.pool,
-        matchesSharedConfiguration: {
-            guard ASREngine.effective == ASREngine.dictationEffective else { return false }
-            // Adaptive tiers can differ despite equal preferences; share only pinned equal tiers.
-            return ASREngine.effective != .nemotron
-                || (NemotronEngine.hasExplicitChunkSelection && NemotronEngine.hasExplicitDictationChunkSelection
-                    && NemotronEngine.selectedChunkMs == NemotronEngine.dictationSelectedChunkMs)
-        })
-    private lazy var dictationController: DictationController = {
-        let waveformDelivery = self.waveformDelivery
-        return DictationController(
-        backendProvider: dictationBackendPool,
-        capture: dictationCapture,
-        inserter: TextInserter(),
-        captionsActive: { [weak self] in self?.state.isActive ?? false },
-        modelRemovalActive: { CaptionSession.shared.isRemovingModels },
-        translationConfiguration: { [weak self] in
-            self?.dictationTranslationConfiguration() ?? .disabled
-        },
-        translate: { [weak self] text, source, target in
-            guard let self else { return nil }
-            return await self.translateDictatedText(text, source: source, target: target)
-        },
-        detailedTranslate: { [weak self] text, transcription, target in
-            guard let self else { return nil }
-            return await self.translateDictatedText(text,
-                                                    transcription: transcription,
-                                                    target: target)
-        },
-        cleanupConfiguration: {
-            DictationCleanupConfiguration(
-                enabled: UserDefaults.standard.object(forKey: "dictationCleanupEnabled") as? Bool ?? true)
-        },
-        cleanup: { [weak self] text, sourceLanguage in
-            await self?.cleanupDictatedText(text, sourceLanguage: sourceLanguage)
-        },
-        detailedCleanup: { [weak self] transcription in
-            await self?.cleanupDictatedText(transcription)
-        },
-        onResult: { [weak self] result in
-            self?.lastDictationResult = result
-            if self?.onboardingTrialModel?.trial == .dictation {
-                self?.onboardingTrialModel?.trialText = result.outputText
-            }
-        },
-        onDraft: { [weak self] text in
-            self?.showDictationDraft(text)
-        },
-        onWaveform: { levels in
-            waveformDelivery.submit(levels)
-        },
-        dictationUsesWhisper: { DictationRecognizer.selected == .whisper },
-        dictationStreamingDraftEnabled: {
-            // Realtime text is the exception to every gate below it. Those
-            // gates exist because a draft that is about to be replaced was
-            // worse than no draft: with cleanup or translation on, the raw
-            // words are not the answer, so Fast — the profile that turns both
-            // off — was the only one allowed to show them. Asking for realtime
-            // text says the opposite: show the raw words arriving, then let
-            // the finished text take their place.
-            DictationRecognizer.selected == .streaming
-                && (SettingsWindowController.state.dictationRealtimeText
-                    || (SettingsWindowController.state.dictationProfile == .fast
-                        && !SettingsWindowController.state.dictationCleanupEnabled
-                        && !SettingsWindowController.state.translateDictation))
-        },
-        transcribeWhisper: { samples, locale in
-            try await WhisperDictationBackend().transcribe(samples: samples, locale: locale)
-        },
-        transcribeWhisperSegments: { samples, regions, locale in
-            try await WhisperDictationBackend().transcribeDictation(samples: samples,
-                                                                     regions: regions,
-                                                                     locale: locale)
-        },
-        whisperIsReady: { WhisperDictationBackend.isReady(WhisperDictationBackend.model) },
-        onIssue: { operation, reason in
-            Diagnostics.recordFailure(operation: operation, reason: reason)
-        },
-        onPhaseChanged: { [weak self] phase in
-            self?.updateDictationToast(phase)
-            self?.scheduleTranslatorEvictionIfIdle()
-        },
-        originalTextApplications: { Set(SettingsWindowController.state.originalTextApplications) },
-        onDelivered: { result, delivery, id in
-            let state = SettingsWindowController.state
-            state.recentDictations = RecentDictationResult.retaining(
-                .init(id: id, completedAt: Date(), result: result, delivery: delivery),
-                in: state.recentDictations, enabled: state.keepRecentDictations)
-        },
-        onRunTiming: { timing in
-            Diagnostics.recordTiming(operation: timing.operation, seconds: timing.seconds, cold: timing.cold,
-                                     runID: timing.runID, outcome: timing.outcome, fallbackReason: timing.fallbackReason,
-                                     modelLoadCount: timing.modelLoadCount, modelCallCount: timing.modelCallCount)
-        },
-        microphoneAccess: .system)
-    }()
-    private let dictationHotkeyMonitor = DictationHotkeyMonitor()
-    private var dictationPrewarmTask: Task<Void, Never>?
-    private var whisperPreparationUsers = 0
-    private var lastDictationResult: DictationResultSnapshot?
     private weak var onboardingTrialModel: OnboardingModel?
-    private var onboardingTrialPreparation: Task<Void, Never>?
-    private var onboardingHealthTask: Task<Void, Never>?
-    private var dictationFeedbackTask: Task<Void, Never>?
     private var engine = ASREngine.effective
 
-    override init() {
-        super.init()
-        bindDictationToastActions()
-    }
-
-    func bindDictationToastActions() {
-        dictationToast.onResetPosition = { [weak self] in
-            self?.dictationToast.resetPosition()
-        }
-        dictationToast.onRetryCopy = { [weak self] in self?.retryDictationCopy() }
-        dictationToast.onCopyOriginal = { [weak self] in self?.copyOriginalDictation() == true }
-    }
-
-    private func copyOriginalDictation() -> Bool {
-        guard !dictationController.isBusy,
-              let original = lastDictationResult?.originalForRecovery else { return false }
-        let copied = TextInserter().copy(original).outcome == .copied
-        if copied { scheduleDictationFeedbackDismissal() }
-        else { dictationFeedbackTask?.cancel(); dictationFeedbackTask = nil }
-        return copied
-    }
-
-    @objc private func copyOriginalDictationFromMenu() {
-        guard let result = lastDictationResult, result.originalForRecovery != nil,
-              !dictationController.isBusy else { return }
-        dictationToast.show(resultText: result.outputText, autoDismissAfter: nil, canCopyOriginal: true)
-        dictationToast.copyOriginal()
-    }
-
-    private func retryDictationCopy() {
-        guard case .recovery = dictationController.phase,
-              let output = lastDictationResult?.outputText else { return }
-        if TextInserter().copy(output).outcome == .copied {
-            dictationController.completeCopyRecovery()
-        } else {
-            dictationToast.show(resultText: output, autoDismissAfter: nil, retryCopy: true,
-                                canCopyOriginal: lastDictationResult?.originalForRecovery != nil)
-        }
-    }
-
-    @objc private func showRecentDictations() {
-        SettingsWindowController.selectedPane = .dictation
-        SettingsWindowController.show()
-        NotificationCenter.default.post(name: .saiitySelectSettingsPane, object: SettingsPane.dictation.rawValue)
-        SettingsWindowController.state.showsRecentDictations = true
-    }
-
-    func tryOnboarding(_ kind: OnboardingModel.UseCase, model: OnboardingModel) async {
-        if onboardingTrialModel === model, model.trial == kind, model.trialBusy {
-            if kind == .dictation {
-                guard model.trialRecording else { return }
-                model.trialRecording = false
-                dictationController.release()
-            } else {
-                await stopAsync()
-                model.trialBusy = false
-                onboardingTrialModel = nil
-            }
+    func tryOnboarding(model: OnboardingModel) async {
+        if onboardingTrialModel === model, model.trialBusy {
+            await stopAsync()
+            model.trialBusy = false
+            onboardingTrialModel = nil
             return
         }
         guard !model.trialBusy else { return }
-        guard state == .idle, !dictationController.isBusy, !CaptionSession.shared.isProcessingTranscript else {
+        guard state == .idle, !CaptionSession.shared.isProcessingTranscript else {
             model.trialStatus = String(localized: "Stop the current session before trying setup.")
             return
         }
         model.trialText = ""
-        model.trialInputHealth = nil
-        model.trialMicrophoneName = nil
-        model.trialPermissionPane = nil
-        guard kind == .dictation ? Self.dictationModelIsInstalled() : !(ASREngine.selected?.needsDownload ?? true) else {
+        guard !(ASREngine.selected?.needsDownload ?? true) else {
             model.trialStatus = String(localized: "Download the selected recognition model under Setup or Models, then try again.")
             return
         }
-        model.trial = kind
         model.trialBusy = true
         onboardingTrialModel = model
-        if kind == .captions {
-            guard await ScreenRecordingPermission.probe(), onboardingTrialModel === model else {
-                model.trialBusy = false
-                model.trialStatus = String(localized: "Allow Screen Recording in the Permission step, then try captions again.")
-                model.trialPermissionPane = "Privacy_ScreenCapture"
-                if onboardingTrialModel === model { onboardingTrialModel = nil }
-                return
-            }
-            guard state == .idle, !dictationController.isBusy,
-                  !CaptionSession.shared.isProcessingTranscript else {
-                model.trialBusy = false
-                model.trialStatus = String(localized: "Stop the current session before trying setup.")
-                onboardingTrialModel = nil
-                return
-            }
-            guard !(ASREngine.selected?.needsDownload ?? true) else {
-                model.trialBusy = false
-                model.trialStatus = String(localized: "Download the selected recognition model under Setup or Models, then try again.")
-                onboardingTrialModel = nil
-                return
-            }
-            model.trialStatus = String(localized: "Starting captions — play speech on your Mac.")
-            start()
-        } else {
-            // Permission belongs to the explicit Record action, and cancellation
-            // while the system prompt is open must not start a microphone later.
-            onboardingTrialPreparation = Task { @MainActor [weak self, weak model] in
-                let allowed = await AVCaptureDevice.requestAccess(for: .audio)
-                guard let self, let model, !Task.isCancelled,
-                      self.onboardingTrialModel === model else { return }
-                self.onboardingTrialPreparation = nil
-                guard allowed else {
-                    model.trialBusy = false
-                    model.trialStatus = String(localized: "Allow Microphone access in System Settings → Privacy & Security → Microphone, then try again.")
-                    model.trialPermissionPane = "Privacy_Microphone"
-                    self.onboardingTrialModel = nil
-                    return
-                }
-                guard self.state == .idle, !self.dictationController.isBusy,
-                      !CaptionSession.shared.isProcessingTranscript else {
-                    model.trialBusy = false
-                    model.trialStatus = String(localized: "Stop the current session before trying setup.")
-                    self.onboardingTrialModel = nil
-                    return
-                }
-                guard Self.dictationModelIsInstalled() else {
-                    model.trialBusy = false
-                    model.trialStatus = String(localized: "Download the selected recognition model under Setup or Models, then try again.")
-                    self.onboardingTrialModel = nil
-                    return
-                }
-                self.dictationController.press(previewOnly: true)
-            }
+        guard await ScreenRecordingPermission.probe(), onboardingTrialModel === model else {
+            model.trialBusy = false
+            model.trialStatus = String(localized: "Allow Screen Recording in the Permission step, then try captions again.")
+            if onboardingTrialModel === model { onboardingTrialModel = nil }
+            return
         }
+        guard state == .idle,
+              !CaptionSession.shared.isProcessingTranscript else {
+            model.trialBusy = false
+            model.trialStatus = String(localized: "Stop the current session before trying setup.")
+            onboardingTrialModel = nil
+            return
+        }
+        guard !(ASREngine.selected?.needsDownload ?? true) else {
+            model.trialBusy = false
+            model.trialStatus = String(localized: "Download the selected recognition model under Setup or Models, then try again.")
+            onboardingTrialModel = nil
+            return
+        }
+        model.trialStatus = String(localized: "Starting captions — play speech on your Mac.")
+        start()
     }
 
     func cancelOnboardingTrial() {
-        onboardingHealthTask?.cancel()
-        onboardingHealthTask = nil
-        onboardingTrialPreparation?.cancel()
-        onboardingTrialPreparation = nil
         guard let model = onboardingTrialModel else { return }
         onboardingTrialModel = nil
-        if model.trial == .dictation, model.trialBusy { dictationController.cancel() }
-        if model.trial == .captions, model.trialBusy { stop() }
+        if model.trialBusy { stop() }
         model.trialBusy = false
-        model.trialRecording = false
-    }
-
-#if SAIITY_TEST_HOOKS
-    var dictationToastForTests: DictationToastWindow { dictationToast }
-    func updateDictationToastForTests(_ phase: DictationPhase) {
-        updateDictationToast(phase)
-    }
-#endif
-
-    private func cleanupDictatedText(_ text: String, sourceLanguage: String) async -> String? {
-        await cleanupDictatedText(DictationTranscriptionResult(text: text, language: sourceLanguage))?.text
-    }
-
-    private lazy var dictationCleanupSession = DictationCleanupSession(gate: translationRuntime.gate, onTiming: { timing in
-        Diagnostics.recordTiming(operation: timing.operation, seconds: timing.seconds, cold: timing.cold,
-                                 runID: timing.runID, modelLoadCount: timing.modelLoadCount,
-                                 modelCallCount: timing.modelCallCount)
-    })
-
-    private func cleanupDictatedText(_ transcription: DictationTranscriptionResult) async -> DictationTranscriptionResult? {
-        await translationRuntime.swap?.value
-        await translationRuntime.waitUntilIdle()
-        translationRuntime.beginUse()
-        defer { translationRuntime.endUse() }
-        let selected = LocalModel.cleanupSelected
-        let model = LocalModel.isCleanupCompatible(selected) ? selected : nil
-        return await dictationCleanupSession.cleanup(transcription, modelKey: model?.file) { [self] in
-            // The session owns the native gate here. Waiters/teardown must not
-            // recursively enter that gate. Dictation already excludes captions;
-            // a warm translator is released before loading the cleanup weights.
-            let outgoing = translationRuntime.take()
-            await outgoing?.stop()
-            let translator = LocalLLMTranslator()
-            do {
-                try await translator.prepare(model: model, from: "auto", to: "auto") { message in
-                    NSLog("sAiity cleanup progress: %@", message)
-                }
-            } catch {
-                await translator.stop()
-                throw error
-            }
-            return DictationCleanupSession.Model(
-                cleanup: { text, source, metadata in
-                    await translator.cleanup(text, sourceLanguage: source, languageMetadata: metadata)
-                },
-                cleanupRegions: { regions in
-                    await translator.cleanupRegions(regions)
-                },
-                stop: { await translator.stop() })
-        }
-    }
-
-    static func performDictationCleanup(
-        _ text: String,
-        prepare: () async throws -> Void,
-        cleanup: (String) async -> String?,
-        stop: () async -> Void
-    ) async -> String? {
-        do {
-            try await prepare()
-            let result = await cleanup(text)
-            await stop()
-            return result
-        } catch {
-            await stop()
-            NSLog("sAiity cleanup unavailable: \(error.localizedDescription)")
-            return nil
-        }
-    }
-
-    /// Production action for the deferred Task6 settings control.
-    func prepareSelectedWhisperModelForUse(_ choice: WhisperDictationBackend.ModelChoice,
-                                           progress: @escaping @Sendable (Progress) -> Void = { _ in }) async throws {
-        guard !CaptionSession.shared.isRemovingModels else {
-            throw TranslationEngineError.notAvailable(String(localized: "Model files are being removed. Wait for that to finish."))
-        }
-        // Settings and launch prewarming own native preparation independently
-        // of the dictation controller. Keep removal out until the real return.
-        whisperPreparationUsers += 1
-        defer { whisperPreparationUsers -= 1 }
-        #if SAIITY_TEST_HOOKS
-        if let hook = whisperPreparationForTests {
-            try await hook(choice, progress)
-            return
-        }
-        #endif
-        let backend = WhisperDictationBackend()
-        try await backend.prepareModelForUse(choice, progress: progress)
-    }
-
-    func prepareSelectedWhisperModelForUse(progress: @escaping @Sendable (Progress) -> Void = { _ in }) async throws {
-        try await prepareSelectedWhisperModelForUse(WhisperDictationBackend.model, progress: progress)
-    }
-
-    func removeSelectedWhisperModel() async throws {
-        let state = SettingsWindowController.state
-        guard let asset = ModelRegistry.assets().first(where: { $0.id == AssetID.whisper(WhisperDictationBackend.model) }) else {
-            throw BackendError.notPrepared
-        }
-        await state.delete(asset, prepareForCleanup: { await self.prepareForModelCleanup() })
-        if let error = state.modelError { throw TranslationEngineError.notAvailable(error) }
-    }
-
-    func invalidateDictationBackend() async {
-        await dictationController.invalidatePreparedBackend()
     }
 
     #if SAIITY_TEST_HOOKS
     var captionEngineForTests: ASREngine { engine }
-    var cleanupSessionForTests: DictationCleanupSession { dictationCleanupSession }
     func startCaptionsForTests() { start() }
     var captionsActiveForTests: Bool { state.isActive }
     func setCaptionStateForTests(_ value: SessionState) { state = value }
@@ -529,12 +211,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     /// Recognition is always the selected ASR engine.
-    ///
-    /// Whisper used to be able to replace it — speech straight to English in one
-    /// model pass — which is why this was a function rather than a property.
-    /// That engine was cut: it stopped emitting finals about 25 seconds into
-    /// every session (its sliding window slid but its commit index never
-    /// rebased), and it was slower than Nemotron plus a real translator anyway.
     static func makeActiveBackend(metricScope: @escaping @Sendable () -> ASRAdaptivePolicy.Scope = { .captions }) -> TranscriptionBackend {
         let selected = ASREngine.effective
         let metrics: @Sendable (StreamingASRMetrics) -> Void = { metrics in
@@ -594,40 +270,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             })
     }
 
-    static func makeDictationStreamingBackend() -> TranscriptionBackend {
-        let engine = ASREngine.dictationEffective
-        guard engine == .nemotron else { return engine.makeBackend() }
-        // Dictation's own tier, not the caption tier. It follows the caption
-        // preference only while it has no choice of its own, and pinning the
-        // adaptive policy to the same value let one surface's setting decide
-        // for the other.
-        let preferredTier = NemotronEngine.dictationSelectedChunkMs
-        let installed = Set(NemotronEngine.availableChunkMs.filter {
-            NemotronEngine.isDownloaded(chunkMs: $0)
-        })
-        let tier = NemotronEngine.hasExplicitDictationChunkSelection
-            ? preferredTier
-            : ASRAdaptivePolicy.chooseRuntimeTier(preferred: preferredTier,
-                                                   available: NemotronEngine.availableChunkMs,
-                                                   installed: installed)
-        let name = String(localized: "NVIDIA Nemotron (streaming, on-device)")
-        return StreamingASRBackend(
-            name: name,
-            engine: NemotronEngine(chunkMs: tier),
-            onPerformance: { rtf, _ in
-                ASRAdaptivePolicy.record(realTimeFactor: rtf,
-                                         tier: tier,
-                                         scope: .dictation)
-            })
-    }
-
-    func refreshDictationRuntime() {
-        Task { @MainActor in
-            await dictationController.invalidatePreparedBackend()
-            await dictationBackendPool.replace(with: Self.makeDictationStreamingBackend())
-        }
-    }
-
     /// Quiesce runtime-backed models before Settings removes an incomplete
     /// selected asset. The caller has already established that no transfer is
     /// active; this is the second safety door for a model that was prewarmed
@@ -635,8 +277,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @discardableResult
     func prepareForModelCleanup() async -> Bool {
         guard state == .idle,
-              !dictationController.isBusy,
-              whisperPreparationUsers == 0,
               // A re-translation is a live session of its own, holding a
               // translator this is about to stop and files it is about to
               // unlink. It reports through the same global flag captions do, so
@@ -649,22 +289,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private let translationRuntime = TranslationRuntime()
-    /// The one gate every native translation call passes through, including the
-    /// ones that run with no caption session: dictation's own translation and
-    /// cleanup already do, and re-translating a saved transcript now does too.
-    /// Those three are the only inference in the app, and MADLAD's Metal
-    /// runtime is not safe to overlap — without the gate a re-translation and a
-    /// dictation press could decode on it at the same time.
+    /// The one gate every native translation call passes through, including
+    /// re-translating a saved transcript, which runs with no caption session.
+    /// MADLAD's Metal runtime is not safe to overlap.
     var translationInferenceGate: TranslationInferenceGate { translationRuntime.gate }
-
-    /// Dictation still owns cleanup or the microphone pipeline. A library
-    /// summary loads the same GGUF and must wait rather than start a second one.
-    var dictationBlocksLibraryGeneration: Bool { dictationController.isBusy }
-
-    /// Drop a warm cleanup model before a library summary loads Gemma.
-    func releaseWarmCleanupModel() async {
-        await dictationCleanupSession.releaseModel()
-    }
 
     /// Serialises translator replacement, and lets a superseded swap bow out.
     ///
@@ -679,7 +307,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// Order matters: the outgoing model is released *before* the incoming one
     /// is constructed, so the peak is one model rather than two.
     @MainActor
-    private func swapTranslator(for scope: TranslationEngineScope = .captions) {
+    private func swapTranslator() {
         guard !CaptionSession.shared.isRemovingModels else { return }
         liveTranslation.invalidate()
         captionTranslationTasks.values.forEach { $0.cancel() }
@@ -692,10 +320,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             defer {
                 if let self, self.translationRuntime.generation == generation {
                     self.translationRuntime.swap = nil
-                    if scope == .captions {
-                        self.kickLiveTranslation(of: Self.joinClauses(self.sentenceParts + [self.lastVolatileText]),
-                                                 sentenceID: self.displayLifecycle.sentenceID)
-                    }
+                    self.kickLiveTranslation(of: Self.joinClauses(self.sentenceParts + [self.lastVolatileText]),
+                                             sentenceID: self.displayLifecycle.sentenceID)
                 }
             }
             await previous?.value
@@ -707,15 +333,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             // loading rather than paying for a model already superseded.
             guard generation == self.translationRuntime.generation else { return }
             var attempted: Set<TranslationEngine> = []
-            let swapTarget = translationTarget(for: scope, requestedTarget: nil)
+            let swapTarget = translationTarget(requestedTarget: nil)
             while generation == self.translationRuntime.generation,
-                  let selected = self.selectedTranslationEngine(for: scope, target: swapTarget),
+                  let selected = self.selectedTranslationEngine(target: swapTarget),
                   !attempted.contains(selected) {
                 attempted.insert(selected)
                 self.translationRuntime.engine = selected
                 self.translationRuntime.active = selected.makeTranslator()
-                _ = await self.prepareTranslatorIfNeeded(scope: scope,
-                                                         allowRuntimeFallback: false)
+                _ = await self.prepareTranslatorIfNeeded(allowRuntimeFallback: false)
                 if self.translationRuntime.ready || self.translationRuntime.active != nil { return }
             }
         }
@@ -761,7 +386,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             // Pooled buffers only. Nothing the user can perceive.
             MemoryPolicy.releaseCaches()
         case .critical:
-            Task { @MainActor in await dictationCleanupSession.invalidate() }
             // Captions are the point of the app; translation is the expensive
             // extra. Shedding it keeps the session alive instead of losing it,
             // and it is said out loud rather than left to look like translation
@@ -789,8 +413,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// translation on for someone who never asked for it.
     private var translationSuspendedByMemory = false
 
-    /// A dictation request supplies its own target; caption preparation falls
-    /// back to the captions preference when no scoped target is provided.
+    /// A requested target wins; otherwise caption preparation falls back to the
+    /// captions preference.
     static func translationTargetForPreparation(captionsTarget: String?,
                                                 requestedTarget: String?) -> String? {
         requestedTarget ?? captionsTarget
@@ -799,38 +423,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// The engine to run, after quarantine. `target` narrows the fallback: an
     /// engine that cannot translate into it is not a fallback, it is a different
     /// failure. See `TranslationRuntimeFallback.resolve`.
-    private func selectedTranslationEngine(for scope: TranslationEngineScope,
-                                           target: String? = nil) -> TranslationEngine? {
-        let preferred: TranslationEngine?
-        switch scope {
-        case .captions:
-            // Captions historically use the recommended engine when a target
-            // is enabled before the user has persisted a picker choice. Keep
-            // that default while still letting the runtime quarantine remove
-            // a broken engine for this session.
-            preferred = TranslationEngine.visibleSelection(TranslationEngine.selected)
-                ?? .recommended
-        case .dictation:
-            // Dictation's picker visibly offers the recommended engine even
-            // before the user has persisted a choice. Treat that recommendation
-            // as the runtime default so enabling translation does not silently
-            // produce an unconfigured translator.
-            preferred = TranslationEngine.visibleSelection(TranslationEngine.dictationSelected)
-                ?? TranslationEngine.visibleSelection(TranslationEngine.selected)
-                ?? .recommended
-        }
+    private func selectedTranslationEngine(target: String? = nil) -> TranslationEngine? {
+        // Captions historically use the recommended engine when a target
+        // is enabled before the user has persisted a picker choice. Keep
+        // that default while still letting the runtime quarantine remove
+        // a broken engine for this session.
+        let preferred = TranslationEngine.visibleSelection(TranslationEngine.selected)
+            ?? .recommended
         return translationRuntime.fallback.resolve(preferred, for: target)
     }
 
-    private func translationTarget(for scope: TranslationEngineScope,
-                                   requestedTarget: String?) -> String? {
-        switch scope {
-        case .captions:
-            return Self.translationTargetForPreparation(captionsTarget: translateTo,
-                                                        requestedTarget: requestedTarget)
-        case .dictation:
-            return requestedTarget ?? SettingsWindowController.state.dictationTranslateTo
-        }
+    private func translationTarget(requestedTarget: String?) -> String? {
+        Self.translationTargetForPreparation(captionsTarget: translateTo,
+                                             requestedTarget: requestedTarget)
     }
 
     /// Load (and if necessary download) the selected translator. This was the
@@ -842,14 +447,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func prepareTranslatorIfNeeded(requestedTarget: String? = nil,
                                            allowWithoutCaptions: Bool = false,
                                            sourceLanguage: String? = nil,
-                                           scope: TranslationEngineScope = .captions,
                                            allowRuntimeFallback: Bool = true) async -> Bool {
         guard !CaptionSession.shared.isRemovingModels else { return false }
         translationRuntime.idleEviction.cancel()
-        guard let target = translationTarget(for: scope, requestedTarget: requestedTarget) else {
+        guard let target = translationTarget(requestedTarget: requestedTarget) else {
             return false
         }
-        guard let selectedEngine = selectedTranslationEngine(for: scope, target: target) else {
+        guard let selectedEngine = selectedTranslationEngine(target: target) else {
             // A target without a translator: honest, and recoverable in one step.
             setStatus("No translator chosen — pick one in Settings")
             return false
@@ -887,7 +491,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let coldPrepare = !translationRuntime.ready
         let prepareStarted = ContinuousClock.now
         let src = sourceLanguage ?? detectedLanguage ?? locale.identifier(.bcp47)
-        NSLog("sAiity translator: selected=\(selectedEngine.rawValue) object=\(engine.name) src=\(src) dst=\(target) scope=\(scope.rawValue)")
+        NSLog("sAiity translator: selected=\(selectedEngine.rawValue) object=\(engine.name) src=\(src) dst=\(target)")
         // Frozen BEFORE the await, like `target` above and for the same
         // reason: the user can switch translator — or Qwen model — while
         // prepare() runs, and reading `.effective` again at the end would
@@ -897,7 +501,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let assetID = selectedEngine.activeAssetID
         do {
             try await translationRuntime.gate.run {
-                await self.dictationCleanupSession.releaseModel()
                 try await engine.prepare(from: src, to: target) { msg in
                     NSLog("sAiity translator progress: \(msg)")
                     Task { @MainActor in self.setStatus(localized: msg) }
@@ -938,7 +541,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                                                         reason: DiagnosticsRedactor.redact(error.localizedDescription))
                 }
             }
-            let fallback = selectedTranslationEngine(for: scope, target: target)
+            let fallback = selectedTranslationEngine(target: target)
             if allowRuntimeFallback, let fallback, fallback != selectedEngine,
                translationRuntime.swap == nil {
                 translationRuntime.engine = fallback
@@ -947,7 +550,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 return await prepareTranslatorIfNeeded(requestedTarget: requestedTarget,
                                                        allowWithoutCaptions: allowWithoutCaptions,
                                                        sourceLanguage: sourceLanguage,
-                                                       scope: scope,
                                                        allowRuntimeFallback: false)
             }
             if let fallback {
@@ -1029,11 +631,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// The original intent — stop hammering an engine that is not working — is
     /// worth keeping, but a single bad inference must not be enough. See
     /// `TranslationFailureBudget` for why retiring MADLAD is terminal.
-    /// Current wait before the next Input Monitoring retry, and whether the
-    /// "waiting for permission" state has already been shown. See
-    /// `ensureDictationHotkey`.
-    private var dictationHotkeyRetryDelay: Duration = .seconds(2)
-    private var dictationHotkeyWaitingNoticeShown = false
 
     /// Retire a translator after repeated native inference failures. The
     /// current caller still holds its use lease, so teardown waits for that
@@ -1057,141 +654,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    private func dictationTranslationConfiguration() -> DictationTranslationConfiguration {
-        let settings = SettingsWindowController.state
-        return DictationTranslationConfiguration(enabled: settings.translateDictation,
-                                                  target: settings.dictationTranslateTo)
-    }
-
-    private func translateDictatedText(_ text: String,
-                                       source: String,
-                                       target: String) async -> String? {
-        // A region's audio language is only a hint; it can contain a switch.
-        guard !TranslationProcedure.isAlreadyInTarget(text, target: target) else { return text }
-        translationRuntime.idleEviction.cancel()
-        // Dictation may use a different engine than captions. Switch through
-        // the serialized lifecycle before entering native inference, and keep
-        // the model resident between regions and presses.
-        guard let desiredEngine = selectedTranslationEngine(for: .dictation, target: target) else { return nil }
-        if translationRuntime.active == nil || translationRuntime.engine != desiredEngine {
-            swapTranslator(for: .dictation)
-        }
-        // A settings change replaces the translator asynchronously. Do not
-        // translate against the old model while that replacement is in flight.
-        let generation = translationRuntime.generation
-        let swap = translationRuntime.swap
-        await swap?.value
-        // A new swap may have been scheduled while the previous one was
-        // finishing. Re-check before acquiring the use lease so that a late
-        // dictation cannot race the replacement's prepare/release cycle.
-        guard generation == translationRuntime.generation else { return nil }
-        translationRuntime.beginUse()
-        defer {
-            translationRuntime.endUse()
-            scheduleTranslatorEvictionIfIdle()
-        }
-        guard SettingsWindowController.state.translateDictation,
-              SettingsWindowController.state.dictationTranslateTo == target else {
-            return nil
-        }
-        guard await prepareTranslatorIfNeeded(requestedTarget: target,
-                                              allowWithoutCaptions: true,
-                                              sourceLanguage: source,
-                                              scope: .dictation),
-              let engine = translationRuntime.active else { return nil }
-        do {
-            let started = ContinuousClock.now
-            let result: String? = try await translationRuntime.gate.run {
-                try await TranslationProcedure.translate([.init(text: text, source: source)], to: target, engine: engine)
-            }
-            Diagnostics.recordTiming(operation: "translator.inference",
-                                     seconds: elapsedSeconds(since: started),
-                                     cold: false)
-            // No `result == nil` check here. Nil is the model declining this
-            // line, which is routine, and retiring for it was the mirror image
-            // of the caption path's bug: one declined line wrote off the
-            // translator, and MADLAD has no fallback, so translation died for
-            // the rest of the session over one line. A genuine engine failure
-            // now arrives as a throw and is caught below.
-            if result != nil { translationRuntime.failureBudget.recordSuccess() }
-            return result
-        } catch {
-            NSLog("sAiity dictation translation unavailable: \(error.localizedDescription)")
-            Diagnostics.recordFailure(operation: "dictation.translation", reason: DiagnosticsRedactor.redact(error.localizedDescription))
-            if let engine = translationRuntime.engine { retireFailedTranslator(engine, reason: "dictation inference failed") }
-            return nil
-        }
-    }
-
-    private func translateDictatedText(_ text: String,
-                                       transcription: DictationTranscriptionResult,
-                                       target: String) async -> String? {
-        // A recognizer may expose no language tag (or only the first tag) even
-        // though the segmenter found several speech regions. Region count is
-        // therefore the conservative authority for translation granularity;
-        // never collapse an untagged segmented recording back to its first
-        // language and send the whole mixed message through one source code.
-        guard transcription.regions.count > 1 else {
-            let source = transcription.languageMetadata.dominantLanguage ?? "auto"
-            return await translateDictatedText(text, source: source, target: target)
-        }
-
-        let runs = transcription.translationRuns
-        let regionsNeedingTranslation = runs.filter { region in
-            !TranslationProcedure.isAlreadyInTarget(region.text, target: target)
-        }
-        // Every region is already in the requested target language. Preserve
-        // the original mixed transcript and keep the translator cold.
-        guard !regionsNeedingTranslation.isEmpty else { return transcription.text }
-
-        // A mixed transcript is translated region by region. Hold one use
-        // lease and one gate operation for the complete run: the loaded native
-        // model cannot be evicted or retargeted between regions, and no other
-        // caption/dictation inference can enter while this authoritative result
-        // is being assembled.
-        translationRuntime.idleEviction.cancel()
-        guard let desiredEngine = selectedTranslationEngine(for: .dictation, target: target) else { return nil }
-        if translationRuntime.active == nil || translationRuntime.engine != desiredEngine {
-            swapTranslator(for: .dictation)
-        }
-        let generation = translationRuntime.generation
-        await translationRuntime.swap?.value
-        guard generation == translationRuntime.generation else { return nil }
-        translationRuntime.beginUse()
-        defer {
-            translationRuntime.endUse()
-            scheduleTranslatorEvictionIfIdle()
-        }
-        guard SettingsWindowController.state.translateDictation,
-              SettingsWindowController.state.dictationTranslateTo == target,
-              await prepareTranslatorIfNeeded(requestedTarget: target,
-                                               allowWithoutCaptions: true,
-                                               sourceLanguage: transcription.languageMetadata.dominantLanguage,
-                                               scope: .dictation),
-              let engine = translationRuntime.active else { return nil }
-
-        do {
-            let started = ContinuousClock.now
-            let result: String? = try await translationRuntime.gate.run {
-                try await TranslationProcedure.translate(runs.map {
-                    .init(text: $0.text, source: $0.language ?? "auto")
-                }, to: target, engine: engine)
-            }
-            Diagnostics.recordTiming(operation: "translator.inference",
-                                     seconds: elapsedSeconds(since: started),
-                                     cold: false)
-            if result != nil { translationRuntime.failureBudget.recordSuccess() }
-            return result
-        } catch is CancellationError {
-            return nil
-        } catch {
-            NSLog("sAiity dictation translation unavailable: \(error.localizedDescription)")
-            Diagnostics.recordFailure(operation: "dictation.translation", reason: DiagnosticsRedactor.redact(error.localizedDescription))
-            if let engine = translationRuntime.engine { retireFailedTranslator(engine, reason: "dictation inference failed") }
-            return nil
-        }
-    }
-
     private func elapsedSeconds(since start: ContinuousClock.Instant) -> Double {
         let elapsed = start.duration(to: .now).components
         return Double(elapsed.seconds) + Double(elapsed.attoseconds) / 1e18
@@ -1205,7 +667,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func scheduleTranslatorEvictionIfIdle() {
         guard translationRuntime.ready,
               state == .idle,
-              !dictationController.isBusy,
               translationRuntime.swap == nil,
               !liveTranslationBusy,
               pendingTranslations == 0,
@@ -1216,7 +677,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 guard let self else { return false }
                 return self.translationRuntime.ready
                     && self.state == .idle
-                    && !self.dictationController.isBusy
                     && self.translationRuntime.swap == nil
                     && !self.liveTranslationBusy
                     && self.pendingTranslations == 0
@@ -1270,7 +730,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var state: SessionState = .idle {
         didSet {
             guard state != oldValue else { return }
-            if state == .idle, let model = onboardingTrialModel, model.trial == .captions {
+            if state == .idle, let model = onboardingTrialModel {
                 model.trialBusy = false
                 model.trialStatus = model.trialText.isEmpty
                     ? String(localized: "No speech captured yet. Play speech on your Mac and try again.")
@@ -1424,7 +884,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// run on without spaces, and inserting one produces text a native reader
     /// sees as broken — and a translator sees as two words.
     static func joinClauses(_ parts: [String]) -> String {
-        DictationVocabulary.preservingSpelling(in: CaptionTextMerger.join(parts))
+        CaptionVocabulary.preservingSpelling(in: CaptionTextMerger.join(parts))
     }
 
     private static func trimmedForDisplay(_ parts: [String]) -> String {
@@ -1516,7 +976,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             Task { @MainActor in _ = await self?.saveSubtitlesTranscript() }
         }
         overlay.onClear = { [weak self] in self?.clearCaption() }
-        bindDictationToastActions()
         NotificationCenter.default.addObserver(
             self, selector: #selector(saveTranscriptChangedExternally(_:)),
             name: .saiitySaveTranscriptChanged, object: nil)
@@ -1527,41 +986,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 Task { @MainActor [weak self] in self?.captionResources.capture.applySpeechGapSettings() }
             }
         rebuildMenu()
-        if SettingsWindowController.state.dictationEnabled {
-            Self.scheduleAfterLaunch { [weak self] in
-                self?.ensureDictationHotkey()
-            }
-        }
-        NotificationCenter.default.addObserver(forName: .saiityDictationSettingChanged,
-                                               object: nil, queue: .main) { [weak self] note in
-            Task { @MainActor [weak self] in
-                guard let self else { return }
-                let refreshRuntime = note.userInfo?["refreshRuntime"] as? Bool == true
-                self.dictationHotkeyMonitor.updateChord(SettingsWindowController.state.dictationChord)
-                if refreshRuntime { self.refreshDictationRuntime() }
-                if SettingsWindowController.state.dictationEnabled {
-                    self.ensureDictationHotkey()
-                } else {
-                    self.dictationHotkeyRetryTask?.cancel()
-                    self.dictationHotkeyRetryTask = nil
-                    // Start from the short interval again next time, and let the
-                    // notice show once more if permission is still missing.
-                    self.dictationHotkeyRetryDelay = .seconds(2)
-                    self.dictationHotkeyWaitingNoticeShown = false
-                    // Cancel before the monitor and toast go away, so no
-                    // prepared backend survives a user-visible disable action.
-                    self.dictationController.cancel()
-                    self.dictationHotkeyMonitor.stop()
-                    self.dictationToast.dismiss()
-                }
-                self.rebuildMenu()
-            }
-        }
-        NotificationCenter.default.addObserver(forName: .saiityDictationShortcutRecordingChanged,
-                                               object: nil, queue: .main) { [weak monitor = dictationHotkeyMonitor] note in
-            let suspended = note.object as? Bool ?? false
-            monitor?.setSuspended(suspended)
-        }
 
         // Lets the Settings window stop the session and drop loaded models
         // before it deletes their files.
@@ -1626,9 +1050,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 self.overlay.reservesTranslationRow =
                     t != nil && CaptionStyle.current.showTranslation
                 if t == nil { self.overlay.applyStyle(CaptionStyle.current) }
-                // Changing the translation target no longer changes which
-                // recognition engine runs — that was only ever true for
-                // Whisper, which has been cut.
                 self.rebuildMenu()
                 // Releases the outgoing model before loading its replacement,
                 // and collapses a burst of changes into one load.
@@ -1697,9 +1118,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         #endif
         if TestHooks.preview {
             // The window server can drop an order request made in the first
-            // applicationDidFinishLaunching pass. Use the same settled-launch
-            // boundary as the dictation toast so the preview exercises the
-            // real overlay rather than a window that exists but is not drawn.
+            // applicationDidFinishLaunching pass. Use the settled-launch
+            // boundary so the preview exercises the real overlay rather than
+            // a window that exists but is not drawn.
             Self.scheduleAfterLaunch { [weak self] in
                 self?.overlay.showPreview()
             }
@@ -1710,118 +1131,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if !pending.isEmpty { handleOpenURLs(pending) }
     }
 
-    private func startDictationHotkey() -> Bool {
-        guard dictationHotkeyMonitor.start(
-            onPress: { [weak self] in
-                Task { @MainActor in self?.dictationController.press() }
-            },
-            onRelease: { [weak self] in
-                Task { @MainActor in self?.dictationController.release() }
-            },
-            onCancel: { [weak self] in
-                // Another key joined a modifier-only chord, or it was only
-                // tapped: the user was typing a shortcut, so drop the audio.
-                Task { @MainActor in self?.dictationController.cancelPress() }
-            }) else { return false }
-        // Warm an installed model immediately so the first key press starts
-        // recording quickly. A missing model stays cold here; preparation on
-        // the first press is what should initiate the deliberate download.
-        if Self.dictationModelIsInstalled() {
-            if DictationRecognizer.selected == .whisper {
-                dictationPrewarmTask?.cancel()
-                dictationPrewarmTask = Task { @MainActor [weak self] in
-                    do {
-                        try await self?.prepareSelectedWhisperModelForUse()
-                    } catch is CancellationError {
-                        return
-                    } catch {
-                        Diagnostics.recordFailure(operation: "dictation.prewarm",
-                                                  reason: error.localizedDescription)
-                    }
-                }
-            } else {
-                dictationController.prepare()
-            }
-        }
-        return true
-    }
-
-    static func dictationModelIsInstalled() -> Bool {
-        if DictationRecognizer.selected == .whisper {
-            return WhisperDictationBackend.isReady(WhisperDictationBackend.model)
-        }
-        let engine = ASREngine.dictationEffective
-        if engine == .nemotron {
-            // Dictation's tier, not the caption tier: readiness for a tier the
-            // dictation path will never load is not readiness.
-            if NemotronEngine.hasExplicitDictationChunkSelection {
-                return NemotronEngine.isDownloaded(chunkMs: NemotronEngine.dictationSelectedChunkMs)
-            }
-            return NemotronEngine.availableChunkMs.contains {
-                NemotronEngine.isDownloaded(chunkMs: $0)
-            }
-        }
-        return !engine.needsDownload
-    }
-
     /// AppKit can accept a panel order request during application launch while
-    /// still dropping it before the window server has settled. Start the global
-    /// monitor after a short post-launch grace period so its initial ready state
-    /// can render in the same way as a later dictation toast.
+    /// still dropping it before the window server has settled. Run the action
+    /// after a short post-launch grace period.
     static func scheduleAfterLaunch(_ action: @escaping @MainActor () -> Void) {
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(250))
             guard !Task.isCancelled else { return }
             action()
-        }
-    }
-
-    /// Input Monitoring can become available after launch (for example after
-    /// the user accepts the privacy prompt). Keep trying while dictation is on
-    /// so the shortcut does not silently depend on reopening sAiity.
-    ///
-    /// The wait is not a fixed two seconds. Each attempt spins up a real thread
-    /// with its own run loop and asks the window server for an event tap, so a
-    /// user who never grants the permission used to pay for that thirty times a
-    /// minute for the life of the app — and a "waiting for permission" toast
-    /// repainting on every one of them. The permission is now checked directly
-    /// first, which is free, and the interval backs off towards two minutes.
-    private func ensureDictationHotkey() {
-        guard SettingsWindowController.state.dictationEnabled else { return }
-        if startDictationHotkey() {
-            dictationHotkeyRetryTask?.cancel()
-            dictationHotkeyRetryTask = nil
-            dictationHotkeyRetryDelay = .seconds(2)
-            dictationHotkeyWaitingNoticeShown = false
-            return
-        }
-        if !dictationHotkeyWaitingNoticeShown {
-            dictationController.markWaitingForInputMonitoring()
-            dictationHotkeyWaitingNoticeShown = true
-        }
-        guard dictationHotkeyRetryTask == nil else { return }
-        var delay = dictationHotkeyRetryDelay
-        dictationHotkeyRetryTask = Task { @MainActor [weak self] in
-            while let self, !Task.isCancelled, SettingsWindowController.state.dictationEnabled {
-                try? await Task.sleep(for: delay)
-                guard !Task.isCancelled else { return }
-                // Cheap pre-check: skip the thread, the run loop and the tap
-                // request entirely while the permission is known to be absent.
-                // The preflight is a cheap in-process check, so the wait stays
-                // short: someone who has just switched Syllivra on in System
-                // Settings should be able to dictate within seconds, not after
-                // a two-minute backoff.
-                guard CGPreflightListenEventAccess() else {
-                    delay = min(delay * 2, .seconds(5))
-                    self.dictationHotkeyRetryDelay = delay
-                    continue
-                }
-                if self.startDictationHotkey() {
-                    self.dictationHotkeyRetryTask = nil
-                    self.dictationHotkeyRetryDelay = .seconds(2)
-                    return
-                }
-            }
         }
     }
 
@@ -1859,10 +1176,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// disk but meta.json still says the session never ended.
     func applicationWillTerminate(_ note: Notification) {
         liveTranslation.invalidate()
-        dictationHotkeyMonitor.stop()
-        dictationHotkeyRetryTask?.cancel()
-        dictationController.cancel()
-        dictationToast.dismiss()
         // The backstop for a quit that never asked: closing the sentence is
         // idempotent, and `end()` returns on an already-closed handle. The real
         // flush happens in `applicationShouldTerminate`, which is where the
@@ -1880,10 +1193,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// write it queues, and the handle.
     @MainActor
     func flushOnQuit() async {
-        dictationHotkeyMonitor.stop()
-        dictationHotkeyRetryTask?.cancel()
-        dictationController.cancel()
-        dictationToast.dismiss()
         // The sentence the recogniser is still assembling at ⌘Q is real speech.
         // Nothing else ever closes it — `closeSentence()` runs on punctuation, a
         // speech gap, the length cap, and teardown — so quitting dropped the
@@ -1908,137 +1217,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let deadline = ContinuousClock.now + budget
         while pendingTranscriptWrites > 0, ContinuousClock.now < deadline {
             try? await Task.sleep(for: .milliseconds(10))
-        }
-    }
-
-    private func updateDictationToast(_ phase: DictationPhase) {
-        SettingsWindowController.state.dictationUsesOriginalText = dictationController.isUsingOriginalText
-        // A cancelled press finishes quietly: no "Transcribing" flash for a
-        // shortcut that was never dictation.
-        if dictationController.isDiscardingDelivery {
-            dictationToast.dismiss()
-            return
-        }
-        if let model = onboardingTrialModel, model.trial == .dictation {
-            switch phase {
-            case .starting, .preparing:
-                model.trialStatus = String(localized: "Preparing dictation")
-            case .dictating:
-                model.trialRecording = true
-                model.trialStatus = String(localized: "Listening — speak, then choose Stop & Transcribe.")
-                onboardingHealthTask?.cancel()
-                onboardingHealthTask = Task { @MainActor [weak self, weak model] in
-                    while let self, let model, !Task.isCancelled,
-                          self.onboardingTrialModel === model, model.trialRecording {
-                        model.trialInputHealth = self.dictationController.inputHealth
-                        model.trialMicrophoneName = self.dictationCapture.inputDeviceName
-                        try? await Task.sleep(for: .seconds(1))
-                    }
-                }
-            case .result:
-                model.trialInputHealth = dictationController.inputHealth
-                onboardingHealthTask?.cancel()
-                model.trialBusy = false
-                model.trialRecording = false
-                model.trialStatus = String(localized: "Dictation worked. Your result is shown below.")
-                onboardingTrialModel = nil
-            case .failure(let reason), .recovery(let reason), .needsPermission(let reason):
-                onboardingHealthTask?.cancel()
-                model.trialBusy = false
-                model.trialRecording = false
-                model.trialStatus = reason
-                onboardingTrialModel = nil
-            case .limit:
-                model.trialRecording = false
-                model.trialStatus = String(localized: "Recording limit reached — finishing the result.")
-            case .transcribing, .cleaning, .translating, .inserting:
-                model.trialInputHealth = dictationController.inputHealth
-                onboardingHealthTask?.cancel()
-                model.trialStatus = String(localized: "Processing on your Mac…")
-            default: break
-            }
-        }
-        switch phase {
-        case .idle:
-            dictationToast.dismiss()
-        case .waitingForInputMonitoring, .preparing:
-            dictationToast.show(phase: phase)
-        case .ready:
-            dictationToast.show(phase: phase, autoDismissAfter: .seconds(4.5))
-        case .starting:
-            // Do not let a previous result flash while a new recording is
-            // being prepared. The finished result is shown only from the
-            // terminal `.result` phase below.
-            lastDictationResult = nil
-            dictationFeedbackTask?.cancel()
-            dictationFeedbackTask = nil
-            dictationToast.show(phase: phase)
-        case .dictating, .transcribing, .cleaning, .translating, .inserting, .limit:
-            dictationToast.show(phase: phase)
-        case .recovery where lastDictationResult != nil:
-            dictationFeedbackTask?.cancel()
-            dictationFeedbackTask = nil
-            if let output = lastDictationResult?.outputText {
-                dictationToast.show(resultText: output, autoDismissAfter: nil, retryCopy: true,
-                                    canCopyOriginal: lastDictationResult?.originalForRecovery != nil)
-            }
-        case .recovery, .failure:
-            dictationToast.show(phase: phase)
-            scheduleDictationFeedbackDismissal(after: .seconds(2))
-        case .needsPermission:
-            // Long enough to read a sentence that names a System Settings pane.
-            dictationToast.show(phase: phase)
-            scheduleDictationFeedbackDismissal(after: .seconds(6))
-        case .result(let message) where message == DictationController.accessibilityHint:
-            dictationToast.show(text: message, animated: false)
-            scheduleDictationFeedbackDismissal(after: .seconds(6))
-        case .result(let message):
-            if let output = lastDictationResult?.outputText.trimmingCharacters(in: .whitespacesAndNewlines),
-               !output.isEmpty {
-                dictationToast.show(resultText: output, autoDismissAfter: nil,
-                                    canCopyOriginal: lastDictationResult?.originalForRecovery != nil)
-            } else {
-                dictationToast.show(text: message, animated: false)
-            }
-            scheduleDictationFeedbackDismissal()
-        }
-        guard phase != .idle else { return }
-    }
-
-    private func showDictationDraft(_ text: String) {
-        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
-        switch dictationController.phase {
-        case .dictating:
-            // Realtime text. Off keeps the old behaviour — nothing on screen
-            // until the recording stops — even though the controller is
-            // already pushing every update. That is deliberate: the controller
-            // reports what it has, and deciding whether it is *shown* belongs
-            // to one place, here.
-            guard SettingsWindowController.state.dictationRealtimeText else { return }
-            // The toast draws either the waveform or the text, never both.
-            // This is the handover the option asks for, and why no layout
-            // change was needed to make it.
-            dictationToast.show(resultText: text, autoDismissAfter: nil, allowsKeyboardFocus: false)
-        case .transcribing, .cleaning, .translating, .inserting:
-            dictationToast.show(resultText: text, autoDismissAfter: nil, allowsKeyboardFocus: false)
-        default:
-            break
-        }
-    }
-
-    private func scheduleDictationFeedbackDismissal(after delay: Duration = .seconds(4.5)) {
-        dictationFeedbackTask?.cancel()
-        dictationFeedbackTask = Task { @MainActor [weak self] in
-            try? await Task.sleep(for: delay)
-            while self?.dictationToast.isInteractingWithFeedback == true, !Task.isCancelled {
-                do { try await Task.sleep(for: .milliseconds(250)) }
-                catch { return }
-            }
-            guard let self, !Task.isCancelled else { return }
-            if self.dictationController.phase.automaticallyDismissesToast {
-                self.dictationController.markReadyAfterFeedback()
-            }
-            self.dictationFeedbackTask = nil
         }
     }
 
@@ -2110,22 +1288,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         latest.isHidden = !overlay.isReviewingHistory
         menu.addItem(latest)
 
-        let dictationItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
-        dictationItem.image = Self.menuSymbol("mic")
-        dictationItem.tag = Self.dictationMenuTag
-        configureDictationMenuItem(dictationItem)
-        menu.addItem(dictationItem)
-
-        let original = NSMenuItem(title: String(localized: "Copy Original Dictation"),
-                                  action: #selector(copyOriginalDictationFromMenu), keyEquivalent: "")
-        original.tag = Self.copyOriginalMenuTag
-        let recent = NSMenuItem(title: String(localized: "Recent Dictations…"),
-                                action: #selector(showRecentDictations), keyEquivalent: "")
-        recent.image = Self.menuSymbol("clock.arrow.circlepath")
-        menu.addItem(recent)
-        original.isEnabled = !dictationController.isBusy && lastDictationResult?.originalForRecovery != nil
-        menu.addItem(original)
-
         // Translation, transcript export, and model choices live in Settings.
         // The menu stays focused on actions needed while captions are running.
 
@@ -2164,12 +1326,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // So: coalesce the rebuild, and never replace the menu that is open.
         menuIsTracking = true
         menuRebuildPending = false
-        menu.item(withTag: Self.copyOriginalMenuTag)?.isEnabled =
-            !dictationController.isBusy && lastDictationResult?.originalForRecovery != nil
         menu.item(withTag: Self.jumpToLatestMenuTag)?.isHidden = !overlay.isReviewingHistory
-        if let dictation = menu.item(withTag: Self.dictationMenuTag) {
-            configureDictationMenuItem(dictation)
-        }
         guard let item = menu.item(withTag: Self.clearCaptionMenuTag) else { return }
         item.isEnabled = CaptionLatencyCopy.clearEnabled(
             showingCaption: overlay.hasVisibleCaption)
@@ -2192,39 +1349,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func jumpToLatestCaption() { overlay.jumpToLatest() }
 
     private static let clearCaptionMenuTag = 174
-    private static let copyOriginalMenuTag = 175
     private static let jumpToLatestMenuTag = 176
-    private static let dictationMenuTag = 177
-
-    /// The dictation line says what pressing the shortcut will do right now:
-    /// dictate, or nothing until it is switched on or a permission is given.
-    /// It used to read "Hold … to Dictate" even with dictation off.
-    private func configureDictationMenuItem(_ item: NSMenuItem) {
-        let settings = SettingsWindowController.state
-        let chord = settings.dictationChord.displayString
-        if !settings.dictationEnabled {
-            item.title = String(localized: "Turn On Dictation…")
-            item.action = #selector(openDictationSettings)
-            item.target = self
-            item.isEnabled = true
-        } else if !AppPermission.allCases.filter({ $0.feature == .dictation && $0.status != .granted }).isEmpty {
-            item.title = String(localized: "Dictation Needs Permission…")
-            item.action = #selector(openDictationSettings)
-            item.target = self
-            item.isEnabled = true
-        } else {
-            item.title = String(localized: "Hold \(chord) to Dictate")
-            item.action = nil
-            item.isEnabled = false
-        }
-    }
-
-    @objc private func openDictationSettings() {
-        SettingsWindowController.selectedPane = .dictation
-        SettingsWindowController.show()
-        NotificationCenter.default.post(name: .saiitySelectSettingsPane, object: SettingsPane.dictation.rawValue)
-    }
-
 
     /// Only claim items that have not already chosen a target — otherwise this
     /// steals actions meant for NSApp.
@@ -2324,7 +1449,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func copyCurrentLine() {
-        let line = lastFinalText.isEmpty ? DictationVocabulary.preservingSpelling(in: lastVolatileText) : lastFinalText
+        let line = lastFinalText.isEmpty ? CaptionVocabulary.preservingSpelling(in: lastVolatileText) : lastFinalText
         guard !line.isEmpty else { return }
         Clipboard.copy(line)
         setStatus("Line copied")
@@ -2502,7 +1627,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let wasRunning = state == .running
         Task { @MainActor in
             if state.isActive { await stopAsync() }
-            await dictationController.invalidatePreparedBackend()
             let pool = captionResources.pool
             await pool.replace(with: Self.makeActiveBackend(metricScope: { [weak pool] in pool?.metricScope ?? .captions }))
             setStatus("Engine: \(new.displayName)")
@@ -2681,10 +1805,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             // teardown the menu said Idle and offered Start, and every press did
             // nothing at all.
             if state == .stopping { setStatus("Still stopping — try again in a moment") }
-            return
-        }
-        guard !dictationController.isBusy else {
-            setStatus("Finish dictation before starting captions")
             return
         }
         // The other half of "one translator at a time". Re-translation refuses
@@ -2902,7 +2022,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 NSLog("sAiity engine: start cancelled during download")
             } catch {
                 let msg = error.localizedDescription
-                let trial = onboardingTrialModel?.trial == .captions ? onboardingTrialModel : nil
+                let trial = onboardingTrialModel
                 // Claim the teardown before the first await. `state` is only
                 // touched on the main actor, so this pair is atomic against
                 // stopAsync — whichever gets here first owns it, and the other
@@ -3123,12 +2243,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         captionResources.speakerPreparation?.cancel()
         await captionResources.speakerPreparation?.value
         await captionResources.speakerTracker?.stop()
-        await dictationController.invalidatePreparedBackend()
         let pool = captionResources.pool
         await pool.replace(with: AppDelegate.makeActiveBackend(metricScope: { [weak pool] in pool?.metricScope ?? .captions }))
         await unloadTranslator(reason: "model deletion")
-        await dictationCleanupSession.invalidate()
-        await WhisperDictationBackend.releaseLoadedModels()
     }
 
     /// Silence is not the same as a broken pipeline, and the UI must not let the
@@ -3173,7 +2290,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // After committing a sentence the engine often emits a lone "." as the
         // start of the next one; showing that would blank the bar to a dot.
         guard text.rangeOfCharacter(from: .alphanumerics) != nil else { return }
-        if let model = onboardingTrialModel, model.trial == .captions {
+        if let model = onboardingTrialModel {
             model.trialText = text
             model.trialStatus = String(localized: "Captions worked. Keep playing speech or choose Stop Captions.")
         }

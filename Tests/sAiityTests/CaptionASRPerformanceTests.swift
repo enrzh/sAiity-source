@@ -81,7 +81,7 @@ struct CaptionASRPerformanceTests {
         let expectedText: String?
         let expectedLanguages: [String]?
         let maxWER: Double?
-        let expectedTranslations: [String: DictationBenchmarkFixture.TranslationReference]?
+        let expectedTranslations: [String: CaptionBenchmarkFixture.TranslationReference]?
         let scoring: [String: String]?
     }
 
@@ -241,7 +241,7 @@ struct CaptionASRPerformanceTests {
     }
 
     private func fixtures(in directory: URL) throws -> [Fixture] {
-        let manifest = try DictationBenchmarkManifest.load(from: directory)
+        let manifest = try CaptionBenchmarkManifest.load(from: directory)
         let urls = try FileManager.default.contentsOfDirectory(at: directory,
             includingPropertiesForKeys: nil)
             .filter { $0.pathExtension.lowercased() == "wav" }
@@ -401,7 +401,7 @@ struct CaptionASRPerformanceTests {
                                                              fallbackLanguage: fallback)
             let languages = spans.map { $0.language ?? "und" }
             fields["scoredLanguages"] = languages
-            fields["languagePreserved"] = DictationBenchmarkScorer.preservesLanguageSequence(
+            fields["languagePreserved"] = CaptionBenchmarkScorer.preservesLanguageSequence(
                 expected: expectedLanguages, actual: languages)
         }
         if let asrMetrics = metrics.snapshot() {
@@ -542,51 +542,6 @@ struct CaptionASRPerformanceTests {
         }
     }
 
-    /// The same run against Whisper large-v3-turbo, so the two engines can be
-    /// compared on identical audio.
-    ///
-    /// This is the measurement the engine exists for. It is a separate opt-in
-    /// test rather than a flag on the Nemotron one because the 626 MB weights
-    /// are usually not installed, and a benchmark that failed for want of a
-    /// model would take the Nemotron numbers down with it.
-    ///
-    /// Set SAIITY_CAPTION_BENCHMARK_WHISPER=1 alongside the directory.
-    @Test("Installed Whisper turbo live-caption benchmark",
-          .enabled(if: (requested("whisper") || ProcessInfo.processInfo.environment["SAIITY_CAPTION_BENCHMARK_WHISPER"] == "1")
-                   && !(ProcessInfo.processInfo.environment["SAIITY_CAPTION_BENCHMARK_DIR"] ?? "").isEmpty))
-    func installedWhisperTurboBenchmark() async throws {
-        let path = try #require(ProcessInfo.processInfo.environment["SAIITY_CAPTION_BENCHMARK_DIR"])
-        let inputs = try fixtures(in: URL(fileURLWithPath: path, isDirectory: true))
-        if !WhisperTurboEngine.isDownloaded() {
-            // Never fetched silently: 626 MB is a real download and a benchmark
-            // that quietly starts one is a benchmark nobody expects to wait for.
-            // Opt in with SAIITY_CAPTION_BENCHMARK_DOWNLOAD=1, which is also
-            // how this model gets onto a machine in the first place — the same
-            // call the Models page's Download button makes.
-            guard ProcessInfo.processInfo.environment["SAIITY_CAPTION_BENCHMARK_DOWNLOAD"] == "1" else {
-                throw BenchmarkError("Whisper turbo is not installed at \(WhisperTurboEngine.assetDirectory.path); "
-                                     + "set SAIITY_CAPTION_BENCHMARK_DOWNLOAD=1 to fetch it")
-            }
-            try await WhisperTurboEngine.downloadWeights { progress in
-                print("SAIITY_CAPTION_BENCHMARK_DOWNLOAD \(progress.fraction.map { String(format: "%.2f", $0) } ?? "?") \(progress.note)")
-            }
-        }
-        let metrics = MetricsBox()
-        try await Self.benchmark(
-            model: "whisper-\(WhisperTurboEngine.modelIdentifier)",
-            coldPrepare: {
-                ["model": WhisperTurboEngine.modelIdentifier,
-                 "commitHorizonSeconds": WhisperTurboEngine.commitHorizonSeconds,
-                 "leftContextSeconds": WhisperTurboEngine.leftContextSeconds,
-                 "stepSeconds": WhisperTurboEngine.stepSeconds]
-            },
-            inputs: inputs,
-            backend: StreamingASRBackend(name: "Whisper turbo caption benchmark",
-                                         engine: WhisperTurboEngine(),
-                                         onMetrics: { metrics.set($0) }),
-            metrics: metrics)
-    }
-
     static func benchmarkConfiguration(profile: String, environment env: [String: String] = ProcessInfo.processInfo.environment) throws -> [String: Any] {
         let product = try productMetadata(environment: env)
         guard product == nil || profile == "pipeline" else { throw BenchmarkError("Product collection requires the pipeline profile") }
@@ -651,14 +606,14 @@ struct CaptionASRPerformanceTests {
         }
         let language = scoring?["language"]
         var fields: [String: Any] = [
-            "wer": DictationBenchmarkScorer.wordErrorRate(reference: reference, hypothesis: hypothesis, language: language),
-            "cer": DictationBenchmarkScorer.characterErrorRate(reference: reference, hypothesis: hypothesis),
-            "missingWords": DictationBenchmarkScorer.wordErrors(reference: reference, hypothesis: hypothesis, language: language).deletions]
+            "wer": CaptionBenchmarkScorer.wordErrorRate(reference: reference, hypothesis: hypothesis, language: language),
+            "cer": CaptionBenchmarkScorer.characterErrorRate(reference: reference, hypothesis: hypothesis),
+            "missingWords": CaptionBenchmarkScorer.wordErrors(reference: reference, hypothesis: hypothesis, language: language).deletions]
         if let scoring { fields["scoring"] = scoring }
         return fields
     }
 
-    static func translationFields(reference: DictationBenchmarkFixture.TranslationReference?,
+    static func translationFields(reference: CaptionBenchmarkFixture.TranslationReference?,
                                   output: String, target: String, languages: [String]) throws -> [String: Any] {
         guard let reference, reference.reviewed, !reference.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             throw BenchmarkError("Explicit reviewed target reference is required")
@@ -697,26 +652,26 @@ struct CaptionASRPerformanceTests {
 
     @Test("PQL7 language evidence rejects unexplained extra or unknown spans")
     func pql7ExactLanguageSequence() {
-        #expect(DictationBenchmarkScorer.preservesLanguageSequence(expected: ["de", "en"], actual: ["de-DE", "de", "en-US"]))
+        #expect(CaptionBenchmarkScorer.preservesLanguageSequence(expected: ["de", "en"], actual: ["de-DE", "de", "en-US"]))
         for actual in [["fr", "de", "en"], ["de", "fr", "en"], ["de", "en", "fr"], ["de", "und", "en"], ["de", "auto", "en"], ["de", "en", "de"]] {
-            #expect(!DictationBenchmarkScorer.preservesLanguageSequence(expected: ["de", "en"], actual: actual))
+            #expect(!CaptionBenchmarkScorer.preservesLanguageSequence(expected: ["de", "en"], actual: actual))
         }
     }
 
     @Test("PQL7 scoring preserves canonical graphemes and real word omissions")
     func pql7CanonicalScoring() {
         for (reference, hypothesis) in [("café déjà", "cafe\u{301} de\u{301}ja\u{300}"), ("가 나", "\u{1100}\u{1161} 나"), ("が", "か\u{3099}")] {
-            #expect(DictationBenchmarkScorer.wordErrorRate(reference: reference, hypothesis: hypothesis) == 0)
-            #expect(DictationBenchmarkScorer.characterErrorRate(reference: reference, hypothesis: hypothesis) == 0)
-            #expect(DictationBenchmarkScorer.wordErrors(reference: reference, hypothesis: hypothesis).deletions == 0)
+            #expect(CaptionBenchmarkScorer.wordErrorRate(reference: reference, hypothesis: hypothesis) == 0)
+            #expect(CaptionBenchmarkScorer.characterErrorRate(reference: reference, hypothesis: hypothesis) == 0)
+            #expect(CaptionBenchmarkScorer.wordErrors(reference: reference, hypothesis: hypothesis).deletions == 0)
         }
-        #expect(DictationBenchmarkScorer.wordErrors(reference: "café très bon", hypothesis: "cafe\u{301} bon").deletions == 1)
-        #expect(DictationBenchmarkScorer.characterErrorRate(reference: "कि", hypothesis: "क") == 1)
+        #expect(CaptionBenchmarkScorer.wordErrors(reference: "café très bon", hypothesis: "cafe\u{301} bon").deletions == 1)
+        #expect(CaptionBenchmarkScorer.characterErrorRate(reference: "कि", hypothesis: "क") == 1)
     }
 
     @Test("PQL7 script targets require their own outcome")
     func pql7TargetVariant() throws {
-        let reference = DictationBenchmarkFixture.TranslationReference(text: "學校", reviewed: true)
+        let reference = CaptionBenchmarkFixture.TranslationReference(text: "學校", reviewed: true)
         for languages in [["zh"], ["zh-Hans"], ["zh-Hant", "zh-Hans"]] {
             let fields = try Self.translationFields(reference: reference, output: "學校", target: "zh-Hant", languages: languages)
             #expect(fields["targetLanguagePreserved"] as? Bool == false)
@@ -728,7 +683,7 @@ struct CaptionASRPerformanceTests {
     @Test("PQL7 optional reviewed alternatives survive decoding and score independently")
     func pql7ReviewedAlternatives() throws {
         let data = Data(#"{"text":"Hello world","reviewed":true,"alternatives":["Hi world"]}"#.utf8)
-        let reference = try JSONDecoder().decode(DictationBenchmarkFixture.TranslationReference.self, from: data)
+        let reference = try JSONDecoder().decode(CaptionBenchmarkFixture.TranslationReference.self, from: data)
         let encoded = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(reference)) as? [String: Any])
         #expect(encoded["alternatives"] as? [String] == ["Hi world"])
         let fields = try Self.translationFields(reference: reference, output: "Hi world", target: "en", languages: ["en"])
@@ -742,14 +697,14 @@ struct CaptionASRPerformanceTests {
     @Test("PQL7 reviewed Korean contract counts missing words rather than Hangul scalars")
     func pql7ReviewedWordContract() throws {
         let data = Data(#"{"text":"안녕하세요 세계","reviewed":true,"scoring":{"language":"ko","wordUnit":"natural-language","normalization":"nfc-grapheme-v1"}}"#.utf8)
-        let reference = try JSONDecoder().decode(DictationBenchmarkFixture.TranslationReference.self, from: data)
+        let reference = try JSONDecoder().decode(CaptionBenchmarkFixture.TranslationReference.self, from: data)
         let fields = try Self.translationFields(reference: reference, output: "안녕하세요", target: "ko", languages: ["ko"])
         #expect(fields["translationMissingWords"] as? Int == 1)
         #expect(fields["translationWER"] as? Double == 0.5)
         #expect((fields["translationScoring"] as? [String: String])?["language"] == "ko")
         let encoded = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(reference)) as? [String: Any])
         #expect((encoded["scoring"] as? [String: String])?["normalization"] == "nfc-grapheme-v1")
-        let legacy = DictationBenchmarkFixture.TranslationReference(text: "안녕하세요 세계", reviewed: true)
+        let legacy = CaptionBenchmarkFixture.TranslationReference(text: "안녕하세요 세계", reviewed: true)
         let old = try Self.translationFields(reference: legacy, output: "안녕하세요", target: "ko", languages: ["ko"])
         #expect(old["translationMissingWords"] as? Int == 2)
         #expect(old["translationScoring"] == nil)
@@ -757,7 +712,7 @@ struct CaptionASRPerformanceTests {
 
     @Test("reviewed target scoring is separate from source recognition")
     func reviewedTargetScoring() throws {
-        let reference = DictationBenchmarkFixture.TranslationReference(text: "Hello world", reviewed: true)
+        let reference = CaptionBenchmarkFixture.TranslationReference(text: "Hello world", reviewed: true)
         let fields = try Self.translationFields(reference: reference, output: "Hello world", target: "en", languages: ["en-US"])
         #expect(fields["translationWER"] as? Double == 0)
         #expect(fields["translationMissingWords"] as? Int == 0)
@@ -777,11 +732,11 @@ struct CaptionASRPerformanceTests {
     @Test("optional reviewed translation references decode without altering source metadata")
     func reviewedTargetManifest() throws {
         let data = Data(#"{"audio":"fixture.wav","expectedText":"Hallo Welt","expectedLanguages":["de"],"expectedTranslations":{"en":{"text":"Hello world","reviewed":true}}}"#.utf8)
-        let fixture = try JSONDecoder().decode(DictationBenchmarkFixture.self, from: data)
+        let fixture = try JSONDecoder().decode(CaptionBenchmarkFixture.self, from: data)
         #expect(fixture.expectedText == "Hallo Welt")
         #expect(fixture.expectedLanguages == ["de"])
         #expect(fixture.expectedTranslations?["en"]?.reviewed == true)
-        let legacy = try JSONDecoder().decode(DictationBenchmarkFixture.self, from: Data(#"{"audio":"fixture.wav"}"#.utf8))
+        let legacy = try JSONDecoder().decode(CaptionBenchmarkFixture.self, from: Data(#"{"audio":"fixture.wav"}"#.utf8))
         #expect(legacy.expectedTranslations == nil)
     }
 

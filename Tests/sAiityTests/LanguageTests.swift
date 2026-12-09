@@ -18,7 +18,7 @@ extension LanguageTests {
         #expect(await LanguageCatalog.engines(supporting: "fr-CA").contains(.translateGemma))
     }
 }
-// Existing dictationCatalogMatchesMADLAD asserts the OLD exact union of MADLAD
+// Existing languageCatalogMatchesMADLAD asserts the OLD exact union of MADLAD
 // codes and popular codes. If MAIN admits TranslateGemma's declared region rows
 // into the common picker, update that existing expectation to the new intended
 // union; do not weaken this new test or keep contradictory catalog contracts.
@@ -133,29 +133,11 @@ struct LanguageTests {
         }
     }
 
-    @Test("The dictation catalog matches the translation catalog")
-    func dictationCatalogMatchesMADLAD() {
+    @Test("The language catalog matches the translation catalog")
+    func languageCatalogMatchesMADLAD() {
         #expect(Set(LanguageCatalog.all.map(\.code)) ==
                 Set(MADLADLanguages.canonicalCodes).union(LanguageCatalog.popular)
                     .union(TranslateGemmaTranslator.canonicalCodes))
-    }
-
-    @Test("Persisted dictation locales are canonical BCP-47 or auto")
-    func persistedDictationLocaleCanonicalization() {
-        let defaults = UserDefaults.standard
-        let key = "whisperDictationLocale"
-        let old = defaults.object(forKey: key)
-        defer {
-            if let old { defaults.set(old, forKey: key) } else { defaults.removeObject(forKey: key) }
-        }
-
-        defaults.set("de_DE", forKey: key)
-        #expect(WhisperDictationBackend.locale == "de-DE")
-        #expect(defaults.string(forKey: key) == "de-DE")
-
-        defaults.set("zz-ZZ", forKey: key)
-        #expect(WhisperDictationBackend.locale == "auto")
-        #expect(defaults.string(forKey: key) == "auto")
     }
 
     @Test("Caption source detection can change per complete sentence")

@@ -32,8 +32,8 @@ final class PermissionMonitor {
         }
     }
 
-    func missing(for feature: AppPermission.Feature) -> [AppPermission] {
-        AppPermission.allCases.filter { $0.feature == feature && status($0) != .granted }
+    func missingForCaptions() -> [AppPermission] {
+        AppPermission.requiredForCaptions.filter { status($0) != .granted }
     }
 }
 
@@ -132,14 +132,13 @@ struct RequiredModelRow: View {
 /// words in boxes too narrow to hold them, so they broke mid-word.
 struct BubbleStylePicker: View {
     @Binding var style: CaptionStyle
-    let context: BubbleStyleContext
 
     private var selection: Binding<String> {
         Binding(
-            get: { style.matchingPreset(for: context)?.rawValue ?? "" },
+            get: { style.matchingPreset()?.rawValue ?? "" },
             set: { raw in
                 guard let preset = BubbleStylePreset(rawValue: raw) else { return }
-                style = preset.applying(to: style, context: context)
+                style = preset.applying(to: style)
             })
     }
 
@@ -148,7 +147,7 @@ struct BubbleStylePicker: View {
             ForEach(BubbleStylePreset.allCases, id: \.self) { preset in
                 Text(verbatim: preset.title).tag(preset.rawValue)
             }
-            if style.matchingPreset(for: context) == nil {
+            if style.matchingPreset() == nil {
                 Divider()
                 Text("Custom").tag("")
             }
@@ -159,10 +158,9 @@ struct BubbleStylePicker: View {
 /// Text size for both lines of a bubble, which always change together.
 struct BubbleTextSizeSlider: View {
     @Binding var style: CaptionStyle
-    let context: BubbleStyleContext
 
     private var range: ClosedRange<Double> {
-        context == .dictation ? 10...28 : 16...54
+        16...54
     }
 
     private var size: Binding<Double> {

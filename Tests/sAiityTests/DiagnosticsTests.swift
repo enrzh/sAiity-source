@@ -9,11 +9,9 @@ import Testing
     func benchmarkTimingObserver() throws {
         try withIsolatedHistory { _ in
             var observed: [DiagnosticsRuntimeTiming] = []
-            LocalGeneration.$dictationRunID.withValue("benchmark-run") {
-                LocalGeneration.$timingObserver.withValue({ observed.append($0) }) {
-                    Diagnostics.recordTiming(operation: "model.load", seconds: 0.2, modelLoadCount: 1)
-                    Diagnostics.recordTiming(operation: "translator.gate-wait", seconds: 0.3)
-                }
+            LocalGeneration.$timingObserver.withValue({ observed.append($0) }) {
+                Diagnostics.recordTiming(operation: "model.load", seconds: 0.2, runID: "benchmark-run", modelLoadCount: 1)
+                Diagnostics.recordTiming(operation: "translator.gate-wait", seconds: 0.3, runID: "benchmark-run")
             }
             #expect(observed.count == 2)
             #expect(observed.allSatisfy { $0.runID == "benchmark-run" })
@@ -21,41 +19,13 @@ import Testing
             #expect(Diagnostics.recentTimings.isEmpty)
         }
     }
-    @Test("model observations inherit only their async dictation context")
-    func dupModelTimingUsesRunContext() throws {
-        try withIsolatedHistory { _ in
-            LocalGeneration.$dictationRunID.withValue("synthetic-run") {
-                Diagnostics.recordTiming(operation: "model.load", seconds: 0.2, cold: true, modelLoadCount: 1)
-                Diagnostics.recordTiming(operation: "model.generation", seconds: 0.3, modelCallCount: 1)
-                Diagnostics.recordTiming(operation: "explicit", seconds: 0.1, runID: "explicit-run")
-            }
-            Diagnostics.recordTiming(operation: "background", seconds: 0.1)
-            let events = Diagnostics.recentTimings
-            #expect(events.first?.runID == nil)
-            #expect(events.first(where: { $0.operation == "explicit" })?.runID == "explicit-run")
-            #expect(events.first(where: { $0.operation == "model.load" })?.runID == "synthetic-run")
-            #expect(events.first(where: { $0.operation == "model.generation" })?.runID == "synthetic-run")
-        }
-    }
-
-    @Test("slowest-stage attribution excludes totals and nested model breakdowns")
-    func dupSlowestStageExcludesTotals() {
-        let events = [("dictation.total", 20.0), ("dictation.release-to-insert", 18.0),
-                      ("dictation.cleanup", 2.0), ("dictation.transcription", 1.0),
-                      ("model.decode", 1.8)].map {
-            DiagnosticsRuntimeTiming(date: Date(), operation: $0.0, seconds: $0.1)
-        }
-        #expect(DiagnosticsTimingSummarizer.slowestStage(events)?.operation == "dictation.cleanup")
-        #expect(DiagnosticsTimingSummarizer.slowestStage(Array(events.prefix(2))) == nil)
-    }
-
     @Test("legacy timing JSON decodes with absent run metadata")
     func legacyTimingDecodesWithoutRunMetadata() throws {
-        let data = Data(#"{"date":0,"operation":"dictation.transcription","seconds":0.4,"cold":true}"#.utf8)
+        let data = Data(#"{"date":0,"operation":"caption.transcription","seconds":0.4,"cold":true}"#.utf8)
         let timing = try JSONDecoder().decode(DiagnosticsRuntimeTiming.self, from: data)
 
         #expect(timing == DiagnosticsRuntimeTiming(date: Date(timeIntervalSinceReferenceDate: 0),
-                                                 operation: "dictation.transcription",
+                                                 operation: "caption.transcription",
                                                  seconds: 0.4, cold: true))
         let fields = Set(Mirror(reflecting: timing).children.compactMap { $0.label })
         #expect(Set(["runID", "outcome", "fallbackReason", "modelLoadCount", "modelCallCount"])
@@ -71,7 +41,7 @@ import Testing
     @Test("existing timing initializer keeps unknown observations absent")
     func existingTimingInitializerOmitsUnobservedMetadata() throws {
         let timing = DiagnosticsRuntimeTiming(date: Date(timeIntervalSinceReferenceDate: 0),
-                                              operation: "dictation.cleanup", seconds: 0, cold: nil)
+                                              operation: "caption.cleanup", seconds: 0, cold: nil)
         let encoded = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(timing))
             as? [String: Any])
         for field in ["cold", "runID", "outcome", "fallbackReason", "modelLoadCount", "modelCallCount"] {
@@ -84,7 +54,7 @@ import Testing
     @Test("timing JSON preserves observed run, fallback and model counts")
     func extendedTimingRoundTripsObservedMetadata() throws {
         let data = Data(#"""
-            {"date":0,"operation":"dictation.cleanup","seconds":1.25,"cold":true,
+            {"date":0,"operation":"caption.cleanup","seconds":1.25,"cold":true,
              "runID":"run-new","outcome":"copied","fallbackReason":"cleanup-unavailable",
              "modelLoadCount":1,"modelCallCount":0}
             """#.utf8)
@@ -106,7 +76,7 @@ import Testing
           arguments: ["inserted", "copied", "copy-failed", "cancelled", "failed"])
     func extendedTimingPreservesTerminalOutcome(outcome: String) throws {
         let data = try JSONSerialization.data(withJSONObject: [
-            "date": 0, "operation": "dictation.delivery", "seconds": 0,
+            "date": 0, "operation": "caption.delivery", "seconds": 0,
             "cold": false, "runID": "run-new", "outcome": outcome
         ])
         let timing = try JSONDecoder().decode(DiagnosticsRuntimeTiming.self, from: data)
@@ -124,10 +94,10 @@ import Testing
     func summariesSeparateLifecycleAndDelivery() {
         let date = Date(timeIntervalSinceReferenceDate: 0)
         let timings = [
-            DiagnosticsRuntimeTiming(date: date, operation: "dictation.total", seconds: 20, cold: true, outcome: "copied"),
-            .init(date: date, operation: "dictation.total", seconds: 1, cold: false, outcome: "copied"),
-            .init(date: date, operation: "dictation.total", seconds: 2, cold: false, outcome: "paste-dispatched"),
-            .init(date: date, operation: "dictation.total", seconds: 3, cold: false, outcome: "paste-dispatched")
+            DiagnosticsRuntimeTiming(date: date, operation: "caption.total", seconds: 20, cold: true, outcome: "copied"),
+            .init(date: date, operation: "caption.total", seconds: 1, cold: false, outcome: "copied"),
+            .init(date: date, operation: "caption.total", seconds: 2, cold: false, outcome: "paste-dispatched"),
+            .init(date: date, operation: "caption.total", seconds: 3, cold: false, outcome: "paste-dispatched")
         ]
         let summaries = DiagnosticsTimingSummarizer.summarize(timings)
         #expect(summaries.count == 3)
@@ -140,13 +110,13 @@ import Testing
     @Test("correlated timing summaries preserve percentiles without mixing interleaved runs")
     func correlatedTimingSummariesPreservePercentiles() throws {
         let data = Data(#"""
-            [{"date":7,"operation":"dictation.delivery","seconds":0.05,"runID":"run-new","outcome":"inserted"},
-             {"date":6,"operation":"dictation.transcription","seconds":0.8,"runID":"run-new"},
-             {"date":5,"operation":"dictation.transcription","seconds":99,"runID":"run-other"},
-             {"date":4,"operation":"dictation.transcription","seconds":0.4,"runID":"run-new"},
-             {"date":3,"operation":"dictation.transcription","seconds":75},
-             {"date":2,"operation":"dictation.transcription","seconds":0.2,"runID":"run-new"},
-             {"date":1,"operation":"dictation.transcription","seconds":0.1,"runID":"run-new"}]
+            [{"date":7,"operation":"caption.delivery","seconds":0.05,"runID":"run-new","outcome":"inserted"},
+             {"date":6,"operation":"caption.transcription","seconds":0.8,"runID":"run-new"},
+             {"date":5,"operation":"caption.transcription","seconds":99,"runID":"run-other"},
+             {"date":4,"operation":"caption.transcription","seconds":0.4,"runID":"run-new"},
+             {"date":3,"operation":"caption.transcription","seconds":75},
+             {"date":2,"operation":"caption.transcription","seconds":0.2,"runID":"run-new"},
+             {"date":1,"operation":"caption.transcription","seconds":0.1,"runID":"run-new"}]
             """#.utf8)
         let timings = try JSONDecoder().decode([DiagnosticsRuntimeTiming].self, from: data)
         let records = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(timings))
@@ -157,62 +127,23 @@ import Testing
 
         #expect(runTimings.count == 5)
         let correlated = DiagnosticsTimingSummarizer.summarize(runTimings)
-        let recognition = correlated.first { $0.operation == "dictation.transcription" }
+        let recognition = correlated.first { $0.operation == "caption.transcription" }
         #expect(recognition?.count == 4)
         #expect(recognition?.p50 == 0.2)
         #expect(recognition?.p95 == 0.8)
-        #expect(correlated.first { $0.operation == "dictation.delivery" }?.p50 == 0.05)
+        #expect(correlated.first { $0.operation == "caption.delivery" }?.p50 == 0.05)
 
         let aggregate = DiagnosticsTimingSummarizer.summarize(timings)
-            .first { $0.operation == "dictation.transcription" }
+            .first { $0.operation == "caption.transcription" }
         #expect(aggregate?.count == 6)
         #expect(aggregate?.p50 == 0.4)
         #expect(aggregate?.p95 == 99)
     }
 
-    @Test("latest run excludes interleaved runs and uncorrelated caption events")
-    func latestRunKeepsInterleavedEventsCorrelated() {
-        let date = Date(timeIntervalSinceReferenceDate: 0)
-        let caption = DiagnosticsRuntimeTiming(date: date, operation: "captions.asr.rtf", seconds: 99)
-        let delivery = DiagnosticsRuntimeTiming(date: date, operation: "dictation.delivery",
-                                                seconds: 0.05, runID: "new", outcome: "inserted")
-        let other = DiagnosticsRuntimeTiming(date: date, operation: "dictation.cleanup",
-                                             seconds: 75, runID: "other", outcome: "cancelled")
-        let recognition = DiagnosticsRuntimeTiming(date: date, operation: "dictation.transcription",
-                                                   seconds: 0.4, runID: "new")
-        let selected = DiagnosticsTimingSummarizer.latestRun([caption, delivery, other, recognition])
-
-        #expect(selected == [delivery, recognition])
-        #expect(DiagnosticsTimingSummarizer.summarize(selected).map(\.operation)
-            == ["dictation.delivery", "dictation.transcription"])
-    }
-
-    @Test("latest run is absent for empty or legacy-only history")
-    func latestRunDoesNotInferLegacyRunIDs() {
-        let legacy = DiagnosticsRuntimeTiming(date: Date(), operation: "dictation.delivery", seconds: 0.1)
-        #expect(DiagnosticsTimingSummarizer.latestRun([]).isEmpty)
-        #expect(DiagnosticsTimingSummarizer.latestRun([legacy]).isEmpty)
-    }
-
-    @Test("latest run selects only events in the newest twenty-record window")
-    func latestRunIsBoundedBeforeGrouping() {
-        let date = Date(timeIntervalSinceReferenceDate: 0)
-        let latest = DiagnosticsRuntimeTiming(date: date, operation: "dictation.delivery",
-                                              seconds: 0.1, runID: "new")
-        let legacy = DiagnosticsRuntimeTiming(date: date, operation: "captions.asr.rtf", seconds: 0.2)
-        let staleMatch = DiagnosticsRuntimeTiming(date: date, operation: "dictation.cleanup",
-                                                  seconds: 99, runID: "new")
-
-        #expect(DiagnosticsTimingSummarizer.latestRun(
-            [latest] + Array(repeating: legacy, count: 19) + [staleMatch]) == [latest])
-        #expect(DiagnosticsTimingSummarizer.latestRun(
-            Array(repeating: legacy, count: 20) + [staleMatch]).isEmpty)
-    }
-
     @Test("recorded run metadata persists in an explicitly isolated diagnostics domain")
     func recordedTimingMetadataSurvivesFlushAndReload() throws {
         try withIsolatedHistory { defaults in
-            Diagnostics.recordTiming(operation: "dictation.delivery", seconds: 0.05, cold: false,
+            Diagnostics.recordTiming(operation: "caption.delivery", seconds: 0.05, cold: false,
                                      runID: "new", outcome: "copied", fallbackReason: "validation-rejected",
                                      modelLoadCount: 0, modelCallCount: 1)
             let timing = try #require(Diagnostics.recentTimings.first)
@@ -226,7 +157,6 @@ import Testing
             #expect(defaults.data(forKey: "saiityRecentRuntimeTimings") != nil)
             Diagnostics.dropRuntimeHistoryCacheForTests()
             #expect(Diagnostics.recentTimings == [timing])
-            #expect(Diagnostics.recentLatestRun == [timing])
         }
     }
 
@@ -234,10 +164,10 @@ import Testing
     func recordedTimingRejectsInvalidDurations() throws {
         try withIsolatedHistory { _ in
             for seconds in [Double.nan, .infinity, -.infinity, -1] {
-                Diagnostics.recordTiming(operation: "dictation.cleanup", seconds: seconds, runID: "new")
+                Diagnostics.recordTiming(operation: "caption.cleanup", seconds: seconds, runID: "new")
             }
             #expect(Diagnostics.recentTimings.isEmpty)
-            Diagnostics.recordTiming(operation: "dictation.cleanup", seconds: 0, runID: "new")
+            Diagnostics.recordTiming(operation: "caption.cleanup", seconds: 0, runID: "new")
             #expect(Diagnostics.recentTimings.count == 1)
         }
     }
@@ -295,53 +225,25 @@ import Testing
     func reportIncludesRuntimeHistory() {
         let date = Date(timeIntervalSinceReferenceDate: 0)
         let report = Diagnostics.runtimeHistoryReport(
-            failures: [.init(date: date, operation: "dictation.translation", reason: "original preserved")],
+            failures: [.init(date: date, operation: "caption.translation", reason: "original preserved")],
             timings: [.init(date: date, operation: "translator.prepare", seconds: 1.25, cold: true)])
             .joined(separator: "\n")
         #expect(report.contains("recent failures:"))
-        #expect(report.contains("dictation.translation: original preserved"))
+        #expect(report.contains("caption.translation: original preserved"))
         #expect(report.contains("translator.prepare: 1.250s · cold"))
         #expect(report.contains("translator.prepare: n=1 p50=1.250s p95=1.250s"))
-        #expect(report.contains("latest dictation run:\n  none"))
         #expect(!report.contains("runID="))
         #expect(!report.contains("outcome="))
         #expect(!report.contains("modelLoadCount="))
-    }
-
-    @Test("synthetic diagnostics export includes correlated run evidence and observed metadata")
-    func reportIncludesCorrelatedRunMetadata() throws {
-        let date = Date(timeIntervalSinceReferenceDate: 0)
-        let runID = "00000000-0000-0000-0000-000000000001"
-        let timings = [
-            DiagnosticsRuntimeTiming(date: date, operation: "dictation.delivery", seconds: 0.05,
-                                     runID: runID, outcome: "copied", fallbackReason: "cleanup-unavailable"),
-            DiagnosticsRuntimeTiming(date: date, operation: "dictation.cleanup", seconds: 99,
-                                     runID: "00000000-0000-0000-0000-000000000002", outcome: "cancelled"),
-            DiagnosticsRuntimeTiming(date: date, operation: "dictation.cleanup", seconds: 1.25, cold: true,
-                                     runID: runID, modelLoadCount: 1, modelCallCount: 0)
-        ]
-        let report = Diagnostics.runtimeHistoryReport(failures: [], timings: timings).joined(separator: "\n")
-        let grouped = try #require(report.components(separatedBy: "latest dictation run:\n").last)
-        #expect(grouped.contains("dictation.delivery: 0.050s"))
-        #expect(grouped.contains("runID=\(runID)"))
-        #expect(grouped.contains("outcome=copied"))
-        #expect(grouped.contains("fallbackReason=cleanup-unavailable"))
-        #expect(grouped.contains("dictation.cleanup: 1.250s · cold"))
-        #expect(grouped.contains("modelLoadCount=1"))
-        #expect(grouped.contains("modelCallCount=0"))
-        #expect(!grouped.contains("99.000s"))
-        #expect(!grouped.contains("outcome=cancelled"))
-        #expect(report.contains("dictation.cleanup: n=1 p50=1.250s p95=1.250s [cold, unspecified]"))
-        #expect(report.contains("dictation.cleanup: n=1 p50=99.000s p95=99.000s [unspecified, cancelled]"))
     }
 
     @Test("diagnostics export accepts only content-free run IDs and controlled metadata codes")
     func reportOmitsUncontrolledRunMetadata() {
         let date = Date(timeIntervalSinceReferenceDate: 0)
         let report = Diagnostics.runtimeHistoryReport(
-            failures: [.init(date: date, operation: "dictation.cleanup",
+            failures: [.init(date: date, operation: "caption.cleanup",
                              reason: "sAiity live translated: PRIVATE_SOURCE")],
-            timings: [.init(date: date, operation: "dictation.delivery", seconds: 0.1,
+            timings: [.init(date: date, operation: "caption.delivery", seconds: 0.1,
                             runID: "PRIVATE_TRANSCRIPT", outcome: "PRIVATE_WINDOW_TITLE",
                             fallbackReason: "PRIVATE_FILENAME", modelLoadCount: -1, modelCallCount: -1)])
             .joined(separator: "\n")
@@ -358,14 +260,14 @@ import Testing
         let date = Date(timeIntervalSinceReferenceDate: 0)
         for outcome in ["inserted", "copied", "copy-failed", "cancelled", "failed"] {
             let report = Diagnostics.runtimeHistoryReport(failures: [], timings: [
-                .init(date: date, operation: "dictation.delivery", seconds: 0, outcome: outcome)
+                .init(date: date, operation: "caption.delivery", seconds: 0, outcome: outcome)
             ]).joined(separator: "\n")
             #expect(report.contains("outcome=\(outcome)"))
             #expect(!report.contains("fallbackReason="))
         }
         for reason in ["cleanup-unavailable", "translation-unavailable", "validation-rejected"] {
             let report = Diagnostics.runtimeHistoryReport(failures: [], timings: [
-                .init(date: date, operation: "dictation.cleanup", seconds: 0, fallbackReason: reason)
+                .init(date: date, operation: "caption.cleanup", seconds: 0, fallbackReason: reason)
             ]).joined(separator: "\n")
             #expect(report.contains("fallbackReason=\(reason)"))
             #expect(!report.contains("outcome="))
@@ -425,10 +327,10 @@ import Testing
     func timingPercentiles() throws {
         try withIsolatedHistory { _ in
             for value in [0.1, 0.2, 0.4, 0.8] {
-                Diagnostics.recordTiming(operation: "dictation.transcription", seconds: value)
+                Diagnostics.recordTiming(operation: "caption.transcription", seconds: value)
             }
 
-            let summary = Diagnostics.recentTimingSummaries.first { $0.operation == "dictation.transcription" }
+            let summary = Diagnostics.recentTimingSummaries.first { $0.operation == "caption.transcription" }
             #expect(summary?.count == 4)
             #expect(summary?.p50 == 0.2)
             #expect(summary?.p95 == 0.8)

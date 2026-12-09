@@ -6,208 +6,6 @@ import CoreGraphics
 import SwiftUI
 import UniformTypeIdentifiers
 
-struct DictationShortcutRecorder: NSViewRepresentable {
-    @Bindable var state: AppState
-    /// Why the last attempt was not used, or nil. Shown under the row.
-    var onMessage: (String?) -> Void = { _ in }
-
-    func makeNSView(context: Context) -> RecorderView {
-        let view = RecorderView()
-        view.chord = state.dictationChord
-        view.onChange = { state.dictationChord = $0 }
-        view.onMessage = onMessage
-        return view
-    }
-
-    func updateNSView(_ view: RecorderView, context: Context) {
-        view.chord = state.dictationChord
-        view.onMessage = onMessage
-        view.refresh()
-    }
-
-    final class RecorderView: NSView {
-        var chord = DictationChord.current
-        var onChange: ((DictationChord) -> Void)?
-        var onMessage: ((String?) -> Void)?
-        /// Injectable so tests do not depend on this Mac's keyboard shortcuts.
-        var systemConflict: (DictationChord) -> String? = { SystemShortcuts.conflict(for: $0) }
-        private var recording = false
-        private var capture = DictationChordCaptureState()
-        private var eventMonitor: Any?
-        private let label = NSTextField(labelWithString: "")
-
-        override init(frame: NSRect) {
-            super.init(frame: frame)
-            label.alignment = .center
-            label.font = .systemFont(ofSize: 13, weight: .medium)
-            label.translatesAutoresizingMaskIntoConstraints = false
-            addSubview(label)
-            NSLayoutConstraint.activate([
-                label.centerXAnchor.constraint(equalTo: centerXAnchor),
-                label.centerYAnchor.constraint(equalTo: centerYAnchor),
-                // Fixed, not a minimum. A `greaterThanOrEqualTo` inside an HStack
-                // with a Spacer expanded to fill the row, so the recorder ran to
-                // ~450 pt to hold five characters of key chord. A control the size
-                // of its content is also a control, not a banner.
-                widthAnchor.constraint(equalToConstant: 150),
-                heightAnchor.constraint(equalToConstant: 26),
-            ])
-            wantsLayer = true
-            layer?.cornerRadius = ShortcutRecorderChrome.cornerRadius
-            refresh()
-        }
-
-        required init?(coder: NSCoder) { fatalError() }
-        override var acceptsFirstResponder: Bool { true }
-
-        override func hitTest(_ point: NSPoint) -> NSView? {
-            super.hitTest(point) == nil ? nil : self
-        }
-
-        override func viewWillMove(toWindow newWindow: NSWindow?) {
-            if newWindow == nil { endRecording() }
-            NotificationCenter.default.removeObserver(self, name: NSWindow.didResignKeyNotification, object: window)
-            if let newWindow {
-                NotificationCenter.default.addObserver(self, selector: #selector(stopRecordingWhenWindowDeactivates(_:)),
-                                                       name: NSWindow.didResignKeyNotification, object: newWindow)
-            }
-            super.viewWillMove(toWindow: newWindow)
-        }
-
-        @objc private func stopRecordingWhenWindowDeactivates(_ notification: Notification) {
-            // Keys were down when the window lost focus: macOS acted on the
-            // chord itself (Spotlight, Finder search) and took the window away.
-            if recording, !capture.captured.isEmpty {
-                onMessage?(String(localized: "macOS used that shortcut for something else. Choose another one."))
-            }
-            endRecording()
-        }
-
-        func refresh() {
-            let assigned = chord.displayString
-            let text = ShortcutRecorderChrome.label(
-                assigned: assigned.isEmpty ? nil : assigned,
-                recording: recording)
-            label.stringValue = recording
-                ? (capture.captured.isEmpty
-                    ? String(localized: "Press the full chord, then release…")
-                    : DictationChord(keyCodes: capture.captured).displayString)
-                : text.text
-            label.textColor = text.isInvitation
-                ? NSColor.controlAccentColor
-                : NSColor.labelColor
-            layer?.backgroundColor = ShortcutRecorderChrome.fill(
-                recording: recording, assigned: !assigned.isEmpty)
-            layer?.borderWidth = ShortcutRecorderChrome.borderWidth(recording: recording)
-            layer?.borderColor = ShortcutRecorderChrome.border(
-                recording: recording, assigned: !assigned.isEmpty)
-        }
-
-        override func mouseDown(with event: NSEvent) {
-            beginRecording()
-        }
-
-        private func beginRecording() {
-            guard !recording, let window, window.makeFirstResponder(self) else { return }
-            recording = true
-            capture.reset()
-            onMessage?(nil)
-            HotKeyCenter.shared.setSuspended(true)
-            eventMonitor = Shortcut.monitorEvents(in: self)
-            NotificationCenter.default.post(name: .saiityDictationShortcutRecordingChanged,
-                                            object: true)
-            refresh()
-        }
-
-        private func endRecording() {
-            guard recording else { return }
-            recording = false
-            capture.reset()
-            if let eventMonitor { NSEvent.removeMonitor(eventMonitor) }
-            eventMonitor = nil
-            HotKeyCenter.shared.setSuspended(false)
-            NotificationCenter.default.post(name: .saiityDictationShortcutRecordingChanged,
-                                            object: false)
-            refresh()
-        }
-
-        override func isAccessibilityElement() -> Bool { true }
-        override func accessibilityRole() -> NSAccessibility.Role? { .button }
-        override func accessibilityLabel() -> String? { String(localized: "Dictation shortcut") }
-        override func accessibilityValue() -> Any? {
-            recording ? String(localized: "Press the full chord, then release…") : chord.displayString
-        }
-        override func accessibilityHelp() -> String? {
-            String(localized: "Press to record a new dictation shortcut. Press Escape to cancel.")
-        }
-        override func accessibilityPerformPress() -> Bool {
-            beginRecording()
-            return recording
-        }
-
-        override var focusRingMaskBounds: NSRect { bounds }
-        override func drawFocusRingMask() {
-            NSBezierPath(roundedRect: bounds, xRadius: 6, yRadius: 6).fill()
-        }
-
-        override func performKeyEquivalent(with event: NSEvent) -> Bool {
-            guard recording, window?.firstResponder === self else { return false }
-            keyDown(with: event)
-            return true
-        }
-
-        override func flagsChanged(with event: NSEvent) {
-            guard recording else { super.flagsChanged(with: event); return }
-            let key = UInt16(event.keyCode)
-            let isDown = DictationChord.modifierIsDown(key, flags: event.modifierFlags)
-            commitIfReady(capture.handle(.flagsChanged(key, isDown: isDown)))
-        }
-
-        override func keyDown(with event: NSEvent) {
-            if !recording, event.keyCode == UInt16(kVK_Space) || event.keyCode == UInt16(kVK_Return) {
-                beginRecording()
-                return
-            }
-            guard recording else { super.keyDown(with: event); return }
-            if event.keyCode == UInt16(kVK_Escape) {
-                endRecording()
-                return
-            }
-            _ = capture.handle(.keyDown(UInt16(event.keyCode)))
-            refresh()
-        }
-
-        override func keyUp(with event: NSEvent) {
-            guard recording else { super.keyUp(with: event); return }
-            commitIfReady(capture.handle(.keyUp(UInt16(event.keyCode))))
-        }
-
-        private func commitIfReady(_ chord: DictationChord?) {
-            guard let chord else {
-                if capture.lastRejected != nil {
-                    onMessage?(String(localized: "Use two modifier keys, such as ⌃⌥, or a modifier with another key."))
-                }
-                refresh()
-                return
-            }
-            if let use = systemConflict(chord) {
-                onMessage?(String(localized: "macOS already uses \(chord.displayString) for \(use). Choose another shortcut."))
-                refresh()
-                return
-            }
-            onMessage?(nil)
-            self.chord = chord
-            onChange?(chord)
-            endRecording()
-        }
-
-        override func resignFirstResponder() -> Bool {
-            endRecording()
-            return true
-        }
-    }
-}
-
 struct BubbleSurfaceControls: View {
     @Binding var style: CaptionStyle
     var includePositioning = false
@@ -359,8 +157,8 @@ struct ShortcutRecorder: NSViewRepresentable {
             NSLayoutConstraint.activate([
                 label.centerXAnchor.constraint(equalTo: centerXAnchor),
                 label.centerYAnchor.constraint(equalTo: centerYAnchor),
-                // See the note on the dictation recorder: fixed, so the control is
-                // the size of a key chord rather than the width of the pane.
+                // Fixed, not a minimum, so the control is the size of a key
+                // chord rather than the width of the pane.
                 widthAnchor.constraint(equalToConstant: 130),
                 heightAnchor.constraint(equalToConstant: 28),
             ])
@@ -412,7 +210,6 @@ struct ShortcutRecorder: NSViewRepresentable {
             recording = true
             HotKeyCenter.shared.setSuspended(true)
             eventMonitor = Shortcut.monitorEvents(in: self)
-            NotificationCenter.default.post(name: .saiityDictationShortcutRecordingChanged, object: true)
             refresh()
         }
 
@@ -422,7 +219,6 @@ struct ShortcutRecorder: NSViewRepresentable {
             if let eventMonitor { NSEvent.removeMonitor(eventMonitor) }
             eventMonitor = nil
             HotKeyCenter.shared.setSuspended(false)
-            NotificationCenter.default.post(name: .saiityDictationShortcutRecordingChanged, object: false)
             refresh()
         }
 
@@ -708,10 +504,6 @@ struct TranscriptsView: View {
                 onSummarize: { startSummary(s) },
                 onCancel: { Task { await summarizer.cancelAndWait() } },
                 onRemove: { removeSummary(s) },
-                onShowDictation: {
-                    state.transcriptToOpen = nil
-                    NotificationCenter.default.post(name: .saiitySelectSettingsPane, object: SettingsPane.dictation.rawValue)
-                },
                 onSummarizeWithLanguage: { startSummary(s, outputLanguage: $0) },
                 initialSegmentIndex: state.transcriptSegmentToReveal)
         }
@@ -982,7 +774,6 @@ struct TranscriptViewerSheet: View {
     let onSummarize: () -> Void
     let onCancel: () -> Void
     let onRemove: () -> Void
-    let onShowDictation: () -> Void
     var onSummarizeWithLanguage: ((String?) -> Void)? = nil
     var initialSegmentIndex: Int? = nil
     @State private var segments: [Segment] = []
@@ -1071,8 +862,6 @@ struct TranscriptViewerSheet: View {
                     if !modelAvailable {
                         Text(String(localized: TranscriptSummarizer.modelRequiredMessage))
                             .font(.caption).foregroundStyle(.secondary)
-                        Button("Open Dictation Settings", action: onShowDictation)
-                            .buttonStyle(.bordered)
                     }
                     if let p = summaryProgress {
                         TranscriptProgressRow(

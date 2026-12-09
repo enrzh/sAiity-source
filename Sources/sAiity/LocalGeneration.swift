@@ -6,7 +6,6 @@ import SaiityLLM
 /// `outputTokens` because its output is short and must not grow with the meeting.
 enum LocalGeneration {
     @TaskLocal static var deadline: ContinuousClock.Instant?
-    @TaskLocal static var dictationRunID: String?
     @TaskLocal static var timingObserver: (@MainActor @Sendable (DiagnosticsRuntimeTiming) -> Void)?
 
     static func checkDeadline() throws {
@@ -18,10 +17,9 @@ enum LocalGeneration {
                              onTiming: (@MainActor (DiagnosticsRuntimeTiming) -> Void)? = nil) async throws -> T {
         try checkDeadline()
         let started = ContinuousClock.now
-        let runID = dictationRunID
         let record: @MainActor () -> Void = {
             let timing = DiagnosticsRuntimeTiming(date: Date(), operation: "model.load",
-                seconds: seconds(started.duration(to: .now)), cold: true, runID: runID, modelLoadCount: 1)
+                seconds: seconds(started.duration(to: .now)), cold: true, modelLoadCount: 1)
             if let onTiming { onTiming(timing) }
             else {
                 Diagnostics.recordTiming(operation: timing.operation, seconds: timing.seconds, cold: timing.cold,

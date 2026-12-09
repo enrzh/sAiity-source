@@ -2151,33 +2151,13 @@
         }
       }
     },
-    "Keep recognized names and technical terms spelled correctly. Shared with captions and dictation.": {
+    "Keep recognized names and technical terms spelled correctly.": {
       "extractionState": "manual",
       "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Erkannte Namen und Fachbegriffe behalten ihre Schreibweise. Für Untertitel und Diktat gemeinsam."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Préservez l’orthographe des noms et termes reconnus. Partagé entre les sous-titres et la dictée."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mantén la ortografía de nombres y términos reconocidos. Compartido entre subtítulos y dictado."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "認識された名前と専門用語の表記を保持します。字幕と音声入力で共通です。"
-          }
-        }
+        "de": { "stringUnit": { "state": "translated", "value": "Erkannte Namen und Fachbegriffe behalten ihre Schreibweise." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Préservez l’orthographe des noms et termes reconnus." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Mantén la ortografía de nombres y términos reconocidos." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "認識された名前と専門用語の表記を保持します。" } }
       }
     },
     "Only phrases you add are replaced. Up to 50 names and 50 corrections, 64 characters per field. Nothing is learned automatically.": {
@@ -8789,33 +8769,13 @@
         }
       }
     },
-    "Stop captions or dictation before clearing this model's files.": {
+    "Stop captions before clearing this model's files.": {
       "extractionState": "manual",
       "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stoppen Sie die Untertitel oder Diktat, bevor Sie die Dateien dieses Modells löschen."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Detén los subtítulos o el dictado antes de borrar los archivos de este modelo."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Arrêtez les sous-titres ou la dictée avant de supprimer les fichiers de ce modèle."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "このモデルのファイルを削除する前に、字幕または音声入力を停止してください。"
-          }
-        }
+        "de": { "stringUnit": { "state": "translated", "value": "Stoppen Sie die Untertitel, bevor Sie die Dateien dieses Modells löschen." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Arrêtez les sous-titres avant de supprimer les fichiers de ce modèle." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Detén los subtítulos antes de borrar los archivos de este modelo." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "このモデルのファイルを削除する前に、字幕を停止してください。" } }
       }
     },
     "Some interrupted downloads could not be cleared.": {
@@ -24763,13 +24723,13 @@
         "ja": { "stringUnit": { "state": "translated", "value": "Syllivraへようこそ" } }
       }
     },
-    "Dictation and live captions that run entirely on your Mac.": {
+    "Live captions that run entirely on your Mac.": {
       "extractionState": "manual",
       "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Diktat und Live-Untertitel, die vollständig auf deinem Mac laufen." } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Dictée et sous-titres en direct, entièrement sur votre Mac." } },
-        "es": { "stringUnit": { "state": "translated", "value": "Dictado y subtítulos en directo que funcionan por completo en tu Mac." } },
-        "ja": { "stringUnit": { "state": "translated", "value": "完全にMac上で動作する音声入力とライブ字幕。" } }
+        "de": { "stringUnit": { "state": "translated", "value": "Live-Untertitel, die vollständig auf deinem Mac laufen." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Sous-titres en direct, entièrement sur votre Mac." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Subtítulos en directo que funcionan por completo en tu Mac." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "完全にMac上で動作するライブ字幕。" } }
       }
     },
     "Allow access": {
@@ -24826,13 +24786,13 @@
         "ja": { "stringUnit": { "state": "translated", "value": "画面収録とシステムオーディオ録音" } }
       }
     },
-    "Hears you while you hold the dictation shortcut.": {
+    "Adds your voice to the captions when Include my microphone is on.": {
       "extractionState": "manual",
       "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Hört dich, solange du das Diktat-Tastenkürzel hältst." } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Vous entend tant que vous maintenez le raccourci de dictée." } },
-        "es": { "stringUnit": { "state": "translated", "value": "Te escucha mientras mantienes el atajo de dictado." } },
-        "ja": { "stringUnit": { "state": "translated", "value": "音声入力ショートカットを押している間、あなたの声を聞き取ります。" } }
+        "de": { "stringUnit": { "state": "translated", "value": "Fügt deine Stimme zu den Untertiteln hinzu, wenn „Mein Mikrofon einbeziehen“ aktiv ist." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Ajoute votre voix aux sous-titres lorsque « Inclure mon microphone » est activé." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Añade tu voz a los subtítulos cuando «Incluir mi micrófono» está activado." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "「自分のマイクも含める」がオンのとき、あなたの声を字幕に加えます。" } }
       }
     },
     "Types the dictated text into the app you are using.": {
@@ -25087,13 +25047,13 @@
         "ja": { "stringUnit": { "state": "translated", "value": "詳細" } }
       }
     },
-    "Used by captions and dictation.": {
+    "Used by captions.": {
       "extractionState": "manual",
       "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Wird für Untertitel und Diktat verwendet." } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Utilisé par les sous-titres et la dictée." } },
-        "es": { "stringUnit": { "state": "translated", "value": "Lo usan los subtítulos y el dictado." } },
-        "ja": { "stringUnit": { "state": "translated", "value": "字幕と音声入力で使われます。" } }
+        "de": { "stringUnit": { "state": "translated", "value": "Wird für Untertitel verwendet." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Utilisé par les sous-titres." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Lo usan los subtítulos." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "字幕で使われます。" } }
       }
     },
     "Delete %@?": {

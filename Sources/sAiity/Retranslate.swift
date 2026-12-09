@@ -15,10 +15,8 @@ import Foundation
 ///   next to a live session is how a 16 GB Mac gets pushed into swap, and the
 ///   live session has first claim on the models.
 /// - **Every native call goes through the shared inference gate.** This work
-///   loads and decodes the same model the live path and dictation's own
-///   translation use, and those run whether or not captions are on. Running it
-///   outside the gate was how a re-translation and a dictation press ended up
-///   decoding on one Metal runtime at once.
+///   loads and decodes the same model the live path uses, and two decodes must
+///   never run on one Metal runtime at once.
 /// - **It writes through a temporary file and replaces atomically.** A crash or
 ///   a quit mid-run leaves the original transcript exactly as it was, rather
 ///   than half-rewritten.

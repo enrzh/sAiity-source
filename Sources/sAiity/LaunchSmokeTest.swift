@@ -280,29 +280,23 @@ final class LaunchSmokeTest {
     /// model downloads, clipboard writes or permanent settings changes.
     private func exerciseUserSurfaces() {
         let defaults = UserDefaults.standard
-        let keys = [CaptionStyle.key, CaptionStyle.dictationKey, "captionFrame",
-                    "captionUserWidth", "dictationToastFrame", "onboardingResumeStep"]
+        let keys = [CaptionStyle.key, "captionFrame",
+                    "captionUserWidth", "onboardingResumeStep"]
         let saved = keys.map { ($0, defaults.object(forKey: $0)) }
         let captionStyle = CaptionStyle.current
-        let dictationStyle = CaptionStyle.currentDictation
         defer {
             CaptionStyle.current = captionStyle
-            CaptionStyle.currentDictation = dictationStyle
             for (key, value) in saved {
                 if let value { defaults.set(value, forKey: key) }
                 else { defaults.removeObject(forKey: key) }
             }
         }
         let caption = OverlayWindow()
-        let dictation = DictationToastWindow(contentRect: .zero, styleMask: [.borderless],
-                                            backing: .buffered, defer: false)
         caption.isReleasedWhenClosed = false
-        dictation.isReleasedWhenClosed = false
         for preset in BubbleStylePreset.allCases {
-            var style = preset.applying(to: captionStyle, context: .captions)
+            var style = preset.applying(to: captionStyle)
             style.hidden = false
             CaptionStyle.current = style
-            CaptionStyle.currentDictation = preset.applying(to: dictationStyle, context: .dictation)
             _ = runOneTurn()
             caption.applyStyle(style)
             caption.show(text: "First caption.", isFinal: true, sentenceID: 1)
@@ -315,38 +309,12 @@ final class LaunchSmokeTest {
             caption.show(text: "Captions continue after Clear.", isFinal: true, sentenceID: 3)
             record("caption clear \(preset.rawValue)", caption.isVisible,
                    detail: "clear followed by new content kept the bubble visible")
-
-            dictation.show(phase: .dictating)
-            let compact = dictation.frame.size
-            dictation.updateWaveform(Array(repeating: 0.7, count: 28))
-            dictation.show(resultText: String(repeating: "Dictation result. ", count: 30), autoDismissAfter: nil)
-            dictation.contentView?.layoutSubtreeIfNeeded()
-            record("dictation result \(preset.rawValue)", dictation.isVisible && dictation.frame.height >= compact.height,
-                   detail: "waveform changed to a long result")
-            dictation.show(phase: .dictating)
-            record("dictation reset \(preset.rawValue)", dictation.frame.size == compact,
-                   detail: "next recording restored the compact bubble")
-            var retries = 0
-            dictation.onRetryCopy = { retries += 1 }
-            dictation.show(resultText: "Retained copy failure result.", autoDismissAfter: nil, retryCopy: true)
-            dictation.performResetButtonAction()
-            record("dictation copy recovery \(preset.rawValue)", dictation.isVisible && retries == 1,
-                   detail: "retained result's native action invoked Retry Copy")
-            var originals = 0
-            dictation.onCopyOriginal = { originals += 1; return true }
-            dictation.show(resultText: "Processed result.", autoDismissAfter: nil, canCopyOriginal: true)
-            dictation.performCopyOriginalButtonAction()
-            record("dictation original copy \(preset.rawValue)", dictation.isVisible && originals == 1,
-                   detail: "native Copy Original action invoked without clipboard writes")
         }
         caption.clear()
-        dictation.dismiss()
         caption.close()
-        dictation.close()
 
-        for useCase in OnboardingModel.UseCase.allCases {
+        do {
             let model = OnboardingModel(state: SettingsWindowController.state)
-            model.useCase = useCase
             model.step = .finish
             model.trialText = "A trial result stays here without replacing your clipboard."
             let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 640, height: 600),
@@ -355,7 +323,7 @@ final class LaunchSmokeTest {
             window.contentViewController = NSHostingController(rootView: OnboardingView(model: model, onFinish: {}))
             window.orderFront(nil)
             window.contentView?.layoutSubtreeIfNeeded()
-            record("setup trial \(useCase.rawValue)", window.isVisible && window.contentView?.subviews.isEmpty == false,
+            record("setup trial captions", window.isVisible && window.contentView?.subviews.isEmpty == false,
                    detail: "native setup result and trial controls laid out")
             window.close()
         }

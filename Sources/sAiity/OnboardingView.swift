@@ -12,34 +12,8 @@ import SwiftUI
 final class OnboardingModel {
     var step: OnboardingStep = .setup
     var screenRecordingGranted = false
-    var inputMonitoringGranted = false
     var checkingPermission = false
     var askedOnce = false
-
-    enum UseCase: String, CaseIterable {
-        case captions, dictation, both
-
-        var title: String {
-            switch self {
-            case .captions: return String(localized: "Captions")
-            case .dictation: return String(localized: "Dictation")
-            case .both: return String(localized: "Captions + Dictation")
-            }
-        }
-
-        var detail: String {
-            switch self {
-            case .captions: return String(localized: "Subtitles for anything your Mac plays, optionally translated.")
-            case .dictation: return String(localized: "Hold a shortcut and speak; the text appears where you type.")
-            case .both: return String(localized: "Dictation and captions share one speech model.")
-            }
-        }
-
-        var includesCaptions: Bool { self == .captions || self == .both }
-        var includesDictation: Bool { self == .dictation || self == .both }
-    }
-
-    var useCase: UseCase = .both
 
     /// What the user says they need, which decides what gets downloaded.
     enum Purpose: String, CaseIterable {
@@ -72,20 +46,9 @@ final class OnboardingModel {
 
     var purpose: Purpose = .anyLanguage
     var wantsAutoUpdates: Bool
-    var trial: UseCase?
     var trialBusy = false
-    var trialRecording = false
     var trialStatus = ""
     var trialText = ""
-    var trialPermissionPane: String?
-    var trialInputHealth: DictationInputHealth?
-    var trialMicrophoneName: String?
-
-    func openTrial(_ kind: UseCase) {
-        guard !trialBusy else { return }
-        step = .finish
-        trial = kind
-    }
 
     /// Which way the last step change went, so the transition can match it.
     var goingBack = false
@@ -108,21 +71,11 @@ final class OnboardingModel {
         }
     }
 
-    var needsScreenRecording: Bool { useCase.includesCaptions }
-    var needsInputMonitoring: Bool { useCase.includesDictation }
-    var permissionGranted: Bool {
-        (!needsScreenRecording || screenRecordingGranted)
-            && (!needsInputMonitoring || inputMonitoringGranted)
-    }
+    var permissionGranted: Bool { screenRecordingGranted }
 
     func refreshPermission() async {
         checkingPermission = true
-        screenRecordingGranted = needsScreenRecording
-            ? await ScreenRecordingPermission.probe()
-            : true
-        inputMonitoringGranted = needsInputMonitoring
-            ? InputMonitoringPermission.preflight
-            : true
+        screenRecordingGranted = await ScreenRecordingPermission.probe()
         checkingPermission = false
     }
 
@@ -131,7 +84,6 @@ final class OnboardingModel {
     func apply() {
         ASREngine.selected = purpose.engine
         state.engine = purpose.engine
-        state.dictationEnabled = useCase.includesDictation
     }
 
     /// The asset onboarding offers to download: the engine's currently-selected
@@ -159,8 +111,6 @@ struct OnboardingView: View {
     @Bindable var model: OnboardingModel
     let onFinish: () -> Void
     @State private var permissions = PermissionMonitor()
-    @State private var tryText = ""
-    @FocusState private var tryFieldFocused: Bool
 
     var body: some View {
         VStack(spacing: 0) {
@@ -208,25 +158,8 @@ struct OnboardingView: View {
     private var setup: some View {
         VStack(spacing: 0) {
             header("Welcome to Syllivra",
-                   "Dictation and live captions that run entirely on your Mac.")
+                   "Live captions that run entirely on your Mac.")
             Form {
-                Section {
-                    Picker("Use Syllivra for", selection: $model.useCase) {
-                        ForEach(OnboardingModel.UseCase.allCases, id: \.self) { useCase in
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(verbatim: useCase.title)
-                                Text(verbatim: useCase.detail)
-                                    .font(.callout)
-                                    .foregroundStyle(.secondary)
-                            }
-                            .tag(useCase)
-                        }
-                    }
-                    .pickerStyle(.radioGroup)
-                    .labelsHidden()
-                } header: {
-                    Text("Use Syllivra for")
-                }
                 Section {
                     ForEach(model.assetsToOffer) { asset in
                         let status = model.state.assets.first { $0.asset.id == asset.id }
@@ -259,10 +192,7 @@ struct OnboardingView: View {
     }
 
     private var neededPermissions: [AppPermission] {
-        AppPermission.allCases.filter {
-            ($0.feature == .dictation && model.useCase.includesDictation)
-                || ($0.feature == .captions && model.useCase.includesCaptions)
-        }
+        AppPermission.requiredForCaptions
     }
 
     private var permissionsGranted: Bool {
@@ -289,68 +219,36 @@ struct OnboardingView: View {
         }
         .onChange(of: permissionsGranted) { _, granted in
             model.screenRecordingGranted = permissions.status(.screenRecording) == .granted
-            model.inputMonitoringGranted = permissions.status(.inputMonitoring) == .granted
             guard granted, model.step == .permission else { return }
             NSApp.activate()
         }
     }
-
-    private var dictationShortcut: String { model.state.dictationChord.displayString }
 
     private var finish: some View {
         VStack(spacing: 0) {
             header("Try it",
                    "A quick check before you start.")
             Form {
-                if model.useCase.includesDictation {
-                    Section {
-                        Text("Click in the box, hold \(dictationShortcut), say a sentence, then let go.")
-                        TextEditor(text: $tryText)
-                            .font(.body)
-                            .frame(minHeight: 80)
-                            .focused($tryFieldFocused)
-                            .accessibilityLabel(Text("Try dictation here"))
-                        LabeledContent {
-                            Button(model.trial == .dictation && model.trialRecording
-                                   ? String(localized: "Stop & Transcribe")
-                                   : String(localized: "Test Without Shortcut")) {
-                                Task { await (NSApp.delegate as? AppDelegate)?.tryOnboarding(.dictation, model: model) }
-                            }
-                            .disabled(model.trialBusy && !(model.trial == .dictation && model.trialRecording))
-                        } label: {
-                            Text("Microphone check")
-                            Text("Records one sentence and shows the result here, without the shortcut.")
+                Section {
+                    LabeledContent {
+                        Button(model.trialBusy
+                               ? String(localized: "Stop Captions")
+                               : String(localized: "Try Captions")) {
+                            Task { await (NSApp.delegate as? AppDelegate)?.tryOnboarding(model: model) }
                         }
-                        if model.trial == .dictation {
-                            trialFeedback
+                    } label: {
+                        Text("Play a video with speech, then start captions.")
+                        if let shortcut = HotKeyCenter.shortcut(for: .toggleCaptions)?.displayString {
+                            Text("Later, start them from the menu bar or with \(shortcut).")
+                        } else {
+                            Text("Later, start them from the menu bar.")
                         }
-                    } header: {
-                        Text("Dictation")
                     }
-                }
-                if model.useCase.includesCaptions {
-                    Section {
-                        LabeledContent {
-                            Button(model.trial == .captions && model.trialBusy
-                                   ? String(localized: "Stop Captions")
-                                   : String(localized: "Try Captions")) {
-                                Task { await (NSApp.delegate as? AppDelegate)?.tryOnboarding(.captions, model: model) }
-                            }
-                            .disabled(model.trialBusy && model.trial != .captions)
-                        } label: {
-                            Text("Play a video with speech, then start captions.")
-                            if let shortcut = HotKeyCenter.shortcut(for: .toggleCaptions)?.displayString {
-                                Text("Later, start them from the menu bar or with \(shortcut).")
-                            } else {
-                                Text("Later, start them from the menu bar.")
-                            }
-                        }
-                        if model.trial == .captions, !model.trialStatus.isEmpty {
-                            Text(model.trialStatus).foregroundStyle(.secondary)
-                        }
-                    } header: {
-                        Text("Captions")
+                    if !model.trialStatus.isEmpty {
+                        Text(model.trialStatus).foregroundStyle(.secondary)
                     }
+                } header: {
+                    Text("Captions")
                 }
                 Section {
                     Toggle(isOn: $model.wantsAutoUpdates) {
@@ -360,38 +258,6 @@ struct OnboardingView: View {
                 }
             }
             .formStyle(.grouped)
-        }
-        .onAppear { tryFieldFocused = model.useCase.includesDictation }
-    }
-
-    @ViewBuilder
-    private var trialFeedback: some View {
-        if !model.trialStatus.isEmpty {
-            Text(model.trialStatus)
-                .foregroundStyle(.secondary)
-                .accessibilityAddTraits(.updatesFrequently)
-        }
-        if model.trialRecording || model.trialInputHealth != nil {
-            LabeledContent {
-                EmptyView()
-            } label: {
-                Text(verbatim: model.trialMicrophoneName ?? String(localized: "Microphone name unavailable"))
-                Text(verbatim: model.trialInputHealth?.trialHint
-                     ?? String(localized: "Speak a short sentence to check this microphone."))
-            }
-        }
-        if !model.trialText.isEmpty {
-            Text(model.trialText)
-                .textSelection(.enabled)
-        }
-        if !model.trialBusy, let pane = model.trialPermissionPane {
-            LabeledContent("Permission") {
-                Button("Open Settings…") {
-                    if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(pane)") {
-                        NSWorkspace.shared.open(url)
-                    }
-                }
-            }
         }
     }
 
@@ -457,17 +323,15 @@ final class OnboardingWindowController: NSObject, NSWindowDelegate {
     private var window: NSWindow?
     private var model: OnboardingModel?
 
-    func show(state: AppState, initialStep: OnboardingStep? = nil, trial: OnboardingModel.UseCase? = nil) {
+    func show(state: AppState, initialStep: OnboardingStep? = nil) {
         if let w = window {
             if let initialStep, model?.trialBusy != true { model?.step = initialStep }
-            if let trial { model?.openTrial(trial) }
             NSApp.activate()
             w.makeKeyAndOrderFront(nil)
             return
         }
         let model = OnboardingModel(state: state)
         if let initialStep { model.step = initialStep }
-        if let trial { model.openTrial(trial) }
         self.model = model
         let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 620, height: 640),
                          styleMask: [.titled, .closable],

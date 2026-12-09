@@ -1,16 +1,13 @@
 import AVFoundation
 import AppKit
-import ApplicationServices
 import CoreGraphics
 
 /// The macOS permissions Syllivra can need, described once.
 ///
-/// Setup, General settings and the dictation messages each used to carry their
-/// own copy of these checks, with different wording and different buttons. One
-/// of them never asked for the microphone at all, which is how a press of the
-/// dictation shortcut could do nothing without saying why.
+/// Setup, General settings and Captions each used to carry their own copy of
+/// these checks, with different wording and different buttons.
 enum AppPermission: String, CaseIterable, Identifiable, Sendable {
-    case microphone, accessibility, inputMonitoring, screenRecording
+    case microphone, screenRecording
 
     var id: String { rawValue }
 
@@ -18,8 +15,6 @@ enum AppPermission: String, CaseIterable, Identifiable, Sendable {
     var title: String {
         switch self {
         case .microphone: String(localized: "Microphone")
-        case .accessibility: String(localized: "Accessibility")
-        case .inputMonitoring: String(localized: "Input Monitoring")
         case .screenRecording: String(localized: "Screen & System Audio Recording")
         }
     }
@@ -27,23 +22,14 @@ enum AppPermission: String, CaseIterable, Identifiable, Sendable {
     /// What Syllivra does with it, in one short sentence.
     var purpose: String {
         switch self {
-        case .microphone: String(localized: "Hears you while you hold the dictation shortcut.")
-        case .accessibility: String(localized: "Types the dictated text into the app you are using.")
-        case .inputMonitoring: String(localized: "Notices the dictation shortcut in every app.")
+        case .microphone: String(localized: "Adds your voice to the captions when Include my microphone is on.")
         case .screenRecording: String(localized: "Hears what your Mac plays, for captions. Nothing is recorded.")
         }
     }
 
-    /// Which feature it belongs to, so a captions-only user is not asked for
-    /// dictation permissions and the other way round.
-    var feature: Feature {
-        switch self {
-        case .microphone, .accessibility, .inputMonitoring: .dictation
-        case .screenRecording: .captions
-        }
-    }
-
-    enum Feature: Sendable { case dictation, captions }
+    /// Captions cannot run without these. The microphone is optional: it is
+    /// only opened when "Include my microphone" is on.
+    static let requiredForCaptions: [AppPermission] = [.screenRecording]
 
     enum Status: Equatable, Sendable {
         case granted
@@ -62,10 +48,6 @@ enum AppPermission: String, CaseIterable, Identifiable, Sendable {
             case .notDetermined: .notAsked
             default: .off
             }
-        case .accessibility:
-            AXIsProcessTrusted() ? .granted : .off
-        case .inputMonitoring:
-            CGPreflightListenEventAccess() ? .granted : .off
         case .screenRecording:
             CGPreflightScreenCaptureAccess() ? .granted : .off
         }
@@ -95,11 +77,6 @@ enum AppPermission: String, CaseIterable, Identifiable, Sendable {
         defaults.set(true, forKey: askedKey)
         let granted: Bool
         switch self {
-        case .accessibility:
-            let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: !askedBefore] as CFDictionary
-            granted = AXIsProcessTrustedWithOptions(options)
-        case .inputMonitoring:
-            granted = CGRequestListenEventAccess()
         case .screenRecording:
             granted = CGRequestScreenCaptureAccess()
         case .microphone:
@@ -111,8 +88,6 @@ enum AppPermission: String, CaseIterable, Identifiable, Sendable {
     var settingsURL: URL? {
         let pane = switch self {
         case .microphone: "Privacy_Microphone"
-        case .accessibility: "Privacy_Accessibility"
-        case .inputMonitoring: "Privacy_ListenEvent"
         case .screenRecording: "Privacy_ScreenCapture"
         }
         return URL(string: "x-apple.systempreferences:com.apple.preference.security?\(pane)")

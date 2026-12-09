@@ -78,7 +78,7 @@ struct Qwen3ASRProbeTests {
           .enabled(if: Qwen3ASRProbeTests.enabled), .timeLimit(.minutes(40)))
     func probe() async throws {
         let dir = try #require(Qwen3ASRProbeTests.fixtureDir, "SAIITY_QWEN_PROBE_DIR is not set")
-        let manifest = try DictationBenchmarkManifest.load(from: dir)
+        let manifest = try CaptionBenchmarkManifest.load(from: dir)
         let urls = try FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)
             .filter { $0.pathExtension.lowercased() == "wav" }
             .sorted { $0.lastPathComponent < $1.lastPathComponent }
@@ -130,7 +130,7 @@ struct Qwen3ASRProbeTests {
             print("PROBE     segments=\(segments.count) finals=\(finals.count) partials=\(sawPartial) appendOnly=\(appendOnly)")
             print("PROBE     text: \(text)")
             if let expected = manifest[url.lastPathComponent]?.expectedText {
-                let wer = DictationBenchmarkScorer.wordErrorRate(reference: expected, hypothesis: text)
+                let wer = CaptionBenchmarkScorer.wordErrorRate(reference: expected, hypothesis: text)
                 print(String(format: "PROBE     WER=%.3f", wer))
             }
             // The thing this probe exists for.
@@ -149,7 +149,7 @@ struct Qwen3ASRProbeTests {
           .enabled(if: Qwen3ASRProbeTests.enabled), .timeLimit(.minutes(40)))
     func partialProbe() async throws {
         let dir = try #require(Qwen3ASRProbeTests.fixtureDir, "SAIITY_QWEN_PROBE_DIR is not set")
-        let manifest = try DictationBenchmarkManifest.load(from: dir)
+        let manifest = try CaptionBenchmarkManifest.load(from: dir)
         let urls = try FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)
             .filter { $0.pathExtension.lowercased() == "wav" }
             .sorted { $0.lastPathComponent < $1.lastPathComponent }
@@ -227,7 +227,7 @@ struct Qwen3ASRProbeTests {
             print("PARTIAL     kept: \(kept)")
             print("PARTIAL     text: \(text)")
             if let expected = manifest[url.lastPathComponent]?.expectedText {
-                let wer = DictationBenchmarkScorer.wordErrorRate(reference: expected, hypothesis: text)
+                let wer = CaptionBenchmarkScorer.wordErrorRate(reference: expected, hypothesis: text)
                 print(String(format: "PARTIAL     WER=%.3f", wer))
             }
             for segment in partials {

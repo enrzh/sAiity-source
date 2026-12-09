@@ -3,8 +3,6 @@ import Foundation
 
 extension Notification.Name {
     static let saiityCaptionStyleChanged = Notification.Name("sAiityCaptionStyleChanged")
-    static let saiityDictationStyleChanged = Notification.Name("sAiityDictationStyleChanged")
-    static let saiityDictationPreview = Notification.Name("sAiityDictationPreview")
     static let saiityCaptionPreview = Notification.Name("sAiityCaptionPreview")
 }
 
@@ -32,8 +30,6 @@ struct TextStyle: Equatable, Codable, Sendable {
                                     opacity: 1.0, volatileOpacity: 0.72, maxLines: 4)
     static let translation = TextStyle(fontSize: 26, weight: 0.0, colorHex: "9FE8FF",
                                        opacity: 1.0, volatileOpacity: 1.0, maxLines: 4)
-    static let dictation = TextStyle(fontSize: 14, weight: 0.3, colorHex: "FFFFFF",
-                                     opacity: 1.0, volatileOpacity: 1.0, maxLines: 4)
 
     var color: NSColor { CaptionStyle.color(fromHex: colorHex) ?? .white }
     var font: NSFont { .systemFont(ofSize: fontSize, weight: .init(weight)) }
@@ -157,8 +153,6 @@ struct CaptionStyle: Equatable, Codable, Sendable {
     var screenMargin: Double = 24
     /// Maximum height of the bubble's scrollable subtitle history, in points.
     var maxHeight: Double = 260
-    /// Width of the press-to-talk result bubble, in points.
-    var dictationWidth: Double = 224
     /// When false, the subtitle bubble keeps the width chosen by dragging an edge.
     var autoResize: Bool = true
 
@@ -169,7 +163,7 @@ struct CaptionStyle: Equatable, Codable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case original, translation, lineGap, cornerRadius, glassStyle, tintHex
-        case widthFraction, screenMargin, maxHeight, dictationWidth, autoResize, showTranslation, hidden
+        case widthFraction, screenMargin, maxHeight, autoResize, showTranslation, hidden
     }
 
     init() {
@@ -182,7 +176,6 @@ struct CaptionStyle: Equatable, Codable, Sendable {
         widthFraction = 0.62
         screenMargin = 24
         maxHeight = 260
-        dictationWidth = 224
         autoResize = true
         showTranslation = true
         hidden = false
@@ -201,7 +194,6 @@ struct CaptionStyle: Equatable, Codable, Sendable {
         widthFraction = try c.decodeIfPresent(Double.self, forKey: .widthFraction) ?? 0.62
         screenMargin = try c.decodeIfPresent(Double.self, forKey: .screenMargin) ?? 24
         maxHeight = try c.decodeIfPresent(Double.self, forKey: .maxHeight) ?? 260
-        dictationWidth = try c.decodeIfPresent(Double.self, forKey: .dictationWidth) ?? 224
         autoResize = try c.decodeIfPresent(Bool.self, forKey: .autoResize) ?? true
         showTranslation = try c.decodeIfPresent(Bool.self, forKey: .showTranslation) ?? true
         hidden = try c.decodeIfPresent(Bool.self, forKey: .hidden) ?? false
@@ -213,7 +205,6 @@ struct CaptionStyle: Equatable, Codable, Sendable {
     /// edited, and every production writer goes through the setter below, which
     /// drops the cache.
     private static var cachedCurrent: CaptionStyle?
-    private static var cachedDictation: CaptionStyle?
 
     static var current: CaptionStyle {
         get {
@@ -233,46 +224,6 @@ struct CaptionStyle: Equatable, Codable, Sendable {
             NotificationCenter.default.post(name: .saiityCaptionStyleChanged, object: nil)
         }
     }
-
-    /// Dictation has the same rendering surface as captions, but its settings
-    /// are intentionally independent so a large subtitle layout does not make
-    /// a compact press-to-talk result unusable.
-    static var dictationDefaults: CaptionStyle {
-        var defaults = CaptionStyle()
-        defaults.original = .dictation
-        defaults.translation = .dictation
-        return defaults
-    }
-
-    static var currentDictation: CaptionStyle {
-        get {
-            if let cachedDictation { return cachedDictation }
-            guard let d = UserDefaults.standard.data(forKey: dictationKey),
-                  let s = try? JSONDecoder().decode(CaptionStyle.self, from: d) else {
-                // The old app used the caption style for both surfaces. Carry
-                // that appearance forward once, then keep future edits local.
-                var migrated = CaptionStyle.current
-                migrated.original = .dictation
-                migrated.translation = .dictation
-                if let data = try? JSONEncoder().encode(migrated) {
-                    UserDefaults.standard.set(data, forKey: dictationKey)
-                }
-                cachedDictation = migrated
-                return migrated
-            }
-            cachedDictation = s
-            return s
-        }
-        set {
-            cachedDictation = nil
-            if let d = try? JSONEncoder().encode(newValue) {
-                UserDefaults.standard.set(d, forKey: dictationKey)
-            }
-            NotificationCenter.default.post(name: .saiityDictationStyleChanged, object: nil)
-        }
-    }
-
-    static let dictationKey = "dictationBubbleStyle"
 
     static func color(fromHex hex: String) -> NSColor? {
         guard hex.count == 6, let v = UInt32(hex, radix: 16) else { return nil }
@@ -310,13 +261,6 @@ struct CaptionStyle: Equatable, Codable, Sendable {
         "Das ist eine längere Vorschau, and now we switch to English so the automatic font sizing can be checked. 你好，继续测试。"
     static let longPreviewTranslation =
         "This is a longer preview that checks wrapping, translation spacing, and mixed-script readability."
-    static let longDictationPreview =
-        "Das ist eine längere dictation preview with English mixed in.\n\n你好，继续测试这段可滚动的结果文本。\n\nThe bubble should stay readable while the result remains scrollable."
-}
-
-enum BubbleStyleContext: Hashable, Sendable {
-    case captions
-    case dictation
 }
 
 enum BubbleStylePreset: String, CaseIterable, Hashable, Sendable {
@@ -337,14 +281,13 @@ enum BubbleStylePreset: String, CaseIterable, Hashable, Sendable {
     /// Presets deliberately leave behavior fields alone. A visual choice must
     /// not unexpectedly hide the bubble, change translation, or disable drag
     /// sizing.
-    func applying(to style: CaptionStyle, context: BubbleStyleContext) -> CaptionStyle {
+    func applying(to style: CaptionStyle) -> CaptionStyle {
         var result = style
-        var original = context == .dictation ? TextStyle.dictation : TextStyle.original
-        var translation = context == .dictation ? TextStyle.dictation : TextStyle.translation
+        var original = TextStyle.original
+        var translation = TextStyle.translation
         var lineGap = style.lineGap
         var widthFraction = style.widthFraction
         var screenMargin = style.screenMargin
-        var dictationWidth = style.dictationWidth
         var maxHeight = style.maxHeight
         var cornerRadius = style.cornerRadius
 
@@ -354,33 +297,28 @@ enum BubbleStylePreset: String, CaseIterable, Hashable, Sendable {
             widthFraction = 0.52
             screenMargin = 20
             maxHeight = 180
-            dictationWidth = 200
             cornerRadius = 14
-            if context == .captions {
-                original = TextStyle(fontSize: 24, weight: 0.0, colorHex: "FFFFFF",
-                                     opacity: 0.92, volatileOpacity: 0.68, maxLines: 3)
-                translation = TextStyle(fontSize: 20, weight: 0.0, colorHex: "9FE8FF",
-                                        opacity: 0.92, volatileOpacity: 1.0, maxLines: 3)
-            }
+            original = TextStyle(fontSize: 24, weight: 0.0, colorHex: "FFFFFF",
+                                 opacity: 0.92, volatileOpacity: 0.68, maxLines: 3)
+            translation = TextStyle(fontSize: 20, weight: 0.0, colorHex: "9FE8FF",
+                                    opacity: 0.92, volatileOpacity: 1.0, maxLines: 3)
         case .balanced:
             lineGap = 6
             widthFraction = 0.62
             screenMargin = 24
             maxHeight = 260
-            dictationWidth = 224
             cornerRadius = 22
         case .readable:
             lineGap = 8
             widthFraction = 0.72
             screenMargin = 28
             maxHeight = 360
-            dictationWidth = 320
             cornerRadius = 24
-            original = TextStyle(fontSize: context == .dictation ? 20 : 42,
+            original = TextStyle(fontSize: 42,
                                  weight: 0.3, colorHex: "FFFFFF", opacity: 1.0,
-                                 volatileOpacity: context == .dictation ? 1.0 : 0.72,
+                                 volatileOpacity: 0.72,
                                  maxLines: 5)
-            translation = TextStyle(fontSize: context == .dictation ? 18 : 34,
+            translation = TextStyle(fontSize: 34,
                                     weight: 0.0, colorHex: "BDEFFF", opacity: 1.0,
                                     volatileOpacity: 1.0, maxLines: 5)
         case .liquidGlass:
@@ -388,7 +326,6 @@ enum BubbleStylePreset: String, CaseIterable, Hashable, Sendable {
             widthFraction = 0.62
             screenMargin = 24
             maxHeight = 260
-            dictationWidth = 224
             cornerRadius = 22
         }
 
@@ -396,13 +333,9 @@ enum BubbleStylePreset: String, CaseIterable, Hashable, Sendable {
         result.translation = translation
         result.maxHeight = maxHeight
         result.cornerRadius = cornerRadius
-        if context == .captions {
-            result.lineGap = lineGap
-            result.widthFraction = widthFraction
-            result.screenMargin = screenMargin
-        } else {
-            result.dictationWidth = dictationWidth
-        }
+        result.lineGap = lineGap
+        result.widthFraction = widthFraction
+        result.screenMargin = screenMargin
         result.glassStyle = self == .liquidGlass ? CaptionStyle.liquidGlass : CaptionStyle.regularGlass
         result.tintHex = ""
         return result
@@ -410,27 +343,22 @@ enum BubbleStylePreset: String, CaseIterable, Hashable, Sendable {
 }
 
 extension CaptionStyle {
-    func matchingPreset(for context: BubbleStyleContext) -> BubbleStylePreset? {
+    func matchingPreset() -> BubbleStylePreset? {
         BubbleStylePreset.allCases.first { preset in
-            let candidate = preset.applying(to: self, context: context)
-            return hasSameAppearance(as: candidate, context: context)
+            let candidate = preset.applying(to: self)
+            return hasSameAppearance(as: candidate)
         }
     }
 
-    private func hasSameAppearance(as other: CaptionStyle, context: BubbleStyleContext) -> Bool {
+    private func hasSameAppearance(as other: CaptionStyle) -> Bool {
         guard original == other.original,
               translation == other.translation,
               cornerRadius == other.cornerRadius,
               glassStyle == other.glassStyle,
               tintHex == other.tintHex,
               maxHeight == other.maxHeight else { return false }
-        switch context {
-        case .captions:
-            return lineGap == other.lineGap
-                && widthFraction == other.widthFraction
-                && screenMargin == other.screenMargin
-        case .dictation:
-            return dictationWidth == other.dictationWidth
-        }
+        return lineGap == other.lineGap
+            && widthFraction == other.widthFraction
+            && screenMargin == other.screenMargin
     }
 }

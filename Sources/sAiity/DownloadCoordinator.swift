@@ -155,25 +155,10 @@ enum AssetID {
         chunkMs < NemotronEngine.chunkMs ? "asr.nemotron.fast" : "asr.nemotron"
     }
     static let parakeetEou = "asr.parakeetEou"
-    /// The caption engine's second opinion.
-    ///
-    /// Deliberately NOT `asr.whisper.large…`. The registry test uses that
-    /// prefix as its sentinel for the 2.9 GB caption Whisper that was cut, and
-    /// reusing it would quietly disarm the check that the old model has not
-    /// come back. It is also distinct from the dictation `asr.whisper.*` rows,
-    /// so a test walking one of those groups cannot sweep this one up.
-    static let whisperTurbo = "asr.whisperTurbo"
     static let qwen06 = "asr.qwen3asr.0.6b"
     static let qwen17 = "asr.qwen3asr.1.7b"
-    /// The dictation recognizer's Whisper models. Built from the choice rather
-    /// than spelled out twice, so the registry row and the engine's own
-    /// bookkeeping cannot end up naming the same files differently.
-    static func whisper(_ choice: WhisperDictationBackend.ModelChoice) -> String {
-        "asr.whisper.\(choice.rawValue)"
-    }
     static let madlad = "mt.madlad"
     static let hyMT2 = "mt.hymt2.1.8b.q4"
     static let translateGemma = "mt.translategemma.4b.q4"
-    static let granite = "asr.granite.5.0.470m.q8"
     static func llm(file: String) -> String { "mt.llm.\(file)" }
 }

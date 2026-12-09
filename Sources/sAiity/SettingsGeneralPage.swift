@@ -18,22 +18,6 @@ struct GeneralView: View {
         return build.map { "\(short) (\($0))" } ?? short
     }
 
-    /// Kept for the status summary tests and the menu bar: one line saying
-    /// whether dictation can run, and if not, the first thing in the way.
-    static func dictationStatusLabel(enabled: Bool,
-                                     input: Bool?,
-                                     accessibility: Bool?,
-                                     modelReady: Bool,
-                                     microphone: AVAuthorizationStatus) -> String {
-        guard enabled else { return String(localized: "Off") }
-        guard modelReady else { return String(localized: "Not downloaded yet — see Models.") }
-        if microphone == .denied || microphone == .restricted { return String(localized: "Microphone access needed") }
-        guard input == true else { return input == nil ? String(localized: "Checking…") : String(localized: "Permission required") }
-        guard let accessibility else { return String(localized: "Checking…") }
-        guard accessibility else { return String(localized: "Shortcut ready — Accessibility needed") }
-        return microphone == .notDetermined ? String(localized: "Microphone requested on first use") : String(localized: "Ready")
-    }
-
     var body: some View {
         Form {
             Section {
@@ -99,19 +83,6 @@ struct GeneralView: View {
                 LabeledContent("Last problem") {
                     Text("None")
                         .foregroundStyle(.secondary)
-                }
-            }
-            let lastRun = Diagnostics.recentLatestRun
-            if !lastRun.isEmpty {
-                DisclosureGroup("Last dictation") {
-                    if let slowest = DiagnosticsTimingSummarizer.slowestStage(lastRun) {
-                        Text(verbatim: DiagnosticsTimingSummarizer.slowestExplanation(slowest.operation))
-                            .foregroundStyle(.secondary)
-                    }
-                    ForEach(Array(lastRun.reversed().enumerated()), id: \.offset) { _, timing in
-                        LabeledContent(DiagnosticsTimingSummarizer.stageTitle(timing.operation),
-                                       value: CaptionPerformanceCopy.duration(timing.seconds))
-                    }
                 }
             }
             LabeledContent {

@@ -34,7 +34,6 @@ struct TimedWord: Sendable, Codable {
 /// without touching capture or UI. Concretely, the ones worth adding (all
 /// proven by ghost-pepper on Apple Silicon):
 ///
-///   - WhisperKit   — CoreML Whisper, 99 languages, SwiftPM, no cmake
 ///   - FluidAudio   — Parakeet v3, 25 languages, ~1.4 GB
 ///   - MLX Audio    — Nemotron streaming models, built for low latency
 ///
@@ -53,18 +52,10 @@ struct TimedWord: Sendable, Codable {
 final class BackendSink: @unchecked Sendable {
     private let lock = NSLock()
     private var backend: TranscriptionBackend?
-    private var buffering = false
-    private var buffered: [AVAudioPCMBuffer] = []
-    private var bufferedSamples = 0
 
-    func point(at backend: TranscriptionBackend?, buffering: Bool = false) {
+    func point(at backend: TranscriptionBackend?) {
         lock.withLock {
             self.backend = backend
-            self.buffering = buffering
-            // Serialize replay with new callbacks so early speech stays first.
-            if let backend { for buffer in buffered { backend.feed(buffer) } }
-            buffered.removeAll(keepingCapacity: false)
-            bufferedSamples = 0
         }
     }
 
@@ -73,11 +64,6 @@ final class BackendSink: @unchecked Sendable {
     func feed(_ buffer: AVAudioPCMBuffer) {
         lock.withLock {
             if let backend { backend.feed(buffer) }
-            else if buffering,
-                    Int(buffer.frameLength) <= DictationAudioSampleLimit.maximumSamples - bufferedSamples {
-                buffered.append(buffer)
-                bufferedSamples += Int(buffer.frameLength)
-            }
         }
     }
 }
@@ -109,8 +95,8 @@ protocol TranscriptionBackend: AnyObject, Sendable {
     func feed(_ buffer: AVAudioPCMBuffer)
 
     /// End the current streaming session and reset it for reuse. Loaded model
-    /// resources stay resident so a short-lived dictation session can start
-    /// again without loading hundreds of megabytes a second time.
+    /// resources stay resident so a new session can start again without
+    /// loading hundreds of megabytes a second time.
     func stop() async
 
     /// Release all model resources. Call this before deleting model files or
@@ -128,11 +114,6 @@ protocol TranscriptionBackend: AnyObject, Sendable {
     /// bounded queue has reached that same point.
     func drain(toAudioSample sample: Int) async
 
-    /// Finish a short dictation session and return the engine's authoritative
-    /// completed utterance when the backend can provide one. Unlike `stop()`,
-    /// this must not emit the returned text through the live caption callback.
-    func finishDictation() async -> String?
-
     /// The language identified from the AUDIO, where the engine can do that.
     /// Better than inferring it from the transcript's spelling for the case that
     /// defeats the text detector: a language whose model emits almost no text.
@@ -140,24 +121,10 @@ protocol TranscriptionBackend: AnyObject, Sendable {
     func detectedLanguage() async -> String?
 }
 
-/// Optional capability for deferred press-to-talk decoding. Live caption
-/// backends do not need to implement this; dictation uses it when available so
-/// the complete recording can be segmented and each region can start with
-/// clean recogniser state.
-protocol DictationSegmentTranscriber: AnyObject, Sendable {
-    func transcribeDictation(samples: [Float],
-                             regions: [DictationSpeechRegion]) async throws -> DictationTranscriptionResult
-}
-
 extension TranscriptionBackend {
     func setFailureHandler(_ handler: (@Sendable (String) -> Void)?) {}
     func flushPending() async {}
     func drain(toAudioSample sample: Int) async {}
-    func finishDictation() async -> String? {
-        await flushPending()
-        await stop()
-        return nil
-    }
     func detectedLanguage() async -> String? { nil }
     func release() async { await stop() }
 }

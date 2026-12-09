@@ -94,7 +94,6 @@ struct TranslationTargetPicker: View {
     @Bindable var state: AppState
     @Binding var target: String?
     let title: LocalizedStringKey
-    let scope: TranslationEngineScope
     @Environment(\.dismiss) private var dismiss
 
     @State private var query = ""
@@ -113,33 +112,23 @@ struct TranslationTargetPicker: View {
     /// previews the recommended one and says so in the subtitle — an empty list
     /// would leave the user with no way to understand why.
     private var configuredEngine: TranslationEngine? {
-        let raw: TranslationEngine?
-        switch scope {
-        case .captions: raw = state.translationEngine
-        case .dictation: raw = state.dictationTranslationEngine
-        }
-        return TranslationEngine.visibleSelection(raw)
+        TranslationEngine.visibleSelection(state.translationEngine)
     }
     private var engine: TranslationEngine {
-        configuredEngine
-            ?? (scope == .dictation ? TranslationEngine.dictationEffective : nil)
-            ?? .recommended
+        configuredEngine ?? .recommended
     }
 
     init(state: AppState,
          target: Binding<String?>,
-         title: LocalizedStringKey = "Translate captions to",
-         scope: TranslationEngineScope = .captions) {
+         title: LocalizedStringKey = "Translate captions to") {
         self.state = state
         self._target = target
         self.title = title
-        self.scope = scope
     }
 
     var body: some View {
         SheetShell(title: title,
                    subtitle: configuredEngine == nil
-                       && !(scope == .dictation && TranslationEngine.visibleSelection(TranslationEngine.selected) != nil)
                        ? "\(engine.displayName) — recommended, not chosen yet"
                        : "Using \(engine.displayName)",
                    width: 500, height: 560) {
@@ -178,7 +167,7 @@ struct TranslationTargetPicker: View {
         }
         // The task identity cancels stale work when the engine changes. The
         // capability lookup itself is synchronous static metadata.
-        .task(id: "\(scope)|\(engine.rawValue)") { loadSupported() }
+        .task(id: engine.rawValue) { loadSupported() }
     }
 
     private var list: some View {
@@ -228,7 +217,6 @@ struct TranslationTargetPicker: View {
             Text(lang.displayName).foregroundStyle(.secondary)
             Spacer()
             AlternativeEngines(state: state, target: $target, language: lang,
-                               scope: scope,
                                dismiss: { dismiss() })
         }
         .padding(.vertical, 1)
@@ -285,18 +273,12 @@ private struct AlternativeEngines: View {
     @Bindable var state: AppState
     @Binding var target: String?
     let language: AppLanguage
-    let scope: TranslationEngineScope
     let dismiss: () -> Void
 
     @State private var engines: [TranslationEngine] = []
 
     private var configuredEngine: TranslationEngine? {
-        let raw: TranslationEngine?
-        switch scope {
-        case .captions: raw = state.translationEngine
-        case .dictation: raw = state.dictationTranslationEngine
-        }
-        return TranslationEngine.visibleSelection(raw)
+        TranslationEngine.visibleSelection(state.translationEngine)
     }
 
     var body: some View {
@@ -305,10 +287,7 @@ private struct AlternativeEngines: View {
                 Button("Use \(e.displayName)") {
                     // Set both at once: switching the engine and then hunting
                     // for the language again is the failure this replaces.
-                    switch scope {
-                    case .captions: state.translationEngine = e
-                    case .dictation: state.dictationTranslationEngine = e
-                    }
+                    state.translationEngine = e
                     target = language.code
                     dismiss()
                 }

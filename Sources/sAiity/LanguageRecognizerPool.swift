@@ -4,10 +4,8 @@ import NaturalLanguage
 /// `NLLanguageRecognizer` instances, kept for reuse.
 ///
 /// Constructing one is not cheap — it is roughly a third of the cost of a
-/// short classify — and classification happens on two hot paths. Dictation
-/// cleanup builds three per dictation: once in the deterministic pass to pick
-/// the filler and formatting tables, then once per side in the language check.
-/// Caption language-span analysis builds one per candidate split boundary, and
+/// short classify — and classification happens on a hot path. Caption
+/// language-span analysis builds one per candidate split boundary, and
 /// a clause has dozens of candidates, none of which repeat — so the reading
 /// cache does not help and every candidate pays full price. Measured on a
 /// 28-word code-switching clause, cold, that is about 20 ms.

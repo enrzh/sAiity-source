@@ -240,7 +240,7 @@ enum Export {
     }
 
     /// Marks a reader would choose to break after: the end of a sentence.
-    /// Non-Latin scripts are here because Whisper emits them, and a Chinese or
+    /// Non-Latin scripts are here because recognizers emit them, and a Chinese or
     /// Japanese transcript has no spaces to fall back on.
     private static let sentenceMarks: Set<Character> = [
         ".", "!", "?", "…", "।", "。", "！", "？", "؟",

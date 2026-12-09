@@ -1,24 +1,4 @@
 import AppKit
-import CoreAudio
-
-extension DictationInputHealth {
-    var trialHint: String {
-        guard observedDuration >= 2 else {
-            return String(localized: "Speak a short sentence to check this microphone.")
-        }
-        guard let rmsDBFS, !rmsDBFS.isNaN else {
-            return String(localized: "Audio level is unavailable. The dictation result is still the useful check.")
-        }
-        // shortcut: observational thresholds only; calibrate on approved microphones before quality claims.
-        if clippedSampleFraction > 0.01 {
-            return String(localized: "Input may be clipping. Lower the microphone input level.")
-        }
-        if rmsDBFS < -50 {
-            return String(localized: "Input is very quiet. Check the microphone or move closer.")
-        }
-        return String(localized: "Audio input detected. Review the words below to check recognition.")
-    }
-}
 import CoreGraphics
 import ScreenCaptureKit
 
@@ -50,17 +30,6 @@ enum Onboarding {
     /// every launch, but it also should not claim the setup was done.
     static func dismiss() {
         UserDefaults.standard.set(currentVersion, forKey: dismissedKey)
-    }
-
-    /// Whether this install has run before, as opposed to being brand new.
-    ///
-    /// Both finishing and dismissing write a version, so either one means the
-    /// user has already been here and made whatever choices 2.5.5 defaulted for
-    /// them. That is the discriminator a migration needs when the preference it
-    /// cares about was never written — see `AppState.resolveDictationEnabled`.
-    static var hasLaunchedBefore: Bool {
-        let d = UserDefaults.standard
-        return d.integer(forKey: completedKey) >= 1 || d.integer(forKey: dismissedKey) >= 1
     }
 
     /// Where to pick up after a relaunch forced by the permission step. Not on
@@ -158,22 +127,6 @@ enum ScreenRecordingPermission {
         cfg.createsNewApplicationInstance = true
         NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: cfg) { _, _ in
             DispatchQueue.main.async { NSApp.terminate(nil) }
-        }
-    }
-}
-
-/// Input Monitoring is only relevant when the user chooses press-to-talk
-/// dictation. Keep its request beside the other onboarding permission helpers
-/// so the wizard does not need to know any System Settings URL details.
-enum InputMonitoringPermission {
-    static var preflight: Bool { CGPreflightListenEventAccess() }
-
-    static func request() { _ = CGRequestListenEventAccess() }
-
-    static func openSettings() {
-        if let url = URL(string:
-            "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent") {
-            NSWorkspace.shared.open(url)
         }
     }
 }

@@ -4,9 +4,9 @@ import AppKit
 ///
 /// ## Why this exists
 ///
-/// Both recorders — the five in Settings → Captions and the one in Dictation —
-/// were drawing a macOS **text field** by hand: `controlBackgroundColor` at 72%
-/// over a `separatorColor` hairline, corner radius 8, a centred monospaced label.
+/// The five recorders in Settings → Captions were drawing a macOS **text
+/// field** by hand: `controlBackgroundColor` at 72% over a `separatorColor`
+/// hairline, corner radius 8, a centred monospaced label.
 /// That is the standard recipe for a field, so the controls read as editable
 /// text. Someone will click one expecting to type a shortcut, and nothing they
 /// type will register.

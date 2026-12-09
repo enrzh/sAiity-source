@@ -7,10 +7,7 @@ import Foundation
 /// Why this one, out of everything evaluated:
 ///
 ///   - It is a **cache-aware FastConformer + RNN-T**, so it genuinely streams:
-///     each audio chunk is encoded once with carried state. Whisper, by
-///     contrast, has a fixed 30 s receptive field and no carried state, so
-///     "streaming" there means re-decoding an overlapping window and diffing —
-///     which costs latency, CPU, and a whole class of seam bugs.
+///     each audio chunk is encoded once with carried state.
 ///   - It ships as compiled `.mlmodelc`, so it runs on the Neural Engine.
 ///   - FluidAudio has **zero external dependencies**. The same Nemotron
 ///     checkpoint is reachable through MLX, but that drags in a 17-package tree.
@@ -37,12 +34,6 @@ final class NemotronEngine: FluidStreamingEngine, @unchecked Sendable {
     static let availableChunkMs = [1120, 2240]
 
     static let captionTierKey = "nemotronChunkMs"
-    /// Dictation's own tier. A separate key on purpose: picking a dictation
-    /// profile used to write the caption tier, and because a tier is part of
-    /// the engine's identity that posted the engine-changed notification and
-    /// rebuilt the live caption backend — so choosing "Fast" for press-to-talk
-    /// interrupted captions that were already running.
-    static let dictationTierKey = "dictationNemotronChunkMs"
 
     /// The tier the user selected. Persisted; invalid stored values fall back
     /// to the default rather than crashing a download against a bad URL.
@@ -51,29 +42,10 @@ final class NemotronEngine: FluidStreamingEngine, @unchecked Sendable {
         set { UserDefaults.standard.set(newValue, forKey: Self.captionTierKey) }
     }
 
-    /// A missing preference means the user has not chosen a tier and adaptive
-    /// dictation may select among tiers already on disk.
+    /// A missing preference means the user has not chosen a tier and the
+    /// adaptive policy may select among tiers already on disk.
     static var hasExplicitChunkSelection: Bool {
         UserDefaults.standard.object(forKey: Self.captionTierKey) != nil
-    }
-
-    /// The tier dictation runs. Its own choice once it has made one; the
-    /// caption tier until then, so an installation that never touched a
-    /// dictation profile behaves exactly as it did before the two separated.
-    static var dictationSelectedChunkMs: Int {
-        get { Self.storedTier(forKey: Self.dictationTierKey) ?? selectedChunkMs }
-        set {
-            guard availableChunkMs.contains(newValue) else { return }
-            UserDefaults.standard.set(newValue, forKey: Self.dictationTierKey)
-        }
-    }
-
-    /// True when dictation's tier is pinned — by its own preference, or because
-    /// it is still following a caption tier the user did choose. Only when
-    /// neither exists may the adaptive policy pick a tier by itself.
-    static var hasExplicitDictationChunkSelection: Bool {
-        UserDefaults.standard.object(forKey: Self.dictationTierKey) != nil
-            || hasExplicitChunkSelection
     }
 
     /// A stored tier, or nil when absent or nonsense.
@@ -103,8 +75,8 @@ final class NemotronEngine: FluidStreamingEngine, @unchecked Sendable {
     ///
     /// Keeping this distinct from `assetDirectory` matters more than it looks:
     /// one constant used to serve as both, so "delete Nemotron" resolved to the
-    /// root and would have taken Qwen, MADLAD and Whisper with it, and "how big
-    /// is Nemotron" summed all four.
+    /// root and would have taken every other model with it, and "how big is
+    /// Nemotron" summed them all.
     static var downloadBase: URL { ModelRegistry.root }
 
     /// Everything this engine owns — the unit to measure and delete.

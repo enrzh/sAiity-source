@@ -27,12 +27,6 @@ import Testing
         let translation = try #require(TranslationEngine(rawValue: "translateGemma"))
         #expect(TranslationEngine.userSelectableCases.contains(translation))
         #expect(TranslationEngine.recommended == .madlad)
-        let recognition = try #require(ASREngine(rawValue: "granite"))
-        #expect(ASREngine.userSelectableCases.contains(recognition))
-        #expect(recognition.canHear("en-US"))
-        #expect(!recognition.canHear("de"))
-        #expect(!recognition.identifiesLanguageFromAudio)
-        #expect(!recognition.automaticallyRecognizesLanguage)
         #expect(ASREngine.recommended == .nemotron)
     }
 }
@@ -196,20 +190,8 @@ struct LocalModelTests {
         #expect(ASREngine.effective == ASREngine.recommended)
         #expect(TranslationEngine.effective == TranslationEngine.recommended)
 
-        #expect(ASREngine.allCases == [.nemotron, .qwen06, .qwen17, .granite, .whisperTurbo])
-        #expect(ASREngine.userSelectableCases == [.nemotron, .qwen06, .qwen17, .granite])
-        // The Whisper turbo case survives so its 626 MB keeps a registry row and
-        // a Delete button, but it is not offered, and a stored preference for it
-        // must normalize away rather than silently select a model the user can
-        // no longer see or change.
-        #expect(!ASREngine.userSelectableCases.contains(.whisperTurbo),
-                "Whisper turbo measured 3.6-4.6x real time and starves the reconciler; it must not be pickable")
-        #expect(ASREngine.visibleSelection(.whisperTurbo) == nil)
-        ASREngine.selected = .whisperTurbo
-        #expect(ASREngine.selected == nil)
-        #expect(UserDefaults.standard.string(forKey: "asrEngine") == nil)
-        #expect(ASREngine.allCases.contains(.whisperTurbo),
-                "the case must stay in allCases or its 626 MB reads as stray bytes")
+        #expect(ASREngine.allCases == [.nemotron, .qwen06, .qwen17])
+        #expect(ASREngine.userSelectableCases == [.nemotron, .qwen06, .qwen17])
         #expect(ASREngine.primaryCases == [.nemotron])
         #expect(QwenASREngine.extending("", with: "Hello.") == "Hello.")
         #expect(QwenASREngine.extending("Hello.", with: " Again") == "Hello. Again")
@@ -233,16 +215,11 @@ struct LocalModelTests {
 
     @Test("Nothing is badged in use before it is downloaded")
     func nothingClaimsToBeInUseWhenEmpty() {
-        // "Nothing chosen" has to mean nothing on EITHER surface. Recognition
-        // has two independent preferences now — the caption engine and its
-        // Nemotron tier, plus dictation's engine and its own tier — and a Nemotron
-        // tier is badged "in use" when either of them names it. Clearing only
-        // `asrEngine` left a machine that had picked a tier (and a dictation
-        // engine) still looking "in use" to this test, which is not a fresh
-        // install at all.
+        // "Nothing chosen" has to mean the engine and its Nemotron tier. Clearing
+        // only `asrEngine` left a machine that had picked a tier still looking
+        // "in use" to this test, which is not a fresh install at all.
         let keys = ["asrEngine", "translationEngine", "qwenModelFile", "cleanupModelFile",
-                    "dictationStreamingEngine", "dictationRecognizer",
-                    NemotronEngine.captionTierKey, NemotronEngine.dictationTierKey]
+                    NemotronEngine.captionTierKey]
         let snapshot = keys.map { ($0, UserDefaults.standard.object(forKey: $0)) }
         defer {
             snapshot.forEach { key, value in

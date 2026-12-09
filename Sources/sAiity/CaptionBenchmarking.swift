@@ -1,7 +1,7 @@
 import Foundation
 import NaturalLanguage
 
-struct DictationBenchmarkFixture: Codable, Equatable, Sendable {
+struct CaptionBenchmarkFixture: Codable, Equatable, Sendable {
     struct TranslationReference: Codable, Equatable, Sendable {
         let text: String
         let reviewed: Bool
@@ -18,22 +18,21 @@ struct DictationBenchmarkFixture: Codable, Equatable, Sendable {
     var condition: String? = nil
 }
 
-struct DictationBenchmarkManifest: Codable, Equatable, Sendable {
-    let fixtures: [DictationBenchmarkFixture]
+struct CaptionBenchmarkManifest: Codable, Equatable, Sendable {
+    let fixtures: [CaptionBenchmarkFixture]
 
     enum Error: Swift.Error, Equatable {
         case duplicateAudio(String)
         case invalidWER(String)
-        case invalidProductEvidence
     }
 
     static func load(from directory: URL,
-                     fileManager: FileManager = .default) throws -> [String: DictationBenchmarkFixture] {
+                     fileManager: FileManager = .default) throws -> [String: CaptionBenchmarkFixture] {
         let url = directory.appendingPathComponent("manifest.json")
         guard fileManager.fileExists(atPath: url.path) else { return [:] }
         let data = try Data(contentsOf: url)
         let manifest = try JSONDecoder().decode(Self.self, from: data)
-        var result: [String: DictationBenchmarkFixture] = [:]
+        var result: [String: CaptionBenchmarkFixture] = [:]
         for fixture in manifest.fixtures {
             guard result[fixture.audio] == nil else { throw Error.duplicateAudio(fixture.audio) }
             if let maxWER = fixture.maxWER, !maxWER.isFinite || !(0...1).contains(maxWER) {
@@ -45,21 +44,7 @@ struct DictationBenchmarkManifest: Codable, Equatable, Sendable {
     }
 }
 
-enum DictationBenchmarkScorer {
-    static func productFields(runID: String, warmState: String, phraseSeconds: Double,
-                              delivery: TextInsertionResult, phaseSeconds: [String: Double]) throws -> [String: Any] {
-        let phases: Set<String> = ["capture", "modelLoad", "nativeQueue", "recognition", "cleanup", "translation", "delivery", "drain"]
-        guard UUID(uuidString: runID) != nil, ["warm", "cold-start", "post-eviction"].contains(warmState),
-              phraseSeconds.isFinite, phraseSeconds > 0,
-              let endpoint = delivery.deliveryEndpoint, let hash = delivery.payloadSHA256,
-              hash.count == 64, hash.allSatisfy({ "0123456789abcdef".contains($0) }),
-              Set(phaseSeconds.keys) == phases,
-              phaseSeconds.values.allSatisfy({ $0.isFinite && $0 >= 0 }) else {
-            throw DictationBenchmarkManifest.Error.invalidProductEvidence
-        }
-        return ["runID": runID, "warmState": warmState, "phraseSeconds": phraseSeconds,
-                "deliveryEndpoint": endpoint, "outputSHA256": hash, "phaseSeconds": phaseSeconds]
-    }
+enum CaptionBenchmarkScorer {
     struct Errors: Equatable, Sendable {
         var substitutions = 0
         var deletions = 0
