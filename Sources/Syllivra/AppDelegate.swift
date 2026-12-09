@@ -63,6 +63,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Task { @MainActor in _ = await self?.captions.saveSubtitlesTranscript() }
         }
         overlay.onClear = { [weak self] in self?.captions.clearCaption() }
+        overlay.contextMenu = { [weak self] in self?.statusMenu.bubbleMenu() }
         statusMenu.rebuild()
 
         connectSession()
@@ -183,10 +184,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// used to require the Settings window — while captions kept playing over
     /// the video. Recognition keeps running either way.
     private func toggleBubbleHidden() {
-        var st = CaptionStyle.current
-        st.hidden.toggle()
-        CaptionStyle.current = st
-        if !st.hidden { overlay.reveal() }
+        overlay.toggleHidden()
+        statusMenu.scheduleRebuild()
     }
 
     /// `saiity://` automation: Shortcuts' Open-URL action, Raycast, and

@@ -1,6 +1,69 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Hide Captions": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Untertitel ausblenden" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Masquer les sous-titres" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Ocultar subtítulos" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "字幕を隠す" } }
+      }
+    },
+    "Show Captions": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Untertitel einblenden" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Afficher les sous-titres" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Mostrar subtítulos" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "字幕を表示" } }
+      }
+    },
+    "Translate To": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Übersetzen in" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Traduire en" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Traducir a" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "翻訳先" } }
+      }
+    },
+    "Transcripts…": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Transkripte …" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Transcriptions…" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Transcripciones…" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "文字起こし…" } }
+      }
+    },
+    "Finish Setup…": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Einrichtung abschließen …" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Terminer la configuration…" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Terminar la configuración…" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "設定を完了…" } }
+      }
+    },
+    "Saving transcript · %lld min": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Transkript wird gesichert · %lld Min." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Transcription en cours d’enregistrement · %lld min" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Guardando transcripción · %lld min" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "文字起こしを保存中 · %lld分" } }
+      }
+    },
+    "Syllivra, captions off": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Syllivra, Untertitel aus" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Syllivra, sous-titres désactivés" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Syllivra, subtítulos desactivados" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "Syllivra、字幕オフ" } }
+      }
+    },
     "Standard": {
       "extractionState": "manual",
       "localizations": {

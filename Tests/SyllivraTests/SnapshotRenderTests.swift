@@ -341,126 +341,158 @@ struct SnapshotRenderTests {
 
     // MARK: 4. Menu-bar menu
 
-    /// The real menu `StatusMenu.rebuild()` builds, drawn row by row.
+    /// The menu `StatusMenu` builds, from the same `StatusMenuModel` entries,
+    /// drawn row by row.
     ///
     /// AppKit offers no way to draw an open `NSMenu` into a bitmap (menus are
-    /// window-server windows), so this reads the real `NSMenu` and re-draws
-    /// its items (title, symbol, shortcut, enabled, separators) in a view.
-    /// Row metrics and the material are a close imitation, not the system's.
+    /// window-server windows), so this re-draws the model's entries (title,
+    /// check mark, key equivalent with modifiers, submenu arrow, enabled,
+    /// separators) in a view. Row metrics and the material are a close
+    /// imitation, not the system's.
     private struct MenuReplica: View {
-        let items: [NSMenuItem]
+        let entries: [StatusMenuModel.Entry]
         @Environment(\.colorScheme) private var scheme
+
+        private func keyText(_ key: StatusMenuModel.KeyEquivalent) -> String {
+            var s = ""
+            if key.modifiers.contains(.control) { s += "⌃" }
+            if key.modifiers.contains(.option) { s += "⌥" }
+            if key.modifiers.contains(.shift) { s += "⇧" }
+            if key.modifiers.contains(.command) { s += "⌘" }
+            return s + key.character.uppercased()
+        }
 
         var body: some View {
             VStack(alignment: .leading, spacing: 0) {
-                ForEach(Array(items.enumerated()), id: \.offset) { _, item in
-                    if item.isSeparatorItem {
+                ForEach(Array(entries.enumerated()), id: \.offset) { _, entry in
+                    switch entry {
+                    case .separator:
                         Divider().padding(.vertical, 5).padding(.horizontal, 10)
-                    } else if !item.isHidden {
-                        HStack(spacing: 6) {
-                            Group {
-                                if let image = item.image {
-                                    Image(nsImage: image).renderingMode(.template)
-                                } else {
-                                    Color.clear
-                                }
-                            }
-                            .frame(width: 16)
-                            Text(verbatim: item.title)
-                            Spacer(minLength: 24)
-                            if !item.keyEquivalent.isEmpty {
-                                Text(verbatim: "⌘" + item.keyEquivalent.uppercased()).foregroundStyle(.secondary)
-                            }
-                        }
-                        .font(.system(size: 13))
-                        .foregroundStyle(item.isEnabled ? .primary : .tertiary)
-                        .padding(.horizontal, 10)
-                        .frame(height: 22)
+                    case let .status(title, recording):
+                        row(check: false, dot: recording, title: title, trailing: nil, enabled: false)
+                    case let .action(_, title, key, enabled, checked):
+                        row(check: checked, dot: false, title: title, trailing: key.map(keyText), enabled: enabled)
+                    case let .submenu(title, _):
+                        row(check: false, dot: false, title: title, trailing: "›", enabled: true)
                     }
                 }
             }
             .padding(.vertical, 6)
-            .frame(width: 300)
+            .fixedSize()
+            .frame(minWidth: 240)
             .background(scheme == .dark ? Color(white: 0.18, opacity: 0.96) : Color(white: 0.96, opacity: 0.96))
             .clipShape(RoundedRectangle(cornerRadius: 10))
             .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.primary.opacity(0.12)))
             .padding(10)
         }
+
+        private func row(check: Bool, dot: Bool, title: String, trailing: String?, enabled: Bool) -> some View {
+            HStack(spacing: 4) {
+                Group {
+                    if check { Image(systemName: "checkmark").font(.system(size: 11, weight: .semibold)) }
+                    else if dot { Circle().fill(Color.red).frame(width: 8, height: 8) }
+                    else { Color.clear }
+                }
+                .frame(width: 14)
+                Text(verbatim: title).fixedSize()
+                Spacer(minLength: 28)
+                if let trailing { Text(verbatim: trailing).foregroundStyle(.secondary) }
+            }
+            .font(.system(size: 13))
+            .foregroundStyle(enabled ? .primary : .tertiary)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .frame(minHeight: 22)
+        }
     }
 
-    private static var retained: [AnyObject] = []
+    private enum MenuScene: String, CaseIterable {
+        case setupNeeded = "idle", idle = "idle-setup-done", running, error, translate = "translate-submenu"
+    }
 
-    private func menuShot(name: String, mode: Snapshot.Mode, finishSetup: Bool) throws {
-        try withIsolatedPreferences { preferences in
-            Snapshot.prepare()
-            if !finishSetup { Onboarding.complete(in: preferences) }
-            let pipeline = CaptionPipeline(screenRecording: .init(probe: { false }, request: {}))
-            let status = StatusMenu(captions: pipeline)
-            // `install()` is the only way to give `rebuild()` an item to fill;
-            // the item is removed again below, after the menu is read.
-            status.install()
-            // Kept alive for the rest of the run: tearing down the status item
-            // and its Sparkle updater mid-run crashes the test host.
-            Self.retained.append(status)
-            status.rebuild()
-            guard let item = Self.statusItem(of: status), let menu = item.menu else {
-                Issue.record("StatusMenu built no menu")
-                return
-            }
-            let icon = item.button?.image
-            let content = Snapshot.host(MenuReplica(items: menu.items).environment(\.colorScheme, mode == .dark ? .dark : .light),
-                                        size: .zero)
+    private func menuInput(_ scene: MenuScene) -> StatusMenuModel.Input {
+        var input = StatusMenuModel.Input(
+            session: .idle, statusLine: String(localized: "Captions off"), recordingMinutes: nil,
+            bubbleHidden: false, translateTo: nil, targets: ["en", "de", "fr"],
+            needsSetup: scene == .setupNeeded, failureAction: nil,
+            toggleShortcut: HotKeyCenter.Action.toggleCaptions.defaultShortcut,
+            bubbleShortcut: HotKeyCenter.Action.toggleBubble.defaultShortcut)
+        switch scene {
+        case .running, .translate:
+            input.session = .running
+            input.statusLine = String(localized: "Listening")
+            input.recordingMinutes = 12
+            input.translateTo = "de"
+        case .error:
+            input.statusLine = String(localized: "Syllivra needs permission to hear your Mac. Allow it under Screen & System Audio Recording.")
+            input.failureAction = .openPrivacySettings
+        default:
+            break
+        }
+        return input
+    }
+
+    private func menuShot(_ scene: MenuScene, mode: Snapshot.Mode) throws {
+        Snapshot.prepare()
+        let entries = StatusMenuModel.entries(menuInput(scene))
+        func render(_ entries: [StatusMenuModel.Entry]) -> NSBitmapImageRep {
+            let content = Snapshot.host(MenuReplica(entries: entries)
+                .environment(\.colorScheme, mode == .dark ? .dark : .light), size: .zero)
             content.frame.size = content.fittingSize
             content.appearance = mode.appearance
             let window = NSWindow(contentRect: content.frame, styleMask: [.borderless], backing: .buffered, defer: false)
             window.isReleasedWhenClosed = false
             window.appearance = mode.appearance
             window.contentView = content
-            let menuRep = Snapshot.bitmap(of: content)
+            let rep = Snapshot.bitmap(of: content)
             window.contentView = nil
             window.close()
-
-            let stage = Snapshot.backdrop(size: NSSize(width: 520, height: menuRep.size.height + 100), mode: mode)
-            // A menu bar strip with the status item in it.
-            Snapshot.draw(into: stage) { r in
-                let barHeight: CGFloat = 28
-                let bar = CGRect(x: 0, y: r.height - barHeight, width: r.width, height: barHeight)
-                (mode == .dark ? NSColor(white: 0.1, alpha: 0.72) : NSColor(white: 0.92, alpha: 0.72)).setFill()
-                bar.fill()
-                if let icon {
-                    let tinted = icon.copy() as! NSImage
-                    tinted.isTemplate = true
-                    let size = NSSize(width: 18, height: 18)
-                    let rect = CGRect(x: r.width - 220, y: r.height - barHeight + 5, width: size.width, height: size.height)
-                    NSGraphicsContext.saveGraphicsState()
-                    (mode == .dark ? NSColor.white : NSColor.black).setFill()
-                    let mask = NSImage(size: size, flipped: false) { rect in
-                        tinted.draw(in: rect); return true
-                    }
-                    mask.draw(in: rect)
-                    NSGraphicsContext.restoreGraphicsState()
-                }
-            }
-            Snapshot.composite(menuRep, onto: stage,
-                               at: CGPoint(x: stage.size.width - menuRep.size.width - 190, y: stage.size.height - 28 - menuRep.size.height - 4))
-            #expect(Snapshot.contentFraction(of: menuRep) > 0.01, "blank menu render")
-            try Snapshot.write(stage, name: "\(name)-\(mode.rawValue)")
+            return rep
         }
-    }
-
-    /// `StatusMenu.statusItem` is private; read it reflectively rather than
-    /// widening the app's API for a test.
-    private static func statusItem(of menu: StatusMenu) -> NSStatusItem? {
-        Mirror(reflecting: menu).children.first { $0.label == "statusItem" }
-            .flatMap { child in
-                let inner = Mirror(reflecting: child.value)
-                return (inner.displayStyle == .optional ? inner.children.first?.value : child.value) as? NSStatusItem
+        let menuRep = render(entries)
+        var subRep: NSBitmapImageRep?
+        var subIndex = 0
+        if scene == .translate,
+           let index = entries.firstIndex(where: { if case .submenu = $0 { true } else { false } }),
+           case let .submenu(_, children) = entries[index] {
+            subRep = render(children)
+            subIndex = index
+        }
+        let width: CGFloat = 320 + menuRep.size.width + max(0, (subRep?.size.width ?? 0) - 24) + 40
+        let height = max(menuRep.size.height, (subRep?.size.height ?? 0) + 120) + 100
+        let stage = Snapshot.backdrop(size: NSSize(width: width, height: height), mode: mode)
+        let running = menuInput(scene).session.isActive
+        Snapshot.draw(into: stage) { r in
+            let barHeight: CGFloat = 28
+            let bar = CGRect(x: 0, y: r.height - barHeight, width: r.width, height: barHeight)
+            (mode == .dark ? NSColor(white: 0.1, alpha: 0.72) : NSColor(white: 0.92, alpha: 0.72)).setFill()
+            bar.fill()
+            // The status item as StatusMenu.updateIcon draws it.
+            let rect = CGRect(x: 330, y: r.height - barHeight + 5, width: 18, height: 18)
+            NSApp.applicationIconImage?.draw(in: rect, from: .zero, operation: .sourceOver,
+                                             fraction: StatusMenu.iconOpacity(running: running))
+            if scene == .running || scene == .translate {
+                NSColor.systemRed.setFill()
+                NSBezierPath(ovalIn: NSRect(x: rect.maxX - 7, y: rect.maxY - 7, width: 6, height: 6)).fill()
             }
+        }
+        let menuOrigin = CGPoint(x: 320, y: stage.size.height - 28 - menuRep.size.height - 4)
+        Snapshot.composite(menuRep, onto: stage, at: menuOrigin)
+        if let subRep {
+            // Next to its row: 10 pt padding + 6 pt inset + rows of 22 / 11.
+            var y = menuOrigin.y + menuRep.size.height - 16
+            for entry in entries[..<subIndex] {
+                if case .separator = entry { y -= 11 } else { y -= 22 }
+            }
+            Snapshot.composite(subRep, onto: stage,
+                               at: CGPoint(x: menuOrigin.x + menuRep.size.width - 24, y: y - subRep.size.height + 10))
+        }
+        #expect(Snapshot.contentFraction(of: menuRep) > 0.01, "blank menu render")
+        try Snapshot.write(stage, name: "menu-\(scene.rawValue)-\(mode.rawValue)")
     }
 
     @Test("menu-bar menu", arguments: Snapshot.Mode.allCases)
     func statusMenu(_ mode: Snapshot.Mode) throws {
-        try menuShot(name: "menu-idle", mode: mode, finishSetup: false)
-        try menuShot(name: "menu-idle-setup-done", mode: mode, finishSetup: true)
+        for scene in MenuScene.allCases { try menuShot(scene, mode: mode) }
     }
 }

@@ -492,6 +492,18 @@ final class BubbleContentView: NSView {
 
     // MARK: - Click / drag
 
+    /// The bubble's own menu. Set by the app; nil shows none.
+    var contextMenu: (() -> NSMenu?)?
+
+    override func menu(for event: NSEvent) -> NSMenu? {
+        contextMenu?()
+    }
+
+    override func rightMouseDown(with event: NSEvent) {
+        guard let menu = contextMenu?() else { return super.rightMouseDown(with: event) }
+        NSMenu.popUpContextMenu(menu, with: event, for: self)
+    }
+
     override func mouseDown(with event: NSEvent) {
         let p = convert(event.locationInWindow, from: nil)
 
@@ -788,6 +800,11 @@ final class OverlayWindow: NSPanel {
 
     func showTranscriptSaveStatus(_ message: String, open: (() -> Void)? = nil) {
         host.showTranscriptSaveStatus(message, open: open)
+    }
+
+    var contextMenu: (() -> NSMenu?)? {
+        get { host.contextMenu }
+        set { host.contextMenu = newValue }
     }
 
     var onClear: (() -> Void)? {
@@ -1260,6 +1277,15 @@ final class OverlayWindow: NSPanel {
         sizeToFit(immediateShrink: true)
     }
 
+
+    /// Hide or show the bubble without stopping captions. The menu, the hot
+    /// key and the URL verb all come here.
+    func toggleHidden() {
+        var st = preferences.captionStyle
+        st.hidden.toggle()
+        preferences.captionStyle = st
+        if !st.hidden { reveal() }
+    }
 
     /// Reveal an intentionally enabled bubble even before the first caption
     /// arrives. Keeping this separate from `presentIfNeeded` avoids showing an

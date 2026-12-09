@@ -114,6 +114,13 @@ enum SettingsWindowController {
         show()
     }
 
+    /// Open the window on a given page.
+    static func show(pane: SettingsPane) {
+        selectedPane = pane
+        NotificationCenter.default.post(name: .syllivraSelectSettingsPane, object: pane.rawValue)
+        show()
+    }
+
     static func show() {
         if let w = window {
             NSApp.activate(ignoringOtherApps: true)

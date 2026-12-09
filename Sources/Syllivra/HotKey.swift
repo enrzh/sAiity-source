@@ -48,6 +48,33 @@ struct Shortcut: Equatable, Codable, Sendable {
         return map[Int(code)]
     }
 
+    /// The character an `NSMenuItem` key equivalent uses for this key, or
+    /// nil for a key a menu cannot show.
+    var menuCharacter: String? {
+        let code = Int(keyCode)
+        if let name = Self.keyName(keyCode), name.count == 1,
+           name.unicodeScalars.allSatisfy({ CharacterSet.alphanumerics.contains($0) }) {
+            return name.lowercased()
+        }
+        let function: [Int: Int] = [
+            kVK_F1: NSF1FunctionKey, kVK_F2: NSF2FunctionKey, kVK_F3: NSF3FunctionKey,
+            kVK_F4: NSF4FunctionKey, kVK_F5: NSF5FunctionKey, kVK_F6: NSF6FunctionKey,
+            kVK_F7: NSF7FunctionKey, kVK_F8: NSF8FunctionKey, kVK_F9: NSF9FunctionKey,
+            kVK_F10: NSF10FunctionKey, kVK_F11: NSF11FunctionKey, kVK_F12: NSF12FunctionKey,
+            kVK_F13: NSF13FunctionKey, kVK_F14: NSF14FunctionKey, kVK_F15: NSF15FunctionKey,
+            kVK_F16: NSF16FunctionKey, kVK_F17: NSF17FunctionKey, kVK_F18: NSF18FunctionKey,
+            kVK_F19: NSF19FunctionKey, kVK_F20: NSF20FunctionKey,
+        ]
+        if let f = function[code], let scalar = UnicodeScalar(f) { return String(Character(scalar)) }
+        switch code {
+        case kVK_Space: return " "
+        case kVK_Return: return "\r"
+        case kVK_Escape: return "\u{1b}"
+        case kVK_Tab: return "\t"
+        default: return nil
+        }
+    }
+
     /// AppKit modifier flags -> Carbon mask, for translating a recorded event.
     static func carbonModifiers(from flags: NSEvent.ModifierFlags) -> UInt32 {
         var m: UInt32 = 0
@@ -137,6 +164,17 @@ final class HotKeyCenter {
     }
 
     private var refs: [Action: EventHotKeyRef] = [:]
+    private var lastClaim: [Action: Date] = [:]
+
+    /// One key press, one action. A shortcut that is also shown in the open
+    /// menu can arrive twice — as the global hot key and as the menu's key
+    /// equivalent. The first claim wins; a second within half a second is
+    /// the same press and is dropped.
+    func claim(_ action: Action, now: Date = Date()) -> Bool {
+        if let last = lastClaim[action], now.timeIntervalSince(last) < 0.5 { return false }
+        lastClaim[action] = now
+        return true
+    }
     private var handlers: [Action: () -> Void] = [:]
     private var installed = false
     private(set) var suspended = false
@@ -215,6 +253,7 @@ final class HotKeyCenter {
                 guard idx < HotKeyCenter.Action.allCases.count else { return }
                 let action = HotKeyCenter.Action.allCases[idx]
                 NSLog("Syllivra hotkey fired: \(action.rawValue)")
+                guard HotKeyCenter.shared.claim(action) else { return }
                 HotKeyCenter.shared.handlers[action]?()
             }
             return noErr
