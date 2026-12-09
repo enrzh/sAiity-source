@@ -20,25 +20,22 @@ import Testing
 
 @MainActor
 @Suite(.serialized) struct SettingsStateHonestyAppStateTests {
-    private static let keys = ["asrEngine", "translateTo", CaptionStyle.key]
-
+    /// The recognition engine is still read from the standard domain, so it
+    /// is saved and restored there; everything else runs on a private suite.
     private static func withStoredSettings(showTranslation: Bool, _ body: () -> Void) {
         let defaults = UserDefaults.standard
-        let snapshot = keys.map { ($0, defaults.object(forKey: $0)) }
-        let savedStyle = CaptionStyle.current
+        let savedEngine = defaults.object(forKey: "asrEngine")
         defer {
-            snapshot.forEach { key, value in
-                if let value { defaults.set(value, forKey: key) }
-                else { defaults.removeObject(forKey: key) }
-            }
-            CaptionStyle.current = savedStyle
+            if let savedEngine { defaults.set(savedEngine, forKey: "asrEngine") }
+            else { defaults.removeObject(forKey: "asrEngine") }
         }
         defaults.removeObject(forKey: "asrEngine")
-        defaults.removeObject(forKey: "translateTo")
-        var style = CaptionStyle()
-        style.showTranslation = showTranslation
-        CaptionStyle.current = style
-        body()
+        withIsolatedPreferences { _ in
+            var style = CaptionStyle()
+            style.showTranslation = showTranslation
+            CaptionStyle.current = style
+            body()
+        }
     }
 
     @Test("a fresh state without a target leaves the translation switch alone")

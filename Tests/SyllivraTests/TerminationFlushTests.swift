@@ -21,18 +21,10 @@ extension SavedTranscriptOperationTests {
 @MainActor
 @Suite(.serialized) struct TerminationFlushTests {
 
-    /// Preferences the quit path reads. Restored so a test cannot leave the
-    /// developer's own settings changed.
+    /// The quit path reads preferences; a private suite keeps a test from
+    /// changing the developer's own settings.
     private func snapshottingPreferences(_ work: () async -> Void) async {
-        let keys = ["announceCaptions", "translateTo", "saveTranscript", CaptionStyle.key]
-        let snapshot = keys.map { ($0, UserDefaults.standard.object(forKey: $0)) }
-        defer {
-            snapshot.forEach { key, value in
-                if let value { UserDefaults.standard.set(value, forKey: key) }
-                else { UserDefaults.standard.removeObject(forKey: key) }
-            }
-        }
-        await work()
+        await withIsolatedPreferences { _ in await work() }
     }
 
     @Test("quitting closes the sentence that was still being assembled",

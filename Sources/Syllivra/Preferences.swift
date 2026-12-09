@@ -116,6 +116,67 @@ final class Preferences: @unchecked Sendable {
         set { write(\.captionIdentifySpeakers) { $0.set(newValue, forKey: Key.captionIdentifySpeakers) } }
     }
 
+    /// The caption bubble's look. JSON-encoded `CaptionStyle`; anything that
+    /// does not decode reads as the default style.
+    ///
+    /// The decoded value is cached, so the caption render path does not pay a
+    /// UserDefaults round trip through `cfprefsd` plus a full `JSONDecoder`
+    /// decode several times a second. Every writer goes through the setter,
+    /// which drops the cache and tells the live bubble.
+    var captionStyle: CaptionStyle {
+        get {
+            access(keyPath: \.captionStyle)
+            styleLock.lock()
+            defer { styleLock.unlock() }
+            if let cachedStyle { return cachedStyle }
+            guard let d = defaults.data(forKey: Key.captionStyle),
+                  let s = try? JSONDecoder().decode(CaptionStyle.self, from: d) else {
+                return CaptionStyle()
+            }
+            cachedStyle = s
+            return s
+        }
+        set {
+            withMutation(keyPath: \.captionStyle) {
+                styleLock.withLock {
+                    cachedStyle = nil
+                    if let d = try? JSONEncoder().encode(newValue) {
+                        defaults.set(d, forKey: Key.captionStyle)
+                    }
+                }
+            }
+            NotificationCenter.default.post(name: .syllivraCaptionStyleChanged, object: nil)
+        }
+    }
+    @ObservationIgnored private let styleLock = NSLock()
+    @ObservationIgnored private var cachedStyle: CaptionStyle?
+
+    /// Where the caption bubble was last left, as `NSStringFromRect`.
+    var captionFrame: NSRect? {
+        get { read(\.captionFrame) { $0.string(forKey: Key.captionFrame).map(NSRectFromString) } }
+        set {
+            write(\.captionFrame) {
+                if let newValue { $0.set(NSStringFromRect(newValue), forKey: Key.captionFrame) }
+                else { $0.removeObject(forKey: Key.captionFrame) }
+            }
+        }
+    }
+
+    /// A bubble width the user chose by dragging an edge; nil when none.
+    var captionUserWidth: Double? {
+        get {
+            read(\.captionUserWidth) {
+                $0.object(forKey: Key.captionUserWidth) == nil ? nil : $0.double(forKey: Key.captionUserWidth)
+            }
+        }
+        set {
+            write(\.captionUserWidth) {
+                if let newValue { $0.set(newValue, forKey: Key.captionUserWidth) }
+                else { $0.removeObject(forKey: Key.captionUserWidth) }
+            }
+        }
+    }
+
     // MARK: - Translation
 
     /// BCP-47 caption translation target; nil means off (the key is removed).

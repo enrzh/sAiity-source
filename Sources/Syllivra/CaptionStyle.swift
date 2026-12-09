@@ -159,8 +159,6 @@ struct CaptionStyle: Equatable, Codable, Sendable {
     var showTranslation: Bool = true
     var hidden: Bool = false           // hide the bubble without stopping capture
 
-    static let key = "captionStyle"
-
     private enum CodingKeys: String, CodingKey {
         case original, translation, lineGap, cornerRadius, glassStyle, tintHex
         case widthFraction, screenMargin, maxHeight, autoResize, showTranslation, hidden
@@ -199,30 +197,10 @@ struct CaptionStyle: Equatable, Codable, Sendable {
         hidden = try c.decodeIfPresent(Bool.self, forKey: .hidden) ?? false
     }
 
-    /// The decoded style, kept so the caption render path does not pay a
-    /// UserDefaults round-trip through `cfprefsd` plus a full `JSONDecoder`
-    /// decode several times a second. The value only changes when settings are
-    /// edited, and every production writer goes through the setter below, which
-    /// drops the cache.
-    private static var cachedCurrent: CaptionStyle?
-
+    /// The style in effect. Stored, cached and broadcast by `Preferences`.
     static var current: CaptionStyle {
-        get {
-            if let cachedCurrent { return cachedCurrent }
-            guard let d = UserDefaults.standard.data(forKey: key),
-                  let s = try? JSONDecoder().decode(CaptionStyle.self, from: d) else {
-                return CaptionStyle()
-            }
-            cachedCurrent = s
-            return s
-        }
-        set {
-            cachedCurrent = nil
-            if let d = try? JSONEncoder().encode(newValue) {
-                UserDefaults.standard.set(d, forKey: key)
-            }
-            NotificationCenter.default.post(name: .syllivraCaptionStyleChanged, object: nil)
-        }
+        get { Preferences.shared.captionStyle }
+        set { Preferences.shared.captionStyle = newValue }
     }
 
     static func color(fromHex hex: String) -> NSColor? {

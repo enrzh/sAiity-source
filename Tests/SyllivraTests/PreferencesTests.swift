@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Testing
 
@@ -71,6 +72,46 @@ import Testing
             #expect(defaults.object(forKey: "saveTranscript") as? Bool == true)
             #expect(defaults.object(forKey: "recordingNoticeShown") as? Bool == true)
             #expect(defaults.object(forKey: "transcriptRetentionDays") as? Int == 30)
+        }
+    }
+
+    @Test("the caption style is JSON under captionStyle, cached per instance, and broadcast on change")
+    func captionStyleStorage() throws {
+        try withIsolatedPreferences { preferences in
+            let defaults = preferences.defaults
+            #expect(preferences.captionStyle == CaptionStyle())
+            var style = CaptionStyle()
+            style.lineGap = 11
+            let posts = NSLock()
+            var postCount = 0
+            let changes = NotificationCenter.default.addObserver(
+                forName: .syllivraCaptionStyleChanged, object: nil, queue: nil) { _ in
+                    posts.withLock { postCount += 1 }
+                }
+            defer { NotificationCenter.default.removeObserver(changes) }
+            preferences.captionStyle = style
+            #expect(posts.withLock { postCount } >= 1)
+            let data = try #require(defaults.data(forKey: "captionStyle"))
+            #expect(try JSONDecoder().decode(CaptionStyle.self, from: data) == style)
+            #expect(CaptionStyle.current == style)
+            defaults.set(Data("not json".utf8), forKey: "captionStyle")
+            #expect(Preferences(defaults: defaults).captionStyle == CaptionStyle())
+        }
+    }
+
+    @Test("the bubble frame is an NSStringFromRect string and the user width a double")
+    func captionFrameStorage() {
+        withIsolatedPreferences { preferences in
+            let defaults = preferences.defaults
+            #expect(preferences.captionFrame == nil && preferences.captionUserWidth == nil)
+            FrameStore.save(NSRect(x: 10, y: 20, width: 300, height: 110), in: preferences)
+            #expect(defaults.string(forKey: "captionFrame") == NSStringFromRect(NSRect(x: 10, y: 20, width: 300, height: 110)))
+            FrameStore.saveUserWidth(420, in: preferences)
+            #expect(defaults.object(forKey: "captionUserWidth") as? Double == 420)
+            #expect(FrameStore.loadUserWidth(from: preferences) == 420)
+            FrameStore.reset(in: preferences)
+            #expect(defaults.object(forKey: "captionFrame") == nil)
+            #expect(defaults.object(forKey: "captionUserWidth") == nil)
         }
     }
 

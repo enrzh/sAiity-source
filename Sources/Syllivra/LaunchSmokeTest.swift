@@ -279,9 +279,9 @@ final class LaunchSmokeTest {
     /// Real native views and presentation transitions, without audio capture,
     /// model downloads, clipboard writes or permanent settings changes.
     private func exerciseUserSurfaces() {
-        let defaults = UserDefaults.standard
-        let keys = [CaptionStyle.key, "captionFrame",
-                    "captionUserWidth", "onboardingResumeStep"]
+        let defaults = Preferences.shared.defaults
+        let keys = [Preferences.Key.captionStyle, Preferences.Key.captionFrame,
+                    Preferences.Key.captionUserWidth, Preferences.Key.onboardingResumeStep]
         let saved = keys.map { ($0, defaults.object(forKey: $0)) }
         let captionStyle = CaptionStyle.current
         defer {

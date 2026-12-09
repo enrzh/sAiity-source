@@ -65,73 +65,75 @@ extension SavedTranscriptOperationTests.SettingsWindowTests {
 
     @Test("unselected old warm owner drains before unlink and keeps removal admission closed")
     func oldWarmOwnerDrainsBeforeUnlink() async throws {
-        let scratch = try #require(ProcessInfo.processInfo.environment["CODEX_TASK_TMP"])
-        let directory = URL(fileURLWithPath: scratch)
-            .appendingPathComponent("old-warm-\(UUID().uuidString)")
-        let file = directory.appendingPathComponent("model.bin")
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        try Data("fake".utf8).write(to: file)
-        defer { try? FileManager.default.removeItem(at: directory) }
+        try await withIsolatedPreferences { _ in
+            let scratch = try #require(ProcessInfo.processInfo.environment["CODEX_TASK_TMP"])
+            let directory = URL(fileURLWithPath: scratch)
+                .appendingPathComponent("old-warm-\(UUID().uuidString)")
+            let file = directory.appendingPathComponent("model.bin")
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            try Data("fake".utf8).write(to: file)
+            defer { try? FileManager.default.removeItem(at: directory) }
 
-        let defaults = UserDefaults.standard
-        let keys = ["asrEngine", "translationEngine",
-                    "translateTo",
-                    CaptionStyle.key,
-                    "assetLoadFailures"]
-        let previous = keys.map { ($0, defaults.object(forKey: $0)) }
-        let session = CaptionSession.shared
-        let previousRelease = session.releaseModels
-        let previousState = session.state
-        let wasRemoving = session.isRemovingModels
-        try #require(!wasRemoving && !session.isProcessingTranscript)
-        defer {
-            session.releaseModels = previousRelease
-            session.publish(previousState)
-            session.setRemovingModels(wasRemoving)
-            for (key, value) in previous { defaults.set(value, forKey: key) }
+            let defaults = UserDefaults.standard
+            // Only what is still read from the standard domain; the rest runs on
+            // a private preferences suite.
+            let keys = ["asrEngine", "translationEngine",
+                        "assetLoadFailures"]
+            let previous = keys.map { ($0, defaults.object(forKey: $0)) }
+            let session = CaptionSession.shared
+            let previousRelease = session.releaseModels
+            let previousState = session.state
+            let wasRemoving = session.isRemovingModels
+            try #require(!wasRemoving && !session.isProcessingTranscript)
+            defer {
+                session.releaseModels = previousRelease
+                session.publish(previousState)
+                session.setRemovingModels(wasRemoving)
+                for (key, value) in previous { defaults.set(value, forKey: key) }
+            }
+            session.publish(.idle)
+            let state = AppState()
+            let gate = AsyncStream<Void>.makeStream()
+            defer { gate.continuation.yield(()); gate.continuation.finish() }
+            var releaseEntered = false, releaseFinished = false, deleteFinished = false
+            var events: [String] = []
+            session.releaseModels = {
+                #expect(session.isRemovingModels)
+                #expect(FileManager.default.fileExists(atPath: file.path))
+                releaseEntered = true
+                events.append("release-enter")
+                for await _ in gate.stream { break }
+                releaseFinished = true
+                events.append("release-exit")
+            }
+            let asset = ModelAsset(id: "test.old-warm.\(UUID().uuidString)", family: .translation,
+                title: "Synthetic old warm owner", detail: "", recommended: false, licence: nil,
+                advertisedBytes: 4, storage: .directory(directory, markers: ["model.bin"]),
+                removal: .remove(directory), use: .never, install: nil,
+                unload: {
+                    MainActor.assumeIsolated {
+                        #expect(releaseFinished && session.isRemovingModels)
+                        #expect(FileManager.default.fileExists(atPath: file.path))
+                        events.append("unlink-boundary")
+                    }
+                })
+            let deletion = Task { @MainActor in await state.delete(asset); deleteFinished = true }
+            let deadline = ContinuousClock.now + .seconds(2)
+            while !releaseEntered, !deleteFinished, ContinuousClock.now < deadline { await Task.yield() }
+            #expect(releaseEntered && !deleteFinished)
+            if releaseEntered {
+                #expect(session.isRemovingModels)
+                #expect(FileManager.default.fileExists(atPath: file.path))
+            }
+            // Always unblock and await the task, including the expected RED path.
+            gate.continuation.yield(())
+            gate.continuation.finish()
+            await deletion.value
+            #expect(events == ["release-enter", "release-exit", "unlink-boundary"])
+            #expect(state.modelError == nil)
+            #expect(!FileManager.default.fileExists(atPath: file.path))
+            #expect(!session.isRemovingModels)
         }
-        session.publish(.idle)
-        let state = AppState()
-        let gate = AsyncStream<Void>.makeStream()
-        defer { gate.continuation.yield(()); gate.continuation.finish() }
-        var releaseEntered = false, releaseFinished = false, deleteFinished = false
-        var events: [String] = []
-        session.releaseModels = {
-            #expect(session.isRemovingModels)
-            #expect(FileManager.default.fileExists(atPath: file.path))
-            releaseEntered = true
-            events.append("release-enter")
-            for await _ in gate.stream { break }
-            releaseFinished = true
-            events.append("release-exit")
-        }
-        let asset = ModelAsset(id: "test.old-warm.\(UUID().uuidString)", family: .translation,
-            title: "Synthetic old warm owner", detail: "", recommended: false, licence: nil,
-            advertisedBytes: 4, storage: .directory(directory, markers: ["model.bin"]),
-            removal: .remove(directory), use: .never, install: nil,
-            unload: {
-                MainActor.assumeIsolated {
-                    #expect(releaseFinished && session.isRemovingModels)
-                    #expect(FileManager.default.fileExists(atPath: file.path))
-                    events.append("unlink-boundary")
-                }
-            })
-        let deletion = Task { @MainActor in await state.delete(asset); deleteFinished = true }
-        let deadline = ContinuousClock.now + .seconds(2)
-        while !releaseEntered, !deleteFinished, ContinuousClock.now < deadline { await Task.yield() }
-        #expect(releaseEntered && !deleteFinished)
-        if releaseEntered {
-            #expect(session.isRemovingModels)
-            #expect(FileManager.default.fileExists(atPath: file.path))
-        }
-        // Always unblock and await the task, including the expected RED path.
-        gate.continuation.yield(())
-        gate.continuation.finish()
-        await deletion.value
-        #expect(events == ["release-enter", "release-exit", "unlink-boundary"])
-        #expect(state.modelError == nil)
-        #expect(!FileManager.default.fileExists(atPath: file.path))
-        #expect(!session.isRemovingModels)
     }
 }
 
@@ -432,48 +434,50 @@ extension SavedTranscriptOperationTests {
 
     @Test("recognition deletion releases the backend without a selected engine")
     func recognitionDeletionReleasesBackendWithoutSelectedEngine() async {
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("syllivra-delete-\(UUID().uuidString)", isDirectory: true)
-        try? FileManager.default.createDirectory(at: directory,
-                                                  withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: directory) }
+        await withIsolatedPreferences { _ in
+            let directory = FileManager.default.temporaryDirectory
+                .appendingPathComponent("syllivra-delete-\(UUID().uuidString)", isDirectory: true)
+            try? FileManager.default.createDirectory(at: directory,
+                                                      withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: directory) }
 
-        let asset = ModelAsset(
-            id: "test-recognition",
-            family: .recognition,
-            title: "Test recognition",
-            detail: "",
-            recommended: false,
-            licence: nil,
-            advertisedBytes: nil,
-            storage: .directory(directory, markers: []),
-            removal: .remove(directory),
-            use: .never,
-            install: nil)
-        let defaults = UserDefaults.standard
-        let keys = ["asrEngine", "translateTo", CaptionStyle.key]
-        let snapshot = keys.map { ($0, defaults.object(forKey: $0)) }
-        defer {
-            snapshot.forEach { key, value in
-                if let value { defaults.set(value, forKey: key) }
-                else { defaults.removeObject(forKey: key) }
+            let asset = ModelAsset(
+                id: "test-recognition",
+                family: .recognition,
+                title: "Test recognition",
+                detail: "",
+                recommended: false,
+                licence: nil,
+                advertisedBytes: nil,
+                storage: .directory(directory, markers: []),
+                removal: .remove(directory),
+                use: .never,
+                install: nil)
+            let defaults = UserDefaults.standard
+            let keys = ["asrEngine"]
+            let snapshot = keys.map { ($0, defaults.object(forKey: $0)) }
+            defer {
+                snapshot.forEach { key, value in
+                    if let value { defaults.set(value, forKey: key) }
+                    else { defaults.removeObject(forKey: key) }
+                }
             }
-        }
-        let state = AppState()
-        var released = 0
-        let previousRelease = CaptionSession.shared.releaseModels
-        let previousState = CaptionSession.shared.state
-        CaptionSession.shared.releaseModels = { released += 1 }
-        CaptionSession.shared.publish(.idle)
-        defer {
-            CaptionSession.shared.releaseModels = previousRelease
-            CaptionSession.shared.publish(previousState)
-        }
+            let state = AppState()
+            var released = 0
+            let previousRelease = CaptionSession.shared.releaseModels
+            let previousState = CaptionSession.shared.state
+            CaptionSession.shared.releaseModels = { released += 1 }
+            CaptionSession.shared.publish(.idle)
+            defer {
+                CaptionSession.shared.releaseModels = previousRelease
+                CaptionSession.shared.publish(previousState)
+            }
 
-        await state.delete(asset)
+            await state.delete(asset)
 
-        #expect(released == 1)
-        #expect(!FileManager.default.fileExists(atPath: directory.path))
+            #expect(released == 1)
+            #expect(!FileManager.default.fileExists(atPath: directory.path))
+        }
     }
 
     @Test("model inventory refresh completes asynchronously and caches its snapshot")
@@ -488,7 +492,7 @@ extension SavedTranscriptOperationTests {
     @Test("settings uses the navigation shell")
     func settingsUsesNavigationShell() {
         let defaults = UserDefaults.standard
-        let keys = ["asrEngine", "translateTo", CaptionStyle.key]
+        let keys = ["asrEngine", "translateTo", "captionStyle"]
         let snapshot = keys.map { ($0, defaults.object(forKey: $0)) }
         defer {
             snapshot.forEach { key, value in

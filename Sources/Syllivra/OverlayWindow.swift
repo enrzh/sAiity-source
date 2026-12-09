@@ -2,15 +2,12 @@ import AppKit
 
 /// Where the caption bubble lives, remembered across launches.
 enum FrameStore {
-    private static let key = "captionFrame"
-
-    static func save(_ f: NSRect) {
-        UserDefaults.standard.set(NSStringFromRect(f), forKey: key)
+    static func save(_ f: NSRect, in preferences: Preferences = .shared) {
+        preferences.captionFrame = f
     }
 
-    static func load() -> NSRect? {
-        guard let s = UserDefaults.standard.string(forKey: key) else { return nil }
-        let r = NSRectFromString(s)
+    static func load(from preferences: Preferences = .shared) -> NSRect? {
+        guard let r = preferences.captionFrame else { return nil }
         return (r.width > 1 && r.height > 1) ? r : nil
     }
 
@@ -21,24 +18,22 @@ enum FrameStore {
     /// deriving "the user picked this width" from it was wrong — and it switched
     /// off the automatic width and the screen margin for everyone from their
     /// second launch onwards.
-    private static let widthKey = "captionUserWidth"
-
-    static func saveUserWidth(_ w: CGFloat) {
-        UserDefaults.standard.set(Double(w), forKey: widthKey)
+    static func saveUserWidth(_ w: CGFloat, in preferences: Preferences = .shared) {
+        preferences.captionUserWidth = Double(w)
     }
 
-    static func loadUserWidth() -> CGFloat? {
-        let v = UserDefaults.standard.double(forKey: widthKey)
+    static func loadUserWidth(from preferences: Preferences = .shared) -> CGFloat? {
+        let v = preferences.captionUserWidth ?? 0
         return v > 1 ? CGFloat(v) : nil
     }
 
-    static func clearUserWidth() {
-        UserDefaults.standard.removeObject(forKey: widthKey)
+    static func clearUserWidth(in preferences: Preferences = .shared) {
+        preferences.captionUserWidth = nil
     }
 
-    static func reset() {
-        UserDefaults.standard.removeObject(forKey: key)
-        clearUserWidth()
+    static func reset(in preferences: Preferences = .shared) {
+        preferences.captionFrame = nil
+        clearUserWidth(in: preferences)
     }
 
     /// Pull a saved frame back onto a screen that still exists. Shrink before
@@ -731,7 +726,10 @@ final class OverlayWindow: NSPanel {
 
     private var saveWork: DispatchWorkItem?
     private var hasCustomFrame = false
-    private var appliedHidden = CaptionStyle.current.hidden
+    /// Captured at construction, so notification callbacks read the same
+    /// preferences as the code that created the window.
+    private let preferences = Preferences.shared
+    private var appliedHidden = Preferences.shared.captionStyle.hidden
     /// Width chosen by dragging an edge; nil = size to the text.
     private var userWidth: CGFloat?
 
@@ -812,7 +810,7 @@ final class OverlayWindow: NSPanel {
 
         contentMinSize = NSSize(width: 280, height: 110)
         restoreFrame()
-        applyStyle(CaptionStyle.current)
+        applyStyle(preferences.captionStyle)
 
         // A user-dragged edge sets the bubble's width; from then on text wraps
         // to it instead of the bubble resizing itself around the text.
@@ -824,10 +822,10 @@ final class OverlayWindow: NSPanel {
                     // A deliberate edge drag is the opt-in manual sizing mode.
                     // Keep the setting honest so the next launch restores the
                     // width the user actually chose.
-                    if CaptionStyle.current.autoResize {
-                        var style = CaptionStyle.current
+                    if preferences.captionStyle.autoResize {
+                        var style = preferences.captionStyle
                         style.autoResize = false
-                        CaptionStyle.current = style
+                        preferences.captionStyle = style
                     }
                     // Cap what we remember, not just what we draw: an
                     // un-capped width restored later on a smaller display is
@@ -838,23 +836,29 @@ final class OverlayWindow: NSPanel {
                     self.userWidth = w
                     self.hasCustomFrame = true
                     // The one place a deliberate width is recorded.
-                    FrameStore.saveUserWidth(w)
+                    FrameStore.saveUserWidth(w, in: self.preferences)
                     self.sizeToFit(immediateShrink: true)
                     self.keepOnScreen()
-                    FrameStore.save(self.frame)
+                    FrameStore.save(self.frame, in: self.preferences)
                 }
             }
 
         NotificationCenter.default.addObserver(
             forName: .syllivraCaptionStyleChanged, object: nil, queue: .main) { [weak self] _ in
-                Task { @MainActor [weak self] in self?.applyStyle(CaptionStyle.current) }
+                Task { @MainActor [weak self] in
+                    guard let self else { return }
+                    self.applyStyle(self.preferences.captionStyle)
+                }
             }
         // Reduce Transparency / Increase Contrast changing mid-session must
         // take effect immediately, like every other style change.
         NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification,
             object: nil, queue: .main) { [weak self] _ in
-                Task { @MainActor [weak self] in self?.applyStyle(CaptionStyle.current) }
+                Task { @MainActor [weak self] in
+                    guard let self else { return }
+                    self.applyStyle(self.preferences.captionStyle)
+                }
             }
         NotificationCenter.default.addObserver(
             forName: .syllivraCaptionPreview, object: nil, queue: .main) { [weak self] _ in
@@ -902,7 +906,7 @@ final class OverlayWindow: NSPanel {
     }
 
     private func restoreFrame() {
-        guard let saved = FrameStore.load(),
+        guard let saved = FrameStore.load(from: preferences),
               let screen = FrameStore.bestScreen(for: saved) else {
             if let s = NSScreen.main { setFrameInternal(defaultFrame(on: s), display: false) }
             return
@@ -912,9 +916,9 @@ final class OverlayWindow: NSPanel {
         // width". Restore a stored drag width only in manual sizing mode, so an
         // automatic bubble cannot inherit a stale width from an older session.
         let v = screen.visibleFrame
-        let st = CaptionStyle.current
+        let st = preferences.captionStyle
         userWidth = st.autoResize ? nil
-                                  : FrameStore.loadUserWidth().map { min($0, screen.visibleFrame.width) }
+                                  : FrameStore.loadUserWidth(from: preferences).map { min($0, screen.visibleFrame.width) }
         var f = FrameStore.clamp(saved, into: v)
         // A saved frame records WHERE the bubble was, never how wide it should
         // be. Without a stored user width the width is a setting, so a width
@@ -948,7 +952,7 @@ final class OverlayWindow: NSPanel {
             // Applied after the drag ends rather than during it, so the bubble
             // does not fight the cursor — but it always ends up on screen.
             self.keepOnScreen()
-            FrameStore.save(self.frame)
+            FrameStore.save(self.frame, in: self.preferences)
         }
         saveWork = w
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4, execute: w)
@@ -958,7 +962,7 @@ final class OverlayWindow: NSPanel {
         // A display was added, removed or resized. Whatever the bubble's width
         // was — a remembered drag from a wider monitor, most likely — it has to
         // fit the screen it is on now.
-        userWidth = CaptionStyle.current.autoResize ? nil : userWidth.map {
+        userWidth = preferences.captionStyle.autoResize ? nil : userWidth.map {
             min($0, (FrameStore.bestScreen(for: frame) ?? NSScreen.main)?.visibleFrame.width ?? $0)
         }
         keepOnScreen()
@@ -981,7 +985,7 @@ final class OverlayWindow: NSPanel {
     /// saw two layout events per line. Nothing about the text enters this
     /// calculation any more.
     private func targetWidth(in visible: NSRect) -> CGFloat {
-        let st = CaptionStyle.current
+        let st = preferences.captionStyle
         if !st.autoResize, let uw = userWidth {
             return BubbleGeometry.draggedWidth(uw, visible: visible.width)
         }
@@ -1128,7 +1132,7 @@ final class OverlayWindow: NSPanel {
     /// The rule is simply that the bubble is always fully on screen.
     func keepOnScreen() {
         guard let screen = FrameStore.bestScreen(for: frame) ?? NSScreen.main else { return }
-        let margin = CGFloat(CaptionStyle.current.screenMargin)
+        let margin = CGFloat(preferences.captionStyle.screenMargin)
         let f = clampKeepingBottom(frame, into: screen.visibleFrame, margin: margin)
         if f != frame { setFrameInternal(f) }
     }
@@ -1142,7 +1146,7 @@ final class OverlayWindow: NSPanel {
     private func clampKeepingBottom(_ rect: NSRect, into visible: NSRect,
                                     margin: CGFloat) -> NSRect {
         BubbleGeometry.clamp(rect, into: visible, margin: margin,
-                             respectMargin: CaptionStyle.current.autoResize || userWidth == nil)
+                             respectMargin: preferences.captionStyle.autoResize || userWidth == nil)
     }
 
     /// Push the persisted look onto the live window. Called on every change so
@@ -1151,7 +1155,7 @@ final class OverlayWindow: NSPanel {
     /// set Reduce Transparency system-wide has answered the glass question for
     /// every app; the bubble does not get to overrule that.
     private var effectiveStyle: CaptionStyle {
-        var st = CaptionStyle.current
+        var st = preferences.captionStyle
         let a11y = NSWorkspace.shared
         if a11y.accessibilityDisplayShouldReduceTransparency,
            st.glassStyle != CaptionStyle.solidGlass {
@@ -1183,7 +1187,7 @@ final class OverlayWindow: NSPanel {
         let st = effectiveStyle
         if st.autoResize {
             userWidth = nil
-            FrameStore.clearUserWidth()
+            FrameStore.clearUserWidth(in: preferences)
         }
         // Every visual property comes from the struct. Nothing is hardcoded
         // here any more: the original used to be fixed white/semibold and the
@@ -1236,7 +1240,7 @@ final class OverlayWindow: NSPanel {
     /// arrives. Keeping this separate from `presentIfNeeded` avoids showing an
     /// empty panel on launch while making the Show Bubble toggle immediate.
     func reveal() {
-        guard !CaptionStyle.current.hidden else { return }
+        guard !preferences.captionStyle.hidden else { return }
         guard let screen = FrameStore.bestScreen(for: frame) ?? NSScreen.main else { return }
         if frame.width <= 1 || frame.height <= 1 {
             setFrameInternal(defaultFrame(on: screen), display: false)
@@ -1250,7 +1254,7 @@ final class OverlayWindow: NSPanel {
     /// another monitor. Ordering that frame front does not make the bubble
     /// visible; repair it first, then raise the panel explicitly.
     private func presentIfNeeded(allowEmpty: Bool = false) {
-        guard !CaptionStyle.current.hidden, allowEmpty || !history.entries.isEmpty else {
+        guard !preferences.captionStyle.hidden, allowEmpty || !history.entries.isEmpty else {
             orderOut(nil)
             return
         }
@@ -1261,8 +1265,8 @@ final class OverlayWindow: NSPanel {
         }
         let repaired = BubbleGeometry.clamp(frame,
                                             into: visible,
-                                            margin: CGFloat(CaptionStyle.current.screenMargin),
-                                            respectMargin: CaptionStyle.current.autoResize || userWidth == nil)
+                                            margin: CGFloat(preferences.captionStyle.screenMargin),
+                                            respectMargin: preferences.captionStyle.autoResize || userWidth == nil)
         if repaired != frame { setFrameInternal(repaired, display: false) }
         alphaValue = 1
         if !isVisible {
@@ -1276,7 +1280,7 @@ final class OverlayWindow: NSPanel {
     /// Show sample text so legibility can be judged without waiting for someone
     /// to speak.
     func showPreview() {
-        let st = CaptionStyle.current
+        let st = preferences.captionStyle
         clearHistory()
         show(text: CaptionStyle.longPreviewOriginal, isFinal: true, sentenceID: -1)
         showTranslation(st.showTranslation ? CaptionStyle.longPreviewTranslation : "",
@@ -1291,7 +1295,7 @@ final class OverlayWindow: NSPanel {
     func resetPosition() {
         hasCustomFrame = false
         userWidth = nil
-        FrameStore.reset()
+        FrameStore.reset(in: preferences)
         // Recompute rather than keeping the width the bubble happens to have.
         // Reset has just discarded the user's chosen width, so the width is a
         // setting again — carrying the old one forward is how a dragged-wide
@@ -1315,7 +1319,7 @@ final class OverlayWindow: NSPanel {
             volatileSentenceID = isFinal ? nil : id
             renderHistory(changedSentenceID: id, immediate: isFinal)
         }
-        // effectiveStyle, not CaptionStyle.current: captions update several
+        // effectiveStyle, not the stored style: captions update several
         // times a second, and reading the raw style here dropped the
         // accessibility adjustments applyStyle had just made — Increase
         // Contrast survived only until the next caption arrived.
@@ -1391,7 +1395,7 @@ final class OverlayWindow: NSPanel {
     /// True only while a caption row is actually on screen. A hidden bubble,
     /// or one cleared down to an empty panel, is not showing a caption.
     var hasVisibleCaption: Bool {
-        !CaptionStyle.current.hidden && !history.entries.isEmpty
+        !preferences.captionStyle.hidden && !history.entries.isEmpty
     }
 
     func clearHistory(keepVisible: Bool = false) {

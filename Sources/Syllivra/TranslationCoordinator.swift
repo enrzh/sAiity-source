@@ -537,7 +537,7 @@ final class TranslationCoordinator {
               !display.isCleared(sentenceID),
               translateTo != nil, runtime.ready, runtime.swap == nil,
               pendingTranslations == 0,
-              CaptionStyle.current.showTranslation, !CaptionStyle.current.hidden else { return }
+              preferences.captionStyle.showTranslation, !preferences.captionStyle.hidden else { return }
         // The close path skips lines already in the target language; making
         // the same call about the same text here keeps live mode from filling
         // the row with a model's paraphrase of a line the close path then
@@ -565,7 +565,7 @@ final class TranslationCoordinator {
             && runtime.swap == nil && pendingTranslations == 0
             && request.sentenceID == display.sentenceID
             && !display.sentenceClosed && !display.isCleared(request.sentenceID)
-            && CaptionStyle.current.showTranslation && !CaptionStyle.current.hidden
+            && preferences.captionStyle.showTranslation && !preferences.captionStyle.hidden
     }
 
     /// True when the line already reads as the target language. Shared by the

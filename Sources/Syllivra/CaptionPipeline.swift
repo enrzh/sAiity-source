@@ -346,8 +346,8 @@ final class CaptionPipeline {
         // bubble does not change height every time a translation
         // lands and clears.
         overlay.reservesTranslationRow =
-            target != nil && CaptionStyle.current.showTranslation
-        if target == nil { overlay.applyStyle(CaptionStyle.current) }
+            target != nil && preferences.captionStyle.showTranslation
+        if target == nil { overlay.applyStyle(preferences.captionStyle) }
     }
 
     /// Live/at-sentence-end changed: drop what live mode had queued and
@@ -649,7 +649,7 @@ final class CaptionPipeline {
         captionCaptureStartedAt = nil
         clearCaptionInstant = nil
         overlay.reservesTranslationRow =
-            translation.translateTo != nil && CaptionStyle.current.showTranslation
+            translation.translateTo != nil && preferences.captionStyle.showTranslation
         recorder.startSession()
         captionSpeakerTimeline = CaptionSpeakerTimeline()
         captionSentenceIDs.removeAll()
@@ -1235,7 +1235,7 @@ final class CaptionPipeline {
             if !self.displayLifecycle.isCleared(sentenceID) {
                 let behind = self.displayLifecycle.sentenceID - sentenceID
                 self.overlay.showTranslation(out, forSentenceID: sentenceID, stale: behind > 0)
-                if CaptionStyle.current.showTranslation, behind <= 1 {
+                if self.preferences.captionStyle.showTranslation, behind <= 1 {
                     self.shownTranslationID = sentenceID
                 }
             }

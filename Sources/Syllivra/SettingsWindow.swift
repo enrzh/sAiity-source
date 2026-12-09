@@ -266,8 +266,9 @@ final class AppState {
         }
     }
 
-    var style: CaptionStyle = CaptionStyle.current {
-        didSet { CaptionStyle.current = style }
+    var style: CaptionStyle {
+        get { preferences.captionStyle }
+        set { preferences.captionStyle = newValue }
     }
 
     private func applyModelInventory(_ inventory: ModelInventory) {
