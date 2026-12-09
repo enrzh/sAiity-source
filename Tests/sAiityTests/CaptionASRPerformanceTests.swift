@@ -685,6 +685,18 @@ struct CaptionASRPerformanceTests {
         #expect(legacy.expectedTranslations == nil)
     }
 
+    @Test("Optional product duration and condition survive manifest decoding without changing legacy fixture shape")
+    func productFixtureMetadataRoundTrips() throws {
+        let fixture = try JSONDecoder().decode(CaptionBenchmarkFixture.self,
+            from: Data(#"{"audio":"synthetic.wav","condition":"clean","durationSeconds":5.25}"#.utf8))
+        let fields = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(fixture)) as? [String: Any])
+        #expect(fields["condition"] as? String == "clean")
+        #expect(fields["durationSeconds"] as? Double == 5.25)
+        let legacy = try JSONDecoder().decode(CaptionBenchmarkFixture.self, from: Data(#"{"audio":"legacy.wav"}"#.utf8))
+        let old = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(legacy)) as? [String: Any])
+        #expect(old["condition"] == nil && old["durationSeconds"] == nil)
+    }
+
     @Test("canonical benchmark configuration preserves tier and installed processing selection")
     func benchmarkConfigurationFields() throws {
         let translated = try Self.benchmarkConfiguration(profile: "captions", environment: [

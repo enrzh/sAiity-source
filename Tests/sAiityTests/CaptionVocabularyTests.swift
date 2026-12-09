@@ -27,7 +27,7 @@ import Testing
             }
         }
         #expect(unexpected.isEmpty)
-        let saved = UserDefaults.standard.data(forKey: CaptionVocabulary.correctionsKey)!
+        let saved = UserDefaults.standard.data(forKey: "dictationCorrections")!
         #expect((try? JSONDecoder().decode([CaptionVocabulary.Correction].self, from: saved))
                 == CaptionVocabulary.corrections)
     }
@@ -98,29 +98,34 @@ import Testing
     @Test("vocabulary is bounded, normalized, and locally persisted")
     func vocabularyStorage() {
         let oldTerms = CaptionVocabulary.terms
-        let old = UserDefaults.standard.object(forKey: CaptionVocabulary.key)
+        let old = UserDefaults.standard.object(forKey: "dictationVocabulary")
         defer {
             CaptionVocabulary.terms = oldTerms
-            if let old { UserDefaults.standard.set(old, forKey: CaptionVocabulary.key) }
-            else { UserDefaults.standard.removeObject(forKey: CaptionVocabulary.key) }
+            if let old { UserDefaults.standard.set(old, forKey: "dictationVocabulary") }
+            else { UserDefaults.standard.removeObject(forKey: "dictationVocabulary") }
         }
 
         CaptionVocabulary.serialized = " SwiftUI, swiftui; sAiity\n"
         #expect(CaptionVocabulary.terms == ["SwiftUI", "sAiity"])
         #expect(CaptionVocabulary.serialized == "SwiftUI, sAiity")
+        // Existing users' lists live under the original key name.
+        #expect(UserDefaults.standard.array(forKey: "dictationVocabulary") as? [String] == ["SwiftUI", "sAiity"])
     }
 
     @Test("caption vocabulary preserves exact spelling without inventing terms")
     func captionSpelling() {
         let oldTerms = CaptionVocabulary.terms
-        let old = UserDefaults.standard.object(forKey: CaptionVocabulary.key)
+        let old = UserDefaults.standard.object(forKey: "dictationVocabulary")
         defer {
             CaptionVocabulary.terms = oldTerms
-            if let old { UserDefaults.standard.set(old, forKey: CaptionVocabulary.key) }
-            else { UserDefaults.standard.removeObject(forKey: CaptionVocabulary.key) }
+            if let old { UserDefaults.standard.set(old, forKey: "dictationVocabulary") }
+            else { UserDefaults.standard.removeObject(forKey: "dictationVocabulary") }
         }
 
         CaptionVocabulary.serialized = "SwiftUI, sAiity"
+        #expect(CaptionVocabulary.key == "dictationVocabulary")
+        #expect(CaptionVocabulary.correctionsKey == "dictationCorrections")
+        #expect(UserDefaults.standard.array(forKey: "dictationVocabulary") as? [String] == ["SwiftUI", "sAiity"])
         #expect(CaptionVocabulary.preservingSpelling(in: "I use swiftui with saiity")
             == "I use SwiftUI with sAiity")
         #expect(CaptionVocabulary.preservingSpelling(in: "unrelated words")

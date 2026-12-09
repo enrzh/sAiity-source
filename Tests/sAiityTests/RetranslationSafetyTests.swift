@@ -223,6 +223,31 @@ extension SavedTranscriptOperationTests {
         }
     }
 
+    @Test("stopping captions keeps the shared resource gate occupied",
+          .timeLimit(.minutes(1)))
+    func stoppingBlocksLibraryAdmission() async throws {
+        try await TranscriptTestLibrary.withTemporaryDirectory { _ in
+            let session = try saveSession(["Keep this."])
+            defer { TranscriptStore.delete(session) }
+            let app = AppDelegate()
+            defer { app.setCaptionStateForTests(.idle) }
+            app.setCaptionStateForTests(.stopping)
+            #expect(CaptionSession.shared.isRunning)
+            #expect(CaptionSession.shared.isStopping)
+            let translator = FakeTranslator()
+            let retranslator = Retranslator()
+            retranslator.engineOverrideForTests = translator
+            let error = await finish(retranslator, session: session, target: "de")
+            #expect(error == String(localized: "Stop the captions first — the translator is busy with the live session."))
+            #expect(translator.prepareCalls == 0 && translator.translateCalls.isEmpty,
+                    "re-translation entered the engine during teardown")
+            #expect(TranscriptStore.segments(of: session).map(\.tr) == [nil])
+            app.setCaptionStateForTests(.idle)
+            #expect(!CaptionSession.shared.isRunning)
+            #expect(!CaptionSession.shared.isStopping)
+        }
+    }
+
     @Test("cancelling a run releases the model and leaves the transcript alone",
           .timeLimit(.minutes(1)))
     func cancellationReleasesTheModelAndKeepsTheTranscript() async throws {

@@ -167,6 +167,99 @@ extension SavedTranscriptOperationTests {
         }
     }
 
+    @Test("caption shortcut recording suspends global shortcuts and restores them on focus loss")
+    func captionShortcutSuspendsUntilFocusLeaves() {
+        let view = ShortcutRecorder.RecorderView(frame: .init(x: 0, y: 0, width: 130, height: 28))
+        let window = NSWindow(contentRect: view.frame, styleMask: [.titled], backing: .buffered, defer: false)
+        window.contentView = view
+        defer { window.makeFirstResponder(nil); window.orderOut(nil) }
+        let idle = view.accessibilityValue() as? String
+        #expect(!HotKeyCenter.shared.isSuspendedForTests)
+        #expect(view.accessibilityPerformPress())
+        #expect(view.accessibilityValue() as? String == String(localized: "Press keys…"))
+        #expect(HotKeyCenter.shared.isSuspendedForTests)
+        window.makeFirstResponder(nil)
+        #expect(view.accessibilityValue() as? String == idle)
+        #expect(!HotKeyCenter.shared.isSuspendedForTests, "focus loss must restore global shortcut handlers")
+    }
+
+    @Test("shortcut recording ends when the settings window loses key focus")
+    func shortcutRecordingEndsWhenWindowDeactivates() {
+        let view = ShortcutRecorder.RecorderView()
+        view.frame = .init(x: 0, y: 0, width: 170, height: 28)
+        let window = NSWindow(contentRect: view.frame, styleMask: [.titled], backing: .buffered, defer: false)
+        window.contentView = view
+        defer { window.makeFirstResponder(nil); window.orderOut(nil) }
+        #expect(view.accessibilityPerformPress())
+        #expect(view.accessibilityValue() as? String == String(localized: "Press keys…"))
+        #expect(HotKeyCenter.shared.isSuspendedForTests)
+        NotificationCenter.default.post(name: NSWindow.didResignKeyNotification, object: window)
+        #expect(view.accessibilityValue() as? String != String(localized: "Press keys…"))
+        #expect(!HotKeyCenter.shared.isSuspendedForTests, "switching apps must restore global shortcut handlers")
+    }
+
+    @Test("load health uses the frozen asset, clears only on a real load, and ignores absent files")
+    func loadHealthBindsFrozenSyntheticAsset() async throws {
+        let defaults = UserDefaults.standard
+        let keys = ["translationEngine", "assetLoadFailures"]
+        let previous = keys.map { ($0, defaults.object(forKey: $0)) }
+        defer {
+            for (key, value) in previous {
+                if let value { defaults.set(value, forKey: key) } else { defaults.removeObject(forKey: key) }
+            }
+        }
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("saiity-health-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let weights = directory.appendingPathComponent("model.safetensors")
+        try Data("fake".utf8).write(to: weights)
+        // Frozen before any loader await or selection change.
+        let id = "test.health.\(UUID().uuidString)"
+        let asset = ModelAsset(id: id, family: .translation, title: "Synthetic translation fixture", detail: "",
+            recommended: false, licence: nil, advertisedBytes: 4,
+            storage: .directory(directory, markers: ["model.safetensors"]),
+            removal: .remove(directory), use: .never, install: nil)
+        TranslationEngine.selected = .madlad
+        try await LoadHealth.$assetsForTests.withValue([asset]) {
+            let otherHealth = LoadHealth.all
+            var calls = 0
+            do {
+                let _: Int = try await LocalGeneration.loadModel(assetID: id, {
+                    calls += 1
+                    await Task.yield()
+                    TranslationEngine.selected = nil // An asset selected later must not inherit this failure.
+                    throw CocoaError(.fileReadCorruptFile)
+                }, onTiming: { _ in })
+                Issue.record("synthetic loader failure became success")
+            } catch { #expect(error is CocoaError) }
+            #expect(calls == 1 && LoadHealth.reason(for: id) != nil)
+            #expect(LoadHealth.all.filter { $0.key != id } == otherHealth.filter { $0.key != id })
+
+            LoadHealth.recordFailureIfInstalled(id, reason: "synthetic prior fault")
+            for error in [CancellationError() as any Error, URLError(.cancelled),
+                          TranslationEngineError.runtimeUnavailable("synthetic resource shortage")] {
+                let before = LoadHealth.all
+                do {
+                    let _: Int = try await LocalGeneration.loadModel(assetID: id, { throw error }, onTiming: { _ in })
+                    Issue.record("throwing loader became success")
+                } catch {}
+                #expect(LoadHealth.all == before) // No new damage and no clearing of an earlier fault.
+            }
+            let value = try await LocalGeneration.loadModel(assetID: id, { calls += 1; return 42 }, onTiming: { _ in })
+            #expect(value == 42 && calls == 2 && LoadHealth.reason(for: id) == nil)
+
+            try FileManager.default.removeItem(at: weights)
+            let beforeMissing = LoadHealth.all
+            do {
+                let _: Int = try await LocalGeneration.loadModel(assetID: id, {
+                    calls += 1; throw CocoaError(.fileReadCorruptFile)
+                }, onTiming: { _ in })
+            } catch {}
+            #expect(calls == 3 && LoadHealth.all == beforeMissing) // Not installed, even though loader threw.
+        }
+    }
+
     @Test("transcript content loads original and translated lines")
     func transcriptDisplaysBeforeLanguageAnalysis() async throws {
         try await TranscriptTestLibrary.withTemporaryDirectory { root in

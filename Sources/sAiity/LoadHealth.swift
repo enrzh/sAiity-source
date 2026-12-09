@@ -34,13 +34,27 @@ enum LoadHealth {
     /// load what was never downloaded is not damage, it is the normal
     /// not-installed state every other surface already explains.
     static func recordFailureIfInstalled(_ assetID: String, reason: String) {
-        guard let asset = ModelRegistry.assets().first(where: { $0.id == assetID }),
+        guard let asset = catalogue.first(where: { $0.id == assetID }),
               ModelRegistry.isInstalled(asset) else { return }
         var t = all
         guard t[assetID] != reason else { return }
         t[assetID] = reason
         UserDefaults.standard.set(t, forKey: key)
         NotificationCenter.default.post(name: changed, object: nil)
+    }
+
+    #if SAIITY_TEST_HOOKS
+    /// Replaces the registry for the current task, so a test can bind a
+    /// failure to a synthetic asset in a temporary directory instead of the
+    /// user's real models.
+    @TaskLocal static var assetsForTests: [ModelAsset]?
+    #endif
+
+    private static var catalogue: [ModelAsset] {
+        #if SAIITY_TEST_HOOKS
+        if let assetsForTests { return assetsForTests }
+        #endif
+        return ModelRegistry.assets()
     }
 
     static func clear(_ assetID: String) {

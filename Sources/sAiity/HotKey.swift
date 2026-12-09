@@ -197,6 +197,10 @@ final class HotKeyCenter {
 
     func rebindAll() { Action.allCases.forEach { rebind($0) } }
 
+    #if SAIITY_TEST_HOOKS
+    var isSuspendedForTests: Bool { suspended }
+    #endif
+
     func setSuspended(_ value: Bool) {
         guard suspended != value else { return }
         suspended = value
