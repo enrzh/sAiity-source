@@ -1,3 +1,5 @@
+> **Historical.** Planning document written before the app was reduced to live subtitles. It may describe features, models, scripts and directories that no longer exist (dictation, other recognition and translation engines, summaries, the release quality gate, Windows). It is not a description of the current app.
+
 # sAiity 2.0 Public Release Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.

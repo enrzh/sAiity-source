@@ -1,3 +1,5 @@
+> **Historical.** Planning document written before the app was reduced to live subtitles. It may describe features, models, scripts and directories that no longer exist (dictation, other recognition and translation engines, summaries, the release quality gate, Windows). It is not a description of the current app.
+
 # sAiity product quality and language coverage plan
 
 **Status:** Implementation authorized 9 October 2026: “implement it using agents”. Preserve the reviewed local candidate and execute from the current checkpoint.

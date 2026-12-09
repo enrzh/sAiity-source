@@ -1,5 +1,8 @@
 # Windows Overlay Spike
 
+> **Historical.** The Windows overlay spike, `windows/spike`, and the workflows `.github/workflows/windows-overlay.yml` and `windows-package.yml` were removed from the repository when the app was reduced to live subtitles on macOS. The paths and commands below no longer exist on this branch; they are kept as a record of the experiment. The Windows behaviour was never verified on a device.
+
+
 Status: source added; Windows build and visual behavior are unverified on this
 Mac host because the .NET SDK and Windows runtime are not installed here.
 

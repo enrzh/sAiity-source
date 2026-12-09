@@ -1,5 +1,8 @@
 # sAiity 2.0 — Windows and caption quality
 
+> **Historical roadmap, partly superseded.** The app was reduced to live subtitles. Of the features below, only anonymous speaker labels (1) and realtime captions and translation (5) still exist. Transcript summaries (2) and the shared dictionary for dictation (4) were removed; the vocabulary now serves captions only. Qwen is no longer a caption engine and the Gemma cleanup model is gone. Part 2 (Windows) describes research for a port; the Windows code and workflows were removed from the repository. Outgoing captions (3) remain a proposal. Nothing here is a commitment.
+
+
 Originally written 2026-08-14 against v1.3.0; Mac feature status updated
 2026-10-09 from source. Windows research below is historical planning, not a
 current device verification or a shipped Windows release.

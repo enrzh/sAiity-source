@@ -1,3 +1,5 @@
+> **Historical.** Planning document written before the app was reduced to live subtitles. It may describe features, models, scripts and directories that no longer exist (dictation, other recognition and translation engines, summaries, the release quality gate, Windows). It is not a description of the current app.
+
 # Japanese and mixed-language processing implementation plan
 
 > **For agentic workers:** Use subagent-driven-development or executing-plans to implement this plan task by task, with focused regression checks and an independent final review.

@@ -1,3 +1,5 @@
+> **Historical.** Planning document written before the app was reduced to live subtitles. It may describe features, models, scripts and directories that no longer exist (dictation, other recognition and translation engines, summaries, the release quality gate, Windows). It is not a description of the current app.
+
 # Hy-MT2 Translation Specialist Design
 
 ## Goal

@@ -1,3 +1,5 @@
+> **Historical.** Planning document written before the app was reduced to live subtitles. It may describe features, models, scripts and directories that no longer exist (dictation, other recognition and translation engines, summaries, the release quality gate, Windows). It is not a description of the current app.
+
 # sAiity processing and prompt improvement plan
 
 Improve caption reliability and dictation accuracy first, then reduce the time spent in cleanup and translation. Reuse the current models and processing utilities. The most useful next work is fixing inconsistent finalization, bounding the new Qwen engine, and measuring the complete production paths before changing defaults.

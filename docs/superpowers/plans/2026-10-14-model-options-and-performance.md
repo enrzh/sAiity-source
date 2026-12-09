@@ -1,3 +1,5 @@
+> **Historical.** Planning document written before the app was reduced to live subtitles. It may describe features, models, scripts and directories that no longer exist (dictation, other recognition and translation engines, summaries, the release quality gate, Windows). It is not a description of the current app.
+
 # Model options and performance implementation plan
 
 > For workers: use subagent-driven-development where routing is verified. Main owns all serial Swift tests, app builds and native inference.
