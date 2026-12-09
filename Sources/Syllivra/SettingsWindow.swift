@@ -83,7 +83,7 @@ final class AppState {
     /// Languages to offer when translating an already-recorded transcript:
     /// the current target first, then recently used ones, then what this Mac
     /// is set up for. Same sources the menu bar draws on, so the two agree.
-    private func recentTargets(current: String?, defaultsKey: String) -> [String] {
+    private func recentTargets(current: String?) -> [String] {
         var out: [String] = []
         func add(_ c: String?) {
             guard let c, !c.isEmpty, !out.contains(c) else { return }
@@ -96,7 +96,7 @@ final class AppState {
             guard let c, MADLADLanguageProvider.nativeCode(for: c) != nil else { return }
             add(c)
         }
-        (UserDefaults.standard.stringArray(forKey: defaultsKey) ?? []).forEach(addSupported)
+        preferences.recentTranslateTargets.forEach(addSupported)
         Locale.preferredLanguages.prefix(4).forEach {
             addSupported(Locale(identifier: $0).language.languageCode?.identifier)
         }
@@ -105,7 +105,7 @@ final class AppState {
     }
 
     var recentTargetsForMenu: [String] {
-        recentTargets(current: translateTo, defaultsKey: "recentTranslateTargets")
+        recentTargets(current: translateTo)
     }
 
     /// Every downloadable asset with its live disk state, from one registry.
@@ -143,6 +143,9 @@ final class AppState {
     @ObservationIgnored private var transcriptObserver: NSObjectProtocol?
 
     init(preferences: Preferences = .shared) {
+        // Before `preferences`, while the init accessor still applies: a
+        // regular assignment would run `didSet` and broadcast a change.
+        translateTo = preferences.translateTo
         self.preferences = preferences
         // The old speaker-labels switch was replaced by "Identify speakers"
         // (captionIdentifySpeakers). Drop its stale preference so it cannot
@@ -551,10 +554,12 @@ final class AppState {
     /// would be a loop rather than news.
     @ObservationIgnored private var applyingRemoteTarget = false
 
-    var translateTo: String? = UserDefaults.standard.string(forKey: "translateTo") {
+    /// Kept as state rather than read through: `adoptTarget` and the
+    /// show-translation flip below depend on the previous value.
+    var translateTo: String? {
         didSet {
             guard translateTo != oldValue else { return }
-            UserDefaults.standard.set(translateTo, forKey: "translateTo")
+            preferences.translateTo = translateTo
             // Choosing a language from Off means "show me the translation";
             // a hidden row would make the choice look broken. Before posting,
             // because the observer sizes the bubble from this flag.
@@ -601,7 +606,7 @@ final class AppState {
         engine = ASREngine.selected
         translationEngine = TranslationEngine.visibleSelection(TranslationEngine.selected)
         // Was missing, so a target picked from the menu bar never appeared here.
-        adoptTarget(UserDefaults.standard.string(forKey: "translateTo"))
+        adoptTarget(preferences.translateTo)
         // The inventory is cached after its first pass. Model mutations call
         // `refreshModelsAsync(force: true)` explicitly, while ordinary window
         // reveals should not walk a multi-gigabyte tree again.

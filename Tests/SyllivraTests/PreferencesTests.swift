@@ -22,6 +22,21 @@ import Testing
         }
     }
 
+    @Test("the translation target is a plain string, and off removes the key")
+    func translationTarget() {
+        withIsolatedPreferences { preferences in
+            let defaults = preferences.defaults
+            #expect(preferences.translateTo == nil)
+            preferences.translateTo = "de"
+            #expect(defaults.string(forKey: "translateTo") == "de")
+            preferences.translateTo = nil
+            #expect(defaults.object(forKey: "translateTo") == nil)
+            #expect(preferences.recentTranslateTargets.isEmpty)
+            defaults.set(["fr", "ja"], forKey: "recentTranslateTargets")
+            #expect(preferences.recentTranslateTargets == ["fr", "ja"])
+        }
+    }
+
     @Test("a test override never reaches the standard instance")
     func overrideIsTaskLocal() {
         withIsolatedPreferences { preferences in

@@ -397,7 +397,7 @@ public enum Diagnostics {
                    + " · nemotron captions tier \(NemotronEngine.selectedChunkMs) ms")
         out.append("translation: \(TranslationEngine.selected?.rawValue ?? "none selected")")
         out.append("mlx metallib: \(MADLADTranslator.hasBundledMetalLibrary ? "present" : "missing")")
-        out.append("translate to: \(UserDefaults.standard.string(forKey: "translateTo") ?? "off")"
+        out.append("translate to: \(Preferences.shared.translateTo ?? "off")"
                    + " · timing \(TranslationTiming.current.rawValue)")
         out.append("speech gap: \(SpeechGap.enabled ? "on" : "off") · hold \(SpeechGap.holdMs) ms")
         out.append("screen recording: \(CGPreflightScreenCaptureAccess() ? "granted" : "not granted")")

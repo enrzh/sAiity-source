@@ -34,8 +34,14 @@ final class TranslationCoordinator {
     /// BCP-47, nil = off. Persisted — it was previously an in-memory var, so the
     /// chosen target silently reset to "off" on every launch, which is one of the
     /// two reasons translation appeared not to work at all.
-    var translateTo: String? = UserDefaults.standard.string(forKey: "translateTo") {
-        didSet { UserDefaults.standard.set(translateTo, forKey: "translateTo") }
+    var translateTo: String? {
+        didSet { preferences.translateTo = translateTo }
+    }
+    let preferences: Preferences
+
+    init(preferences: Preferences = .shared) {
+        self.preferences = preferences
+        translateTo = preferences.translateTo
     }
 
     /// True while translation is off *because of* memory pressure, so the
