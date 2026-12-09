@@ -19,8 +19,7 @@ public final class MADLADTranslator: @unchecked Sendable {
 
     /// Default HuggingFace repo (MLX-converted MADLAD-400-3B-MT).
     /// The repo is expected to contain `int4/` and `int8/` subdirs, each with
-    /// `config.json`, `model.safetensors`, and `tokenizer.json` (matching the
-    /// Qwen3.5-Chat-MLX layout).
+    /// `config.json`, `model.safetensors`, and `tokenizer.json`.
     public static let defaultModelId = "aufklarer/MADLAD400-3B-MT-MLX"
 
     public let config: MADLADTranslationConfig

@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "Syllivra",
-    // SpeechAnalyzer / SpeechTranscriber are @available(anyAppleOS 26, *).
+    // The supported minimum; keep it equal to LSMinimumSystemVersion in Info.plist.
     platforms: [.macOS("26.0")],
     products: [.executable(name: "Syllivra", targets: ["sAiity"])],
     dependencies: [

@@ -25,8 +25,9 @@
   <key>SUFeedURL</key><string>https://enrzh.github.io/sAiity/appcast.xml</string>
   <key>SUPublicEDKey</key><string>DzbCne8eregDpstl+s0s7lID5lVvzbB8OrXorH7ccMQ=</string>
   <key>SUEnableAutomaticChecks</key><false/>
-  <!-- saiity://toggle|start|stop|copy|bubble — the automation surface for
-       Shortcuts, Raycast and scripts. App Intents cannot work here: the
+  <!-- saiity://toggle|start|stop|copy|copyall|bubble|recent|preview — the
+       automation surface for Shortcuts, Raycast and scripts (the CLI's
+       --toggle/--start/--stop/--copy forward here). App Intents cannot work here: the
        bundle is assembled from `swift build`, so Xcode's intents metadata
        step never runs and Shortcuts would not discover them. -->
   <key>CFBundleURLTypes</key>

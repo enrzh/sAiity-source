@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds Syllivra.app.  ./build-app.sh [--install]
+# Builds Syllivra.app.  ./build-app.sh [--install | --notarize] [--no-test-hooks]
 #
 # A bare SwiftPM executable cannot hold Screen Recording permission: TCC keys off
 # a bundle identifier + code signature, so system-audio capture silently fails

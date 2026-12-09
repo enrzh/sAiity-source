@@ -94,8 +94,8 @@ struct ModelAsset: Identifiable, Sendable {
     let removal: AssetRemoval
     let use: AssetUse
 
-    /// Nil for assets only macOS can install (Apple speech locales and
-    /// translation pairs are requested through their own framework flows).
+    /// Nil for an asset the app cannot install itself. Every asset in the
+    /// current catalogue has an installer.
     let install: (@Sendable (@escaping ProgressSink) async throws -> Void)?
     /// Run by `ModelRegistry.remove` before it unlinks anything, for an asset
     /// whose runtime can be resident in memory.
