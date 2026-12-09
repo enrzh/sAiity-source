@@ -152,7 +152,7 @@ final class NemotronEngine: FluidStreamingEngine, @unchecked Sendable {
             chunkMs: chunkMs,
             to: downloadBase,
             progressHandler: { p in
-                progress(DownloadProgress(fraction: p.fractionCompleted, note: String(localized: "Downloading Nemotron…")))
+                progress(DownloadProgress(fraction: p.fractionCompleted, note: String(localized: "Downloading speech model…")))
             })
         // `downloadVariant` returns only after its transfer has completed; the
         // marker is written here rather than trusting metadata.json, which is
@@ -173,12 +173,12 @@ final class NemotronEngine: FluidStreamingEngine, @unchecked Sendable {
         let ms = tierChunkMs
         let base = Self.downloadBase
         if !Self.isDownloaded(chunkMs: ms) {
-            progress(String(localized: "Downloading Nemotron model…"))
+            progress(String(localized: "Downloading speech model…"))
             try await DownloadCoordinator.shared.run(AssetID.nemotron(chunkMs: ms)) {
                 _ = try await StreamingNemotronMultilingualAsrManager.downloadVariant(
                     languageCode: "auto", chunkMs: ms, to: base,
                     progressHandler: { p in
-                        progress(String(localized: "Downloading Nemotron model… \(Int(p.fractionCompleted * 100))%"))
+                        progress(String(localized: "Downloading speech model… \(Int(p.fractionCompleted * 100))%"))
                     })
             }
         }
@@ -193,12 +193,11 @@ final class NemotronEngine: FluidStreamingEngine, @unchecked Sendable {
         // result as the registry's explicit completion marker.
         Self.markDownloaded(chunkMs: ms)
 
-        progress(String(localized: "Loading Nemotron…"))
+        progress(String(localized: "Preparing captions…"))
         try await LocalGeneration.loadModel { try await manager.loadModels(from: dir) }
         // nil = let the model identify the language itself, rather than forcing
         // one. Forcing is available via setLanguage if we ever want it.
         await manager.setLanguage(nil)
-        progress(String(localized: "Nemotron ready."))
     }
 
     func setPartial(_ callback: @escaping @Sendable (String) -> Void) async {

@@ -548,7 +548,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                                      seconds: elapsedSeconds(since: prepareStarted),
                                      cold: coldPrepare)
             if let assetID { LoadHealth.clear(assetID) }
-            setStatus("Translating with \(selectedEngine.displayName)")
+            setStatus("Translation on")
             return true
         } catch {
             translationRuntime.ready = false
@@ -769,7 +769,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var translateTo: String? = UserDefaults.standard.string(forKey: "translateTo") {
         didSet { UserDefaults.standard.set(translateTo, forKey: "translateTo") }
     }
-    private var statusLine = String(localized: "Idle")
+    private var statusLine = String(localized: "Captions off")
     /// A rebuild was requested and not yet done. Held while the status menu is
     /// tracking and honoured in `menuDidClose`.
     private var menuRebuildPending = false
@@ -977,7 +977,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // Deliberately not localised: a two-glyph fallback that only appears if
         // icon rendering fails, and a stable marker beats a per-locale one.
         if statusItem.button?.image == nil { statusItem.button?.title = "CC" }
-        statusItem.button?.toolTip = String(localized: "Syllivra — on-device live subtitles")
+        statusItem.button?.toolTip = String(localized: "Syllivra — live subtitles")
         overlay.onCopy = { [weak self] in self?.copyCurrentLine() }
         overlay.onSaveTranscript = { [weak self] in
             Task { @MainActor in _ = await self?.saveSubtitlesTranscript() }
@@ -1092,7 +1092,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // Nemotron is one multilingual model that identifies the language from
         // audio, so there is no locale to choose and nothing to query. This used
         // to round-trip the system speech daemon on every launch.
-        statusLine = String(localized: "Idle")
+        statusLine = String(localized: "Captions off")
         rebuildMenu()
         // First run: explain, get the permission, and download deliberately —
         // rather than the old behaviour of doing all three silently behind a
@@ -1650,7 +1650,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             if state.isActive { await stopAsync() }
             let pool = captionResources.pool
             await pool.replace(with: Self.makeActiveBackend(metricScope: { [weak pool] in pool?.metricScope ?? .captions }))
-            setStatus("Engine: \(new.displayName)")
             if wasRunning, state == .idle { start() }
             rebuildMenu()
         }
@@ -1856,7 +1855,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 failureAction = .openStorageSettings
                 return
             }
-            setStatus("Downloading \(chosen.displayName) before captions can start…")
+            setStatus("Downloading speech model…")
         }
         state = .starting
         // A translator written off in an earlier session gets a fresh chance.
@@ -2155,8 +2154,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // for deleting weights while idle.
         let wasRunning = state.isActive
         state = .stopping
-        // Not "Idle". Cancelling a model download in flight can take a moment,
-        // and this await used to sit behind a menu that already said Idle and
+        // Not "Captions off". Cancelling a model download in flight can take a moment,
+        // and this await used to sit behind a menu that already said off and
         // offered Start — while `start()` bailed on `guard state == .idle`, so
         // every press was silently ignored.
         setStatus("Stopping…")
@@ -2193,7 +2192,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         scheduleTranslatorEvictionIfIdle()
         // The status said "Stopping…" for the whole teardown; say what is true
         // now that it has finished.
-        setStatus("Idle")
+        setStatus("Captions off")
     }
 
     /// Hand back everything a session holds.

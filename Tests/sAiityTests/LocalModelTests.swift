@@ -116,3 +116,18 @@ struct LocalModelTests {
         #expect(ModelRegistry.snapshot().contains { $0.asset.recommended })
     }
 }
+
+@Suite struct ModelWordingTests {
+    @Test("model names, summaries and titles shown on primary screens carry no model jargon")
+    func noJargonInPrimaryText() {
+        let shown = [ASREngine.nemotron.displayName, ASREngine.nemotron.summary,
+                     TranslationEngine.madlad.displayName, TranslationEngine.madlad.summary]
+            + (ASREngine.nemotron.assetDescriptors + TranslationEngine.madlad.assetDescriptors)
+                .flatMap { [$0.title, $0.detail] }
+        for text in shown {
+            for jargon in ["Nemotron", "MADLAD", "tier", "chunk", "backend", "encoder"] {
+                #expect(!text.localizedCaseInsensitiveContains(jargon), "\(text) says \(jargon)")
+            }
+        }
+    }
+}

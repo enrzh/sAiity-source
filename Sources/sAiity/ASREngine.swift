@@ -42,23 +42,14 @@ enum ASREngine: String, CaseIterable, Sendable {
 
     var displayName: String {
         switch self {
-        case .nemotron: return String(localized: "Nemotron")
+        case .nemotron: return String(localized: "Speech model")
         }
     }
 
     var summary: String {
         switch self {
         case .nemotron:
-            return String(localized: "634 MB. Automatic recognition with continuous caption updates. The adapter can expose the first audio language tag; complete source-language coverage is not declared here.")
-        }
-    }
-
-    /// The compact label used in the everyday settings surface. The full
-    /// explanation stays available in help and on the Models page.
-    var shortSummary: String {
-        switch self {
-        case .nemotron:
-            return String(localized: "Multilingual · 634 MB · detects language automatically")
+            return String(localized: "Recognises many languages and works out which one is spoken. \(ModelRegistry.format(634 * 1_048_576)), stays on this Mac.")
         }
     }
 
@@ -104,10 +95,10 @@ enum ASREngine: String, CaseIterable, Sendable {
                 return ModelAsset(
                     id: AssetID.nemotron(chunkMs: ms),
                     family: .recognition,
-                    title: fast ? String(localized: "Nemotron (multilingual, fast)")
-                                 : String(localized: "Nemotron (multilingual)"),
+                    title: fast ? String(localized: "Speech model (faster)")
+                                 : String(localized: "Speech model"),
                     detail: fast
-                        ? String(localized: "The same multilingual model decoding every \(ms) ms instead of \(NemotronEngine.chunkMs) — captions appear about twice as fast, for roughly double the encoder work per second of audio. Noticeable on battery. A separate download; both tiers can be installed.")
+                        ? String(localized: "Captions appear about a second sooner. A separate \(ModelRegistry.format(634 * 1_048_576)) download.")
                         : summary,
                     // Measured: the fast tier halves the delay at the same
                     // accuracy and load, so it is what fresh installs get.

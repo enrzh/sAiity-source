@@ -129,7 +129,7 @@ enum BackendError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .notPrepared:
-            return String(localized: "Backend used before prepare() finished.")
+            return String(localized: "Captions could not start. Try again.")
         }
     }
 }

@@ -38,7 +38,7 @@ final class MADLADTranslator: Translating, @unchecked Sendable {
             to: modelsDirectory,
             additionalFiles: weightFiles,
             progressHandler: { f in
-                progress(DownloadProgress(fraction: f, note: String(localized: "Downloading MADLAD…")))
+                progress(DownloadProgress(fraction: f, note: String(localized: "Downloading translation model…")))
             })
     }
 
@@ -84,7 +84,7 @@ final class MADLADTranslator: Translating, @unchecked Sendable {
         // else. Resolve before loading 1.86 GB for a target we cannot use.
         guard let native = MADLADLanguageProvider.nativeCode(for: target) else {
             throw TranslationEngineError.notAvailable(
-                String(localized: "MADLAD cannot translate into \(AppLanguage(code: target).displayName)."))
+                String(localized: "Translation into \(AppLanguage(code: target).displayName) is not available."))
         }
         guard Self.hasBundledMetalLibrary else {
             throw TranslationEngineError.runtimeUnavailable(
@@ -115,7 +115,7 @@ final class MADLADTranslator: Translating, @unchecked Sendable {
 
         let madlad = SaiityMADLAD.MADLADTranslator.self
         if Self.isDownloaded() {
-            progress(String(localized: "Loading MADLAD…"))
+            progress(String(localized: "Preparing translation…"))
             translator = try await LocalGeneration.loadModel {
                 try await madlad.fromLocal(directory: Self.weightsDirectory, bits: 4, progressHandler: nil)
             }
@@ -123,7 +123,7 @@ final class MADLADTranslator: Translating, @unchecked Sendable {
             // First run only. The progress closure is safe here because this
             // method is nonisolated, so the closure carries no isolation for the
             // runtime to assert against.
-            progress(String(localized: "Downloading MADLAD (1.86 GB)…"))
+            progress(String(localized: "Downloading translation model…"))
             // Fetch through the coordinator, then load locally — never both in
             // one call, which could not be shared with a Settings download of
             // the same tree. downloadWeights is the same
@@ -132,13 +132,13 @@ final class MADLADTranslator: Translating, @unchecked Sendable {
             try await DownloadCoordinator.shared.run(AssetID.madlad) {
                 try await Self.downloadWeights { p in
                     if let f = p.fraction {
-                        progress(String(localized: "MADLAD: \(p.note) \(Int(f * 100))%"))
+                        progress(String(localized: "Downloading translation model… \(Int(f * 100))%"))
                     } else {
-                        progress(String(localized: "Downloading MADLAD (1.86 GB)…"))
+                        progress(String(localized: "Downloading translation model…"))
                     }
                 }
             }
-            progress(String(localized: "Loading MADLAD…"))
+            progress(String(localized: "Preparing translation…"))
             translator = try await LocalGeneration.loadModel {
                 try await madlad.fromLocal(directory: Self.weightsDirectory, bits: 4, progressHandler: nil)
             }
@@ -149,8 +149,8 @@ final class MADLADTranslator: Translating, @unchecked Sendable {
         // Deliberately `try`, not `try?`: this is also the check that the
         // shipped language table still matches the weights on disk, since it
         // resolves the token against the real vocabulary. Swallowing it meant
-        // reporting "MADLAD ready." and then translating nothing, forever.
-        progress(String(localized: "Warming up MADLAD…"))
+        // reporting the translator ready and then translating nothing, forever.
+        progress(String(localized: "Preparing translation…"))
         if let translator {
             let warming = ContinuousClock.now
             do {
@@ -161,7 +161,6 @@ final class MADLADTranslator: Translating, @unchecked Sendable {
                 throw error
             }
         }
-        progress(String(localized: "MADLAD ready."))
     }
 
     /// MLX evaluation is not safe to enter concurrently, and `translate` is

@@ -298,19 +298,20 @@ enum TranslationEngine: String, CaseIterable, Sendable, Codable {
 
     var displayName: String {
         switch self {
-        case .madlad: return String(localized: "MADLAD")
+        case .madlad: return String(localized: "Translation model")
         }
     }
 
     var summary: String {
         switch self {
         case .madlad:
-            return String(localized: "MADLAD-400-3B, a dedicated translation model on MLX. Best quality of the local options and Apache-2.0, so it can ship. 1.86 GB, and about 0.2 seconds per sentence once loaded, measured — the fastest of the downloadable engines, and it only ever translates, so it cannot wander off answering the speaker.")
+            // MADLAD-400-3B on MLX: Apache-2.0, about 0.2 s per sentence once
+            // loaded (measured), and it only ever translates.
+            return String(localized: "Translates on this Mac. \(ModelRegistry.format(1_860 * 1_048_576)).")
         }
     }
 
-    /// The weights' own terms. Shown per model on the Models page — this is the
-    /// summary for the engine picker.
+    /// The weights' own terms.
     var licence: String {
         switch self {
         case .madlad: return String(localized: "Apache-2.0 (Google MADLAD-400)")
@@ -337,7 +338,7 @@ enum TranslationEngine: String, CaseIterable, Sendable, Codable {
             return [ModelAsset(
                 id: AssetID.madlad,
                 family: .translation,
-                title: "MADLAD-400-3B",
+                title: String(localized: "Translation model"),
                 detail: summary,
                 // Fastest of the downloadable translators, best quality, and
                 // the only one that only ever translates.

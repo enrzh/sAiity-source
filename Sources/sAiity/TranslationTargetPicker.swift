@@ -38,7 +38,7 @@ struct TranslationTargetPicker: View {
 
     var body: some View {
         SheetShell(title: title,
-                   subtitle: "Using \(engine.displayName)",
+                   subtitle: "Translation runs on this Mac.",
                    width: 500, height: 560) {
             // A macOS .searchable installs into a toolbar, which a bare sheet
             // does not have — so the field is explicit.
@@ -81,9 +81,7 @@ struct TranslationTargetPicker: View {
     private var list: some View {
         List {
             if !available.isEmpty {
-                Section("Available with \(engine.displayName)") {
-                    ForEach(available) { row($0) }
-                }
+                ForEach(available) { row($0) }
             }
             if available.isEmpty {
                 Text("No language matches “\(query)”.")

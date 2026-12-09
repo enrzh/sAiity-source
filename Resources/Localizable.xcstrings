@@ -154,15 +154,6 @@
         "ja": { "stringUnit": { "state": "translated", "value": "この文字起こしの名前を変更する前に、録音を停止してください。" } }
       }
     },
-    "634 MB. Automatic recognition with continuous caption updates. The adapter can expose the first audio language tag; complete source-language coverage is not declared here.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "634 MB. Automatische Erkennung mit fortlaufenden Untertiteln. Der Adapter kann die erste aus dem Audio erkannte Sprache melden; die vollständige Abdeckung der Ausgangssprachen ist hier nicht angegeben." } },
-        "fr": { "stringUnit": { "state": "translated", "value": "634 Mo. Reconnaissance automatique avec des sous-titres continus. L’adaptateur peut fournir la première langue détectée dans l’audio ; la liste complète des langues sources n’est pas déclarée ici." } },
-        "es": { "stringUnit": { "state": "translated", "value": "634 MB. Reconocimiento automático con subtítulos continuos. El adaptador puede indicar el primer idioma detectado en el audio; aquí no se declara la cobertura completa de idiomas de origen." } },
-        "ja": { "stringUnit": { "state": "translated", "value": "634 MB。自動認識で字幕を継続的に更新します。アダプターは音声から最初に検出した言語を取得できますが、対応する入力言語の全一覧はここでは公開されていません。" } }
-      }
-    },
     "Captions are running.": {
       "extractionState": "manual",
       "localizations": {
@@ -1789,63 +1780,6 @@
         }
       }
     },
-    "Available with %@": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Verfügbar mit: %@"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Disponible con %@"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Disponible avec %@"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@で利用可能"
-          }
-        }
-      }
-    },
-    "Backend used before prepare() finished.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Die Engine wurde benutzt, bevor prepare() fertig war."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Se usó el backend antes de que prepare() terminara."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Backend utilisé avant la fin de prepare()."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "prepare()の完了前にバックエンドが使用されました。"
-          }
-        }
-      }
-    },
     "Speech recognition is already in use.": {
       "extractionState": "manual",
       "localizations": {
@@ -2566,35 +2500,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "中断分を削除"
-          }
-        }
-      }
-    },
-    "Multilingual · 634 MB · detects language automatically": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mehrsprachig · 634 MB · erkennt die Sprache automatisch"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Multilingüe · 634 MB · detecta el idioma automáticamente"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Multilingue · 634 Mo · détecte la langue automatiquement"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "多言語 · 634 MB · 言語を自動検出"
           }
         }
       }
@@ -3407,180 +3312,6 @@
         }
       }
     },
-    "Downloading %@ before captions can start…": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ wird geladen, bevor die Untertitel starten können …"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Descargando %@ antes de que puedan empezar los subtítulos…"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Téléchargement de %@ avant que les sous-titres puissent démarrer…"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "字幕の開始前に%@をダウンロード中…"
-          }
-        }
-      }
-    },
-    "Downloading MADLAD (1.86 GB)…": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "MADLAD wird geladen (1,86 GB) …"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Descargando MADLAD (1,86 GB)…"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Téléchargement de MADLAD (1,86 GB)…"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "MADLAD（1.86 GB）をダウンロード中…"
-          }
-        }
-      }
-    },
-    "Downloading MADLAD…": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "MADLAD wird geladen …"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Descargando MADLAD…"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Téléchargement de MADLAD…"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "MADLADをダウンロード中…"
-          }
-        }
-      }
-    },
-    "Downloading Nemotron model…": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nemotron-Modell wird geladen …"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Descargando el modelo Nemotron…"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Téléchargement du modèle Nemotron…"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nemotronモデルをダウンロード中…"
-          }
-        }
-      }
-    },
-    "Downloading Nemotron model… %lld%%": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nemotron-Modell wird geladen … %lld%%"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Descargando el modelo Nemotron… %lld%%"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Téléchargement du modèle Nemotron… %lld%%"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nemotronモデルをダウンロード中… %lld%%"
-          }
-        }
-      }
-    },
-    "Downloading Nemotron…": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nemotron wird geladen …"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Descargando Nemotron…"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Téléchargement de Nemotron…"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nemotronをダウンロード中…"
-          }
-        }
-      }
-    },
     "Edit": {
       "extractionState": "manual",
       "localizations": {
@@ -3663,35 +3394,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "エンジン"
-          }
-        }
-      }
-    },
-    "Engine: %@": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Engine: %@"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Motor: %@"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Moteur : %@"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "エンジン: %@"
           }
         }
       }
@@ -3981,34 +3683,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Liquid Glass"
-          }
-        }
-      }
-    },
-    "Idle": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bereit"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Inactivo"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Inactif"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "待機中"
           }
         }
       }
@@ -4360,64 +4034,6 @@
         }
       }
     },
-    "Loading MADLAD…": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "MADLAD wird vorbereitet …"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cargando MADLAD…"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chargement de MADLAD…"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "MADLADを読み込み中…"
-          }
-        }
-      }
-    },
-    "Loading Nemotron…": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nemotron wird vorbereitet …"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cargando Nemotron…"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chargement de Nemotron…"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nemotronを読み込み中…"
-          }
-        }
-      }
-    },
     "Loading the translator…": {
       "extractionState": "manual",
       "localizations": {
@@ -4443,130 +4059,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "翻訳エンジンを読み込み中…"
-          }
-        }
-      }
-    },
-    "MADLAD": {
-      "extractionState": "manual",
-      "shouldTranslate": false
-    },
-    "MADLAD cannot translate into %@.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "MADLAD kann nicht nach %@ übersetzen."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "MADLAD no puede traducir al %@."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "MADLAD ne peut pas traduire vers %@."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "MADLADは%@に翻訳できません。"
-          }
-        }
-      }
-    },
-    "MADLAD ready.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "MADLAD ist bereit."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "MADLAD listo."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "MADLAD prêt."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "MADLADの準備ができました。"
-          }
-        }
-      }
-    },
-    "MADLAD-400-3B": {
-      "extractionState": "manual",
-      "shouldTranslate": false
-    },
-    "MADLAD-400-3B, a dedicated translation model on MLX. Best quality of the local options and Apache-2.0, so it can ship. 1.86 GB, and about 0.2 seconds per sentence once loaded, measured — the fastest of the downloadable engines, and it only ever translates, so it cannot wander off answering the speaker.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "MADLAD-400-3B, ein reines Übersetzungsmodell auf MLX. Beste Qualität der lokalen Optionen und Apache-2.0, also mitlieferbar. 1,86 GB und gemessen etwa 0,2 Sekunden pro Satz, sobald es geladen ist – die schnellste der ladbaren Engines, und sie übersetzt ausschließlich, kann also nicht abschweifen und der sprechenden Person antworten."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "MADLAD-400-3B, un modelo dedicado a traducción sobre MLX. La mejor calidad de las opciones locales y con licencia Apache-2.0, así que puede incluirse con la app. 1,86 GB, y alrededor de 0,2 segundos por frase una vez cargado, medido — el más rápido de los motores descargables, y solo sabe traducir, así que no puede desviarse a responder al hablante."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "MADLAD-400-3B, un modèle dédié à la traduction sur MLX. Meilleure qualité des options locales, et sous Apache-2.0, donc distribuable. 1,86 GB, et environ 0,2 seconde par phrase une fois chargé, mesuré — le plus rapide des moteurs téléchargeables, et il ne fait que traduire, il ne peut donc pas dériver et répondre au locuteur."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "MADLAD-400-3Bは、MLX上で動く翻訳専用モデルです。ローカルの選択肢では最高品質で、Apache-2.0ライセンスのため同梱できます。1.86 GB、読み込み後は1文あたり約0.2秒（実測）— ダウンロードできるエンジンの中で最速です。翻訳しかしないので、話者への回答を始めて脱線することもありません。"
-          }
-        }
-      }
-    },
-    "MADLAD: %@ %lld%%": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "MADLAD: %@ %lld%%"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "MADLAD: %@ %lld%%"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "MADLAD : %@ %lld%%"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "MADLAD: %@ %lld%%"
           }
         }
       }
@@ -4772,97 +4264,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "NVIDIA Nemotron（ストリーミング、オンデバイス）"
-          }
-        }
-      }
-    },
-    "Nemotron": {
-      "extractionState": "manual",
-      "shouldTranslate": false
-    },
-    "Nemotron (multilingual)": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nemotron (mehrsprachig)"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nemotron (multilingüe)"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nemotron (multilingue)"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nemotron（多言語）"
-          }
-        }
-      }
-    },
-    "Nemotron (multilingual, fast)": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nemotron (mehrsprachig, schnell)"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nemotron (multilingüe, rápido)"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nemotron (multilingue, rapide)"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nemotron（多言語、高速）"
-          }
-        }
-      }
-    },
-    "Nemotron ready.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nemotron ist bereit."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nemotron listo."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nemotron prêt."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nemotronの準備ができました。"
           }
         }
       }
@@ -6555,35 +5956,6 @@
         }
       }
     },
-    "The same multilingual model decoding every %lld ms instead of %lld — captions appear about twice as fast, for roughly double the encoder work per second of audio. Noticeable on battery. A separate download; both tiers can be installed.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dasselbe mehrsprachige Modell, das alle %lld ms statt alle %lld decodiert – Untertitel erscheinen etwa doppelt so schnell, bei ungefähr doppelter Encoder-Arbeit pro Sekunde Ton. Im Akkubetrieb spürbar. Ein eigener Download; beide Stufen lassen sich installieren."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "El mismo modelo multilingüe decodificando cada %lld ms en vez de %lld — los subtítulos aparecen cerca del doble de rápido, a cambio de aproximadamente el doble de trabajo del codificador por segundo de audio. Se nota con batería. Es una descarga aparte; se pueden instalar ambos niveles."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Le même modèle multilingue décodant toutes les %lld ms au lieu de %lld — les sous-titres apparaissent environ deux fois plus vite, pour à peu près le double de travail d'encodeur par seconde d'audio. Sensible sur batterie. Un téléchargement séparé ; les deux paliers peuvent être installés."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "同じ多言語モデルが、%lld msごと（%lld msごとの代わり）にデコードします — 字幕は約2倍の速さで表示され、音声1秒あたりのエンコーダ処理はおよそ2倍になります。バッテリー駆動では差が体感できます。独立したダウンロードで、両方のティアをインストールできます。"
-          }
-        }
-      }
-    },
     "This frees %@.\n\nAnything you use again will be downloaded once more.": {
       "extractionState": "manual",
       "localizations": {
@@ -6986,35 +6358,6 @@
         }
       }
     },
-    "Translating with %@": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Übersetzt mit %@"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Traduciendo con %@"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Traduction avec %@"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@で翻訳中"
-          }
-        }
-      }
-    },
     "Translating…": {
       "extractionState": "manual",
       "localizations": {
@@ -7184,64 +6527,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "取り消す"
-          }
-        }
-      }
-    },
-    "Using %@": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aktuell: %@"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Usando %@"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Utilisation de %@"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@を使用中"
-          }
-        }
-      }
-    },
-    "Warming up MADLAD…": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "MADLAD wird aufgewärmt …"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Preparando MADLAD…"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Préchauffage de MADLAD…"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "MADLADをウォームアップ中…"
           }
         }
       }
@@ -7591,35 +6876,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Syllivraは%@から実行されています。アプリケーションフォルダからであれば、画面収録の権限が起動をまたいで維持され、アップデートも自動でインストールされます。コピーは1回、これきりです。"
-          }
-        }
-      }
-    },
-    "Syllivra — on-device live subtitles": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Syllivra – Live-Untertitel direkt auf dem Gerät"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Syllivra — subtítulos en vivo en el dispositivo"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Syllivra — sous-titres en direct sur l'appareil"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Syllivra — オンデバイスのライブ字幕"
           }
         }
       }
@@ -9455,6 +8711,150 @@
         "fr": { "stringUnit": { "state": "translated", "value": "Ouvrir les réglages de stockage" } },
         "es": { "stringUnit": { "state": "translated", "value": "Abrir ajustes de almacenamiento" } },
         "ja": { "stringUnit": { "state": "translated", "value": "ストレージ設定を開く" } }
+      }
+    },
+    "Downloading speech model…": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Sprachmodell wird geladen …" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Téléchargement du modèle vocal…" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Descargando el modelo de voz…" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "音声モデルをダウンロード中…" } }
+      }
+    },
+    "Downloading speech model… %lld%%": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Sprachmodell wird geladen … %lld %%" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Téléchargement du modèle vocal… %lld %%" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Descargando el modelo de voz… %lld %%" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "音声モデルをダウンロード中… %lld%%" } }
+      }
+    },
+    "Preparing captions…": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Untertitel werden vorbereitet …" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Préparation des sous-titres…" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Preparando los subtítulos…" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "字幕を準備中…" } }
+      }
+    },
+    "Downloading translation model…": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Übersetzungsmodell wird geladen …" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Téléchargement du modèle de traduction…" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Descargando el modelo de traducción…" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "翻訳モデルをダウンロード中…" } }
+      }
+    },
+    "Downloading translation model… %lld%%": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Übersetzungsmodell wird geladen … %lld %%" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Téléchargement du modèle de traduction… %lld %%" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Descargando el modelo de traducción… %lld %%" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "翻訳モデルをダウンロード中… %lld%%" } }
+      }
+    },
+    "Preparing translation…": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Übersetzung wird vorbereitet …" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Préparation de la traduction…" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Preparando la traducción…" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "翻訳を準備中…" } }
+      }
+    },
+    "Translation on": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Übersetzung an" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Traduction activée" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Traducción activada" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "翻訳オン" } }
+      }
+    },
+    "Captions off": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Untertitel aus" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Sous-titres désactivés" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Subtítulos desactivados" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "字幕オフ" } }
+      }
+    },
+    "Syllivra — live subtitles": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Syllivra – Live-Untertitel" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Syllivra — sous-titres en direct" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Syllivra: subtítulos en vivo" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "Syllivra — ライブ字幕" } }
+      }
+    },
+    "Speech model (faster)": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Sprachmodell (schneller)" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Modèle vocal (plus rapide)" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Modelo de voz (más rápido)" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "音声モデル（高速）" } }
+      }
+    },
+    "Translation model": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Übersetzungsmodell" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Modèle de traduction" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Modelo de traducción" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "翻訳モデル" } }
+      }
+    },
+    "Recognises many languages and works out which one is spoken. %@, stays on this Mac.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Erkennt viele Sprachen und merkt selbst, welche gesprochen wird. %@, bleibt auf diesem Mac." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Reconnaît de nombreuses langues et détecte celle qui est parlée. %@, reste sur ce Mac." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Reconoce muchos idiomas y detecta cuál se habla. %@, se queda en este Mac." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "多くの言語を認識し、話されている言語を自動で判別します。%@、このMacの中だけで動作します。" } }
+      }
+    },
+    "Captions appear about a second sooner. A separate %@ download.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Untertitel erscheinen etwa eine Sekunde früher. Eigener Download (%@)." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Les sous-titres apparaissent environ une seconde plus tôt. Téléchargement séparé de %@." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Los subtítulos aparecen un segundo antes. Descarga aparte de %@." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "字幕が約1秒早く表示されます。別途%@のダウンロードが必要です。" } }
+      }
+    },
+    "Translates on this Mac. %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Übersetzt auf diesem Mac. %@." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Traduit sur ce Mac. %@." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Traduce en este Mac. %@." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "このMacで翻訳します。%@。" } }
+      }
+    },
+    "Translation into %@ is not available.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Eine Übersetzung in %@ ist nicht verfügbar." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "La traduction en %@ n’est pas disponible." } },
+        "es": { "stringUnit": { "state": "translated", "value": "La traducción al %@ no está disponible." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "%@への翻訳は利用できません。" } }
+      }
+    },
+    "Translation runs on this Mac.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Die Übersetzung läuft auf diesem Mac." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "La traduction s’effectue sur ce Mac." } },
+        "es": { "stringUnit": { "state": "translated", "value": "La traducción se hace en este Mac." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "翻訳はこのMac上で行われます。" } }
       }
     }
   },
