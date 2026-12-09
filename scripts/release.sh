@@ -58,6 +58,8 @@ if git rev-parse --verify --quiet "refs/tags/v$VERSION" >/dev/null; then
     exit 1
 fi
 
+./scripts/caption-quality.sh
+
 SAIITY_VERSION="$VERSION" ./build-app.sh --notarize
 
 # Refuse to create release metadata for a bundle that is structurally invalid or

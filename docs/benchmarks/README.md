@@ -1,13 +1,15 @@
 # Benchmarks
 
 The only supported benchmark is the file-fed live-caption benchmark,
-`scripts/caption-matrix.sh`. It is a manual measurement. No release step runs it
-and no result blocks a release. The release quality gate
-(`quality-matrix.sh`, `model-matrix.sh`, `verify-quality.py`,
-`release-quality.json`), the dictation pipeline benchmarks and the other
-engines' harnesses were removed when the app was reduced to live subtitles.
-The notes in [Historical notes](#historical-notes) are kept only as dated
-records.
+`scripts/caption-matrix.sh`. Run on its own it is a manual measurement. The
+release gate `scripts/caption-quality.sh`, which `scripts/release.sh` runs
+before building, wraps it and blocks a release that misses the
+[caption quality policy](#caption-quality-gate). The dictation pipeline
+benchmarks, the other engines' harnesses and the dictation half of the earlier
+release quality gate (`quality-matrix.sh`, `model-matrix.sh`,
+`verify-quality.py`, `release-quality.json`) were removed when the app was
+reduced to live subtitles. The notes in [Historical notes](#historical-notes)
+are kept only as dated records.
 
 ## Caption benchmark
 
@@ -41,7 +43,9 @@ Keep recordings outside the repository.
 }
 ```
 
-Only `audio` is required, and the file name must be unique in the manifest.
+Only `audio` is required, and the file name must be unique in the manifest. The release gate additionally needs `expectedText`, `expectedLanguages` and
+`categories` (a list of labels such as `english`, `german`, `mixed`, `noise`,
+`technical`; the Swift benchmark ignores it).
 `expectedText` adds WER, CER and missing-word counts. `maxWER` (0 to 1) fails the
 run when a clip exceeds it. `expectedLanguages` checks the ordered language
 sequence of the output. `expectedTranslations` is keyed by target language;
@@ -120,6 +124,66 @@ Process footprint excludes memory held by system services and is not total
 model memory. Real microphone recordings, device switching and sleep/wake
 cannot be covered by a file-fed run; see the
 [release checklist](../release-checklist.md).
+
+### Caption quality gate
+
+```sh
+SAIITY_RELEASE_FIXTURES=/absolute/verified-fixtures scripts/caption-quality.sh
+```
+
+Steps: validate the policy and manifest (before any native work), measure each
+tier in the policy with `caption-matrix.sh` at `minimumRuns` repetitions, real
+time pacing, no translation and downloads disabled, stamp each log with the
+clean Git revision and a completion marker, then run
+`scripts/verify-caption-quality.py`. `--verify-only` skips measuring and checks
+the existing logs. Output: `build/release-quality/captions-<tier>.log` and
+`summary.jsonl` (`SAIITY_RELEASE_QUALITY_OUT`). The policy file is
+[caption-quality.json](caption-quality.json) (`SAIITY_RELEASE_POLICY`).
+
+Corpus rules (every fixture in `manifest.json`): `expectedText`,
+`expectedLanguages` (known, two or more for `mixed`), optional `categories` and
+`maxWER`; the corpus needs at least `minimumFixtures` clips and every
+`requiredCategories` entry. A recording without a manifest entry, or the
+reverse, fails.
+
+| Policy field | Value | Meaning |
+| --- | --- | --- |
+| `tiers` | 1120, 2240 | both shipped tiers need evidence, one log each |
+| `minimumRuns` | 5 | warm runs per clip and tier; runs 1..N each exactly once |
+| `minimumFixtures` | 4 | an empty or one-clip run cannot pass |
+| `requiredCategories` | german, english, mixed, noise, technical | each covered by a clip |
+| `limits.wer` | 0.25 | worst run; a clip's own `maxWER` can only tighten it |
+| `limits.missingWords` | 2 | worst run |
+| `limits.droppedAudioSeconds`, `limits.overloadEvents` | 0 | worst run |
+| `limits.realTimeFactor` | 1.0 | p95 |
+| `limits.peakBacklogSeconds` | 2.0 | p95 |
+| `limits.firstVolatileSlackSeconds` | 2.5 | first interim text within tier chunk length plus this, p95 |
+| `limits.firstFinalSeconds` | 8.0 | p95 |
+| `limits.finalizationSeconds` | 5.0 | p95 after stop |
+
+Also required: `languagePreserved` on every run, a `cold_prepare` record, no
+measured clip without a reference, every record carrying the same fingerprinted
+configuration, and no null or non-finite metric. A missing record fails; the
+Swift test itself also aborts when a clip exceeds its `maxWER`.
+
+Freshness: the log must carry `SAIITY_QUALITY_SOURCE <HEAD> clean` and end with
+a `SAIITY_QUALITY_COMPLETE` marker whose before/after fingerprint matches the
+`SAIITY_BENCHMARK_EVIDENCE` line. The verifier recomputes the corpus, model and
+hardware fingerprints (`benchmark_evidence.py`) and requires them to equal the
+log's. Failures read like
+`FATAL: caption quality gate failed: 1120ms/en2.wav: wer 0.343 (worst run) exceeds 0.250`
+or `... stale evidence: model files differ from the models now installed`;
+all violations are listed, then `FATAL: caption quality gate: N violation(s)`.
+
+`verify-caption-quality.py --records-only --manifest M logs-or-jsonl` checks the
+thresholds on bare records (for analysis). It skips freshness and is never
+release evidence; the release script does not use it.
+
+Not covered: accuracy on natural speech (synthetic or TTS clips only show
+regressions), translation latency or quality (MADLAD runs stay opt-in and
+unmeasured by the gate), real devices, Bluetooth, sleep/wake and long sessions;
+those stay on the [release checklist](../release-checklist.md). The tests are
+`python3 Tests/caption_quality_test.py`.
 
 ### Speaker identification
 

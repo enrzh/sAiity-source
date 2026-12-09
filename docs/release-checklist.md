@@ -5,7 +5,7 @@
 Syllivra is a live-subtitles app: system-audio capture, on-device Nemotron
 recognition, an optional MADLAD-400-3B translation, saved transcripts and
 export. Press-to-talk dictation, transcript summaries, the other recognition and
-translation engines and the release quality gate were removed. Items for those
+translation engines and the dictation-era release quality gate were removed. Items for those
 features are not part of this checklist. Earlier versions of this file recorded
 status, test counts and build evidence for the pre-reduction code. Those records
 do not describe this source and were removed; git history keeps them.
@@ -19,29 +19,51 @@ one.
 ## Release steps and automatic checks
 
 - `scripts/release.sh <version>` requires a clean tree, builds with
+  `scripts/caption-quality.sh` (the caption quality gate below), builds with
   `./build-app.sh --notarize`, runs `scripts/verify-release.sh`, requires a
   completed GUI `--selftest`, signs the archive, writes and validates the
-  appcast and only then creates the tag. It runs no accuracy or latency gate.
-- CI (`.github/workflows/macos.yml`) runs the release Swift tests, the benchmark
-  evidence check, a build without test hooks, the signature check, `--selftest`,
+  appcast and only then creates the tag. It needs
+  `SAIITY_RELEASE_FIXTURES` and the installed Nemotron tiers; there is no skip
+  switch.
+- CI (`.github/workflows/macos.yml`) runs the release Swift tests, the caption
+  quality gate and benchmark evidence Python tests (no models or audio), a build without test hooks, the signature check, `--selftest`,
   `scripts/verify-release.sh` and `scripts/caption-matrix.sh --check-only`.
 - Unit tests, `--selftest` and the signature checks do not establish recognition
   accuracy, device behaviour, installation or Sparkle updating. Everything those
   tests cannot show stays **not verified** until it is observed on a device.
 
-## Local caption benchmark
+## Caption quality gate
 
-The caption benchmark, [caption-matrix.sh](../scripts/caption-matrix.sh) with
-[benchmark_evidence.py](../scripts/benchmark_evidence.py), is a manual,
-non-blocking measurement. No release step runs it and no result gates a
-release. The earlier release quality gate (`quality-matrix.sh`,
-`model-matrix.sh`, `verify-quality.py` and their policies) was removed.
+`scripts/release.sh` runs [caption-quality.sh](../scripts/caption-quality.sh)
+before it builds. It measures both shipped Nemotron tiers (1120 ms and 2240 ms)
+with [caption-matrix.sh](../scripts/caption-matrix.sh) on a local, reviewed
+fixture corpus and fails the release if
+[docs/benchmarks/caption-quality.json](benchmarks/caption-quality.json) is
+violated. It restores the caption half of the earlier quality gate; the
+dictation half stays removed.
 
-Run it when you need to compare caption latency, backlog or dropped audio
-before and after a change, or on a new Mac. Record the output next to the
-release notes if it is useful; an absent or poor result does not stop a release
-by itself. Setup, variables and fixture format are in
-[docs/benchmarks/README.md](benchmarks/README.md).
+```sh
+SAIITY_RELEASE_FIXTURES=/absolute/verified-fixtures scripts/caption-quality.sh
+# Re-check the logs of a finished run without measuring:
+SAIITY_RELEASE_FIXTURES=/absolute/verified-fixtures scripts/caption-quality.sh --verify-only
+```
+
+Prerequisites: clean tree, both Nemotron tiers installed (the run never
+downloads), fixtures outside the repository with a `manifest.json` whose clips
+have reviewed `expectedText`, `expectedLanguages` and `categories`
+(`english`, `german`, `mixed`, `noise`, `technical` all covered; at least 4
+clips). Evidence goes to `build/release-quality/` (`SAIITY_RELEASE_QUALITY_OUT`),
+one `captions-<tier>.log` per tier plus `summary.jsonl`. A different policy file
+can be selected with `SAIITY_RELEASE_POLICY` to tighten the gate.
+
+Evidence is fresh only if it comes from a clean checkout of the exact commit
+being released, the fixtures, manifest and model files are byte-identical to
+the ones now on disk and the hardware, OS build and toolchain are those of the
+Mac running the release. Any new commit, model update, fixture edit or OS update
+means measuring again. A failure prints one `FATAL: caption quality gate
+failed: <tier>/<clip>: <metric> <value> exceeds <limit>` line per violation, or
+names the missing or stale evidence. Details, thresholds and what the gate does
+not cover: [docs/benchmarks/README.md](benchmarks/README.md).
 
 ## Release observations
 
@@ -100,7 +122,7 @@ labels may identify turns; overlapping words cannot be separated. Bluetooth
 switching and sleep/wake require actual device checks, not merely a recording
 played through a model.
 
-`scripts/caption-matrix.sh` can measure these fixtures. Run both caption tiers
+`scripts/caption-matrix.sh` can measure these fixtures (the release gate uses a reviewed, bounded set; see above). Run both caption tiers
 and translation off/on with installed models, one after another. Never download
 a model silently or treat synthesized fixtures as evidence of natural-speech
 accuracy. Record every unavailable combination as **not tested**, and keep

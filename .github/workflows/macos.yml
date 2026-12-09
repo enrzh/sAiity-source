@@ -5,6 +5,7 @@ on:
     paths:
       - "Sources/**"
       - "Vendor/**"
+      - "docs/benchmarks/caption-quality.json"
       - "Tests/**"
       - "Resources/**"
       - "Package.swift"
@@ -16,6 +17,7 @@ on:
     paths:
       - "Sources/**"
       - "Vendor/**"
+      - "docs/benchmarks/caption-quality.json"
       - "Tests/**"
       - "Resources/**"
       - "Package.swift"
@@ -86,8 +88,10 @@ jobs:
       - name: Run release tests
         run: xcrun swift test -c release -Xswiftc -enable-testing -Xswiftc -DSAIITY_TEST_HOOKS
 
-      - name: Check benchmark evidence
-        run: python3 Tests/benchmark_evidence_test.py
+      - name: Check caption quality gate
+        run: |
+          python3 Tests/caption_quality_test.py
+          python3 Tests/benchmark_evidence_test.py
 
       - name: Assemble signed app bundle
         run: ./build-app.sh --no-test-hooks
