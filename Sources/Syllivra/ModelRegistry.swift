@@ -64,6 +64,11 @@ struct ModelAsset: Identifiable, Sendable {
     /// old model files — the way a file an earlier release needed (and this
     /// one never opens) gets back to the user.
     var ownedEntries: [String]? = nil
+    /// File-name suffixes of an interrupted transfer's staging files inside
+    /// the asset's owned entries (a `.partial` and its validator). They are
+    /// interrupted-download data even inside a complete model, and the only
+    /// thing "Clear interrupted downloads" may remove from one.
+    var stagingSuffixes: [String] = []
     /// True when this asset is what its feature runs right now; the Models
     /// page badges it "In use".
     var isInUse: @Sendable () -> Bool = { false }
@@ -78,8 +83,16 @@ struct AssetStatus: Identifiable, Sendable {
     /// failed to load) or a confident "missing" (and then re-downloaded).
     let isPartial: Bool
     let bytesOnDisk: Int64
+    /// Bytes of interrupted-transfer staging files inside the asset, counted
+    /// in `bytesOnDisk` too. For an installed asset this is all that
+    /// "Clear interrupted downloads" removes.
+    var stagingBytes: Int64 = 0
 
     var id: String { asset.id }
+
+    /// What "Interrupted downloads" counts for this asset: the whole partial
+    /// download, or only the staging leftovers inside a complete one.
+    var interruptedBytes: Int64 { isPartial ? bytesOnDisk : (isInstalled ? stagingBytes : 0) }
 
     /// Measured once installed, advertised before that.
     var sizeText: String {
@@ -172,8 +185,51 @@ enum ModelRegistry {
             entries.reduce(0) { $0 + entryBytes(asset.directory.appendingPathComponent($1)) }
         } ?? byteSize(of: asset.directory)
         let complete = isInstalled(asset)
+        let staging = stagingFiles(of: asset).reduce(Int64(0)) { $0 + entryBytes($1) }
         return AssetStatus(asset: asset, isInstalled: complete,
-                           isPartial: !complete && bytes > 0, bytesOnDisk: bytes)
+                           isPartial: !complete && bytes > 0, bytesOnDisk: bytes,
+                           stagingBytes: staging)
+    }
+
+    // MARK: - Interrupted transfers
+
+    /// Staging files of an interrupted transfer inside the asset's owned
+    /// entries (the whole directory when it owns all of it). Regular files
+    /// only, found through real directories, never through a symlink.
+    static func stagingFiles(of asset: ModelAsset) -> [URL] {
+        guard !asset.stagingSuffixes.isEmpty else { return [] }
+        let fm = FileManager.default
+        let starts: [URL] = asset.ownedEntries.map { $0.map { asset.directory.appendingPathComponent($0) } }
+            ?? ((try? fm.contentsOfDirectory(atPath: asset.directory.path)) ?? [])
+                .map { asset.directory.appendingPathComponent($0) }
+        var found: [URL] = []
+        func visit(_ url: URL) {
+            guard let type = (try? fm.attributesOfItem(atPath: url.path))?[.type] as? FileAttributeType else { return }
+            if type == .typeRegular {
+                if asset.stagingSuffixes.contains(where: { url.lastPathComponent.hasSuffix($0) }) { found.append(url) }
+            } else if type == .typeDirectory {
+                for name in ((try? fm.contentsOfDirectory(atPath: url.path)) ?? []).sorted() {
+                    visit(url.appendingPathComponent(name))
+                }
+            }
+        }
+        starts.forEach(visit)
+        return found
+    }
+
+    /// Remove only the staging files of an interrupted transfer, never the
+    /// files a model loads. False when any of them could not be removed.
+    @discardableResult
+    static func removeStagingFiles(of asset: ModelAsset) -> Bool {
+        var ok = true
+        for url in stagingFiles(of: asset) {
+            do { try FileManager.default.removeItem(at: url) }
+            catch {
+                let e = error as NSError
+                if !(e.domain == NSCocoaErrorDomain && e.code == NSFileNoSuchFileError) { ok = false }
+            }
+        }
+        return ok
     }
 
     static func snapshot() -> [AssetStatus] {

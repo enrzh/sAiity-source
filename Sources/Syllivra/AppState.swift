@@ -414,21 +414,32 @@ final class AppState {
         }
     }
 
+    /// What the Models page lists as interrupted downloads.
+    var interruptedBytes: Int64 { assets.reduce(0) { $0 + $1.interruptedBytes } }
+
     /// Remove only interrupted download state, leaving completed models alone.
-    /// For each known incomplete asset this removes its incomplete destination
-    /// plus `.part` and `.part.etag`; an installed asset is never included.
+    /// An incomplete asset loses its incomplete destination plus `.part` and
+    /// `.part.etag`; an installed one only the staging files of a transfer
+    /// inside it. Installed is re-checked on disk at removal time, so a stale
+    /// listing can never take a complete model's folder.
     /// Returns the approximate bytes reclaimed, or nil if the operation was
     /// refused or any partial could not be removed.
     @discardableResult
     func clearInterruptedDownloads() async -> Int64? {
-        let partials: [AssetStatus] = assets.filter(\.isPartial)
+        let interrupted: [AssetStatus] = assets.filter { $0.interruptedBytes > 0 }
         var freed: Int64?
         await withModelRemoval {
             var removed: Int64 = 0
             var failed = false
-            for status in partials {
-                if ModelRegistry.remove(status.asset) { removed += status.bytesOnDisk }
-                else { failed = true }
+            for status in interrupted {
+                if status.isInstalled || ModelRegistry.isInstalled(status.asset) {
+                    if ModelRegistry.removeStagingFiles(of: status.asset) { removed += status.stagingBytes }
+                    else { failed = true }
+                } else if ModelRegistry.remove(status.asset) {
+                    removed += status.bytesOnDisk
+                } else {
+                    failed = true
+                }
             }
             await refreshModelsAsync(force: true)
             if failed { modelError = String(localized: "Some interrupted downloads could not be cleared.") }

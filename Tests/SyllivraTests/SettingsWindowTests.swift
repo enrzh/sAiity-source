@@ -381,6 +381,49 @@ extension SavedTranscriptOperationTests {
         #expect(FileManager.default.fileExists(atPath: completeURL.path))
     }
 
+    /// The state of a Mac that ran the 0.18.6 build and was interrupted once:
+    /// a complete 1120 ms install, the encoder_v2 that build fetched and its
+    /// staging folder, the removed 2240 ms model, and a transfer's `.partial`
+    /// leftovers. Clear… must take the leftovers and nothing else.
+    @Test("complete speech model + stray encoder_v2 + staging leftovers: installed, old files listed, Clear takes only staging")
+    func clearInterruptedKeepsACompleteSpeechModel() async throws {
+        let base = try SpeechModelFixture.scratch()
+        defer { try? FileManager.default.removeItem(at: base.deletingLastPathComponent()) }
+        let fm = FileManager.default
+        let marker = SpeechModel.completionMarker
+        try SpeechModelFixture.write(SpeechModelFixture.installedTree + SpeechModelFixture.encoderV2 + [marker], in: base)
+        try SpeechModelFixture.write(SpeechModelFixture.installedTree + [marker], in: base, chunkMs: 2240)
+        let staging = ["encoder.mlmodelc/weights/weight.bin.partial", "encoder.mlmodelc/weights/weight.bin.partial.etag",
+                       "tokenizer.json.partial"]
+        try SpeechModelFixture.write(staging + ["encoder-v2/encoder_v2.mlmodelc/weights/weight.bin.partial"], in: base)
+        let asset = SpeechModel.asset(base: base)
+        let dir = asset.directory
+
+        let status = ModelRegistry.status(of: asset)
+        #expect(status.isInstalled && !status.isPartial)
+        #expect(status.stagingBytes == Int64(staging.count * SpeechModelFixture.fileBytes))
+        #expect(status.interruptedBytes == status.stagingBytes)
+        let oldFiles = ["nemotron-multilingual/multilingual/1120ms/encoder-v2",
+                        "nemotron-multilingual/multilingual/1120ms/encoder_v2.mlmodelc",
+                        "nemotron-multilingual/multilingual/2240ms"]
+        #expect(ModelRegistry.orphanedFiles(in: base, assets: [asset]).map(\.name) == oldFiles)
+
+        let state = AppState()
+        state.assets = [status]
+        #expect(state.interruptedBytes == status.stagingBytes)
+        let freed = await state.clearInterruptedDownloads()
+        #expect(freed == status.stagingBytes)
+        #expect(state.modelError == nil)
+        for name in staging { #expect(!fm.fileExists(atPath: dir.appendingPathComponent(name).path), "\(name)") }
+        for name in SpeechModelFixture.installedTree + [marker] {
+            #expect(fm.fileExists(atPath: dir.appendingPathComponent(name).path), "\(name) was removed")
+        }
+        #expect(SpeechModel.isInstalled(base: base))
+        #expect(ModelRegistry.stagingFiles(of: asset).isEmpty)
+        #expect(ModelRegistry.orphanedFiles(in: base, assets: [asset]).map(\.name) == oldFiles,
+                "old model files are left to Delete…, not to Clear")
+    }
+
     @Test("an explicitly requested translation target wins over the captions target")
     func requestedPreparationTargetIsIndependent() {
         #expect(TranslationCoordinator.translationTargetForPreparation(

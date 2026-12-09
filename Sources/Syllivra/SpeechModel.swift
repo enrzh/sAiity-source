@@ -36,46 +36,49 @@ enum SpeechModel {
     /// treating it as one made a half-fetched model look ready to Settings.
     static let completionMarker = "saiity-download-complete"
 
-    /// Exactly what FluidAudio 0.18.6's `loadModels(from:)` opens for this
-    /// variant. Its mel front-end is native Swift, so no CoreML preprocessor
-    /// is loaded, and `encoder_v2.mlmodelc` (the ANE-compilable rewrite of
-    /// the encoder) is loaded whenever it is present, in place of
-    /// `encoder.mlmodelc`. Every one of these must be on disk for the model to
-    /// count as installed: without `encoder_v2` the library's own lookup would
-    /// fetch it over the network on the next load.
-    static let requiredRuntimeFiles = [
-        "metadata.json",
-        "tokenizer.json",
-        "encoder_v2.mlmodelc/model.mil",
-        "decoder.mlmodelc/model.mil",
-        "joint.mlmodelc/model.mil",
-        "decoder_joint.mlmodelc/model.mil",
-    ]
+    /// The CoreML bundles FluidAudio 0.15.5's `loadModels(from:)` opens for
+    /// this variant: the encoder (required by the library), the bare decoder
+    /// and joint, and the fused decoder_joint it prefers for the inner loop.
+    /// Its mel front-end is native Swift, so the CoreML preprocessor the
+    /// variant also ships is never loaded.
+    static let loadedBundles = ["encoder.mlmodelc", "decoder.mlmodelc",
+                                "joint.mlmodelc", "decoder_joint.mlmodelc"]
 
-    /// Fetched by FluidAudio's variant download as part of the tier folder but
-    /// never loaded. Owned, so it is not reported as old files.
+    /// Every file the model needs on disk to load without the network:
+    /// `metadata.json` and `tokenizer.json` plus, for each loaded bundle, its
+    /// spec, program and weights. The weights are listed because the Hub
+    /// transfer writes `model.mil` before `weights/weight.bin`, so a tree cut
+    /// off mid-bundle has every `model.mil` and is still unusable.
+    static let requiredRuntimeFiles: [String] = ["metadata.json", "tokenizer.json"]
+        + loadedBundles.flatMap { bundle in
+            ["coremldata.bin", "model.mil", "weights/weight.bin"].map { "\(bundle)/\($0)" }
+        }
+
+    /// Part of the published variant and fetched with it, but never loaded.
+    /// Owned, so it is not reported as old files, and not required.
     static let downloadedUnusedFiles = ["preprocessor.mlmodelc"]
 
-    /// Where FluidAudio stages `encoder_v2.mlmodelc` before moving it into
-    /// place; an interrupted transfer resumes from here.
-    static let encoderV2Staging = "encoder-v2"
-
-    /// The encoder earlier releases downloaded and loaded. Once
-    /// `encoder_v2.mlmodelc` is in place nothing opens it again.
-    static let obsoleteFiles = ["encoder.mlmodelc"]
+    /// FluidAudio streams each file into `<file>.partial` (with its HTTP
+    /// validator in `<file>.partial.etag`) and moves it into place when it is
+    /// complete. These are what an interrupted transfer leaves behind, inside
+    /// a complete model as much as inside a partial one.
+    static let stagingSuffixes = [".partial", ".partial.etag"]
 
     /// Top-level entries of the model directory this app owns. Anything else
-    /// in there (an obsolete encoder) is listed as old model files.
+    /// in there is listed as old model files — notably `encoder_v2.mlmodelc`
+    /// and its `encoder-v2` staging folder, which a build on FluidAudio 0.18.6
+    /// fetched and this one never opens.
     static var ownedEntries: [String] {
-        Array(Set(requiredRuntimeFiles.map { String($0.split(separator: "/")[0]) }))
-            .sorted() + downloadedUnusedFiles + [encoderV2Staging, completionMarker]
+        let files = ["metadata.json", "tokenizer.json"]
+        return files + files.flatMap { name in stagingSuffixes.map { name + $0 } }
+            + loadedBundles + downloadedUnusedFiles + [completionMarker]
     }
 
-    /// Bytes of the files a fresh download writes (measured on the published
-    /// 1120 ms variant): encoder_v2 565.7 MB, decoder_joint 48.8 MB,
-    /// decoder 29.9 MB, joint 18.9 MB, preprocessor 0.6 MB, tokenizer and
-    /// metadata 0.3 MB.
-    static let downloadBytes: Int64 = 664_152_739
+    /// Bytes of the published 1120 ms variant as the download writes it
+    /// (Hugging Face listing, equal to a real install): encoder 565.6 MB,
+    /// decoder_joint 48.8 MB, decoder 29.9 MB, joint 18.9 MB, preprocessor
+    /// 0.6 MB, tokenizer and metadata 0.3 MB.
+    static let downloadBytes: Int64 = 664_144_423
 
     static func completionMarkerURL(base: URL = downloadBase) -> URL {
         directory(base: base).appendingPathComponent(completionMarker)
@@ -92,11 +95,11 @@ enum SpeechModel {
         }
     }
 
-    /// Both, and only both. The marker alone is not enough: an install made by
-    /// an earlier release carries it but lacks `encoder_v2.mlmodelc`, and
-    /// loading that tree would make FluidAudio fetch the encoder silently.
-    /// The files alone are not enough either: a transfer in progress can have
-    /// every `model.mil` before its weights.
+    /// Both, and only both. The marker alone is not enough: a build on
+    /// FluidAudio 0.18.6 replaced `encoder.mlmodelc` with `encoder_v2` and
+    /// deleted the original, leaving a marked tree this library cannot load.
+    /// The files alone are not enough either: the marker is written only after
+    /// a transfer has returned and been checked.
     static func isInstalled(base: URL = downloadBase) -> Bool {
         hasCompletionMarker(base: base) && hasCompleteRuntimeFiles(base: base)
     }
@@ -110,15 +113,37 @@ enum SpeechModel {
 
     // MARK: - Download
 
-    /// The library's own variant download. On a tree an earlier release
-    /// fetched, it downloads only the missing `encoder_v2.mlmodelc`.
+    /// Fetches the variant's files into `base`.
     typealias VariantFetch = @Sendable (_ base: URL,
                                         _ progress: @escaping @Sendable (Double) -> Void) async throws -> Void
 
+    /// FluidAudio's per-file Hub download of the variant folder. Not
+    /// `downloadVariant`: that one treats the folder as cached as soon as
+    /// `metadata.json` exists and returns without fetching anything, so a
+    /// transfer interrupted after metadata.json (or a tree whose encoder a
+    /// 0.18.6 build deleted) could never be completed. This one skips each
+    /// file that is already in place and fetches the rest, resuming a
+    /// `.partial`. Only what this app owns is fetched: `encoder_v2` and
+    /// uncompiled packages are skipped.
     static let fluidAudioFetch: VariantFetch = { base, progress in
-        _ = try await StreamingNemotronMultilingualAsrManager.downloadVariant(
-            languageCode: "auto", chunkMs: chunkMs, to: base,
-            progressHandler: { p in progress(p.fractionCompleted) })
+        let repo = base.appendingPathComponent(Repo.nemotronMultilingual.folderName, isDirectory: true)
+        try await ModelHub.download(
+            .nemotronMultilingual, subdirectory: hubSubdirectory, to: repo,
+            progressHandler: { p in progress(p.fractionCompleted) },
+            shouldSkip: { skipsHubPath($0) })
+    }
+
+    /// The variant's folder inside the Hub repository (and inside
+    /// `nemotron-multilingual` on disk).
+    static var hubSubdirectory: String { "multilingual/\(chunkMs)ms" }
+
+    /// True for a Hub path the download leaves alone: anything in the variant
+    /// folder that is not one of this app's own entries.
+    static func skipsHubPath(_ path: String) -> Bool {
+        let prefix = hubSubdirectory + "/"
+        guard path.hasPrefix(prefix) else { return false }
+        let entry = path.dropFirst(prefix.count).split(separator: "/").first.map(String.init) ?? ""
+        return !ownedEntries.contains(entry)
     }
 
     struct IncompleteDownload: LocalizedError {
@@ -131,11 +156,9 @@ enum SpeechModel {
     /// touches the network for the speech model: Settings, setup and Start
     /// all come through here.
     ///
-    /// FluidAudio keeps a cached `encoder.mlmodelc` and returns normally when
-    /// it cannot fetch `encoder_v2.mlmodelc`, so the result is checked rather
-    /// than trusted; the completion marker is written only for a tree that
-    /// has every runtime file. The encoder earlier releases loaded is then
-    /// deleted: nothing opens it once its replacement is in place.
+    /// The result is checked rather than trusted: the completion marker is
+    /// written only for a tree that has every runtime file, and a fetch that
+    /// returned without delivering them is an error, never a silent install.
     static func download(base: URL = downloadBase,
                          fetch: VariantFetch = fluidAudioFetch,
                          progress: @escaping ProgressSink) async throws {
@@ -144,10 +167,6 @@ enum SpeechModel {
         }
         guard hasCompleteRuntimeFiles(base: base) else { throw IncompleteDownload() }
         markInstalled(base: base)
-        let dir = directory(base: base)
-        for name in obsoleteFiles {
-            try? FileManager.default.removeItem(at: dir.appendingPathComponent(name))
-        }
     }
 
     /// The model directory, downloading first only when the files are not
@@ -155,9 +174,8 @@ enum SpeechModel {
     /// joins the fetch a session start is already doing rather than writing
     /// into the same tree behind it.
     ///
-    /// An installed model is used straight from disk: asking FluidAudio for
-    /// the directory again would run its download lookup, which reaches the
-    /// network on its own whenever it decides a file is missing.
+    /// An installed model is used straight from disk: no Hub listing or other
+    /// network lookup runs on Start.
     static func ensureInstalled(base: URL = downloadBase,
                                 coordinator: DownloadCoordinator = .shared,
                                 fetch: @escaping VariantFetch = fluidAudioFetch,
@@ -194,6 +212,7 @@ enum SpeechModel {
             markers: requiredRuntimeFiles + [completionMarker],
             install: { sink in try await download(base: base, progress: sink) },
             ownedEntries: ownedEntries,
+            stagingSuffixes: stagingSuffixes,
             isInUse: { isInstalled(base: base) })
     }
 

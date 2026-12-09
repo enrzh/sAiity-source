@@ -211,7 +211,7 @@ TranslateGemma and local-LLM translation, transcript summaries and the release
 quality gate. That material was removed from this file; `git log -- docs/benchmarks/README.md`
 and the `v2.7.0` tag keep it.
 
-### FluidAudio 0.18.6, 9 December 2026
+### FluidAudio 0.18.6, 9 December 2026 (not adopted)
 
 FluidAudio 0.15.5 → 0.18.6 (`encoder_v2`), 1120 ms, Apple M6 Mac mini, macOS 27,
 four fixtures (two English, two German), three warm runs each, real-time
@@ -225,7 +225,9 @@ pacing, translation off, no weights fetched.
 | de2 | 3.399 s | 0.041 | 0.276 |
 
 WER is identical to 0.15.5 on the same fixtures; RTF moved from about 0.044 to
-0.043, so on this Mac the new encoder did not halve compute.
+0.043, so on this Mac the new encoder did not halve compute. It would have
+made every existing install download a 566 MB `encoder_v2.mlmodelc` again, so
+the app stays on FluidAudio 0.15.5 (`encoder.mlmodelc`).
 
 ### Nemotron chunk sizes, 3 October 2026
 

@@ -16,7 +16,7 @@ This README describes the source on the `slim-captions` branch, where the app wa
 
 - macOS 26 or later (`LSMinimumSystemVersion` and `Package.swift`).
 - Apple Silicon. The models run through CoreML and MLX; the repository does not enforce this with a check.
-- Free disk space for the models you download: Nemotron is about 634 MB, MADLAD-400-3B about 1.86 GB. The app checks free space before a download starts.
+- Free disk space for the models you download: Nemotron is about 664 MB, MADLAD-400-3B about 1.86 GB. The app checks free space before a download starts.
 
 ## Install
 
@@ -24,7 +24,7 @@ Download the DMG or ZIP from the [Release downloads](#release) and drag Syllivra
 
 ## First run
 
-Setup is one screen. Press **Turn On Captions**: Syllivra asks macOS for **Screen & System Audio Recording** and downloads the speech model (about 634 MB, from Hugging Face) at the same time, then starts captions by itself. macOS has no audio-only permission for capturing what the Mac plays, so the prompt sounds broader than what the app does. If macOS asks you to quit and reopen the app, setup continues where it stopped. The same screen asks whether to check for updates automatically (off until you choose it, about once a day).
+Setup is one screen. Press **Turn On Captions**: Syllivra asks macOS for **Screen & System Audio Recording** and downloads the speech model (about 664 MB, from Hugging Face) at the same time, then starts captions by itself. macOS has no audio-only permission for capturing what the Mac plays, so the prompt sounds broader than what the app does. If macOS asks you to quit and reopen the app, setup continues where it stopped. The same screen asks whether to check for updates automatically (off until you choose it, about once a day).
 
 You can open setup again from Settings → General → **Run Setup Again…**.
 
@@ -108,7 +108,7 @@ Data lives under `~/Library/Application Support/de.aiity.saiity/`: `Models/` for
 
 | Model | Use | Download | Terms shown in the app |
 | --- | --- | --- | --- |
-| NVIDIA Nemotron multilingual streaming (1120 ms chunks) | Recognition, via FluidAudio on CoreML | about 634 MB, huggingface.co/FluidInference | NVIDIA Open Model License |
+| NVIDIA Nemotron multilingual streaming (1120 ms chunks) | Recognition, via FluidAudio on CoreML | about 664 MB, huggingface.co/FluidInference | NVIDIA Open Model License |
 | MADLAD-400-3B (int4) | Translation, on MLX | about 1.86 GB, huggingface.co/aufklarer | Apache-2.0 (Google MADLAD-400) |
 | Speaker identification (LS-EEND, DIHARD III variant) | Optional speaker labels | no size declared, downloaded by FluidAudio from Hugging Face | not shown in the app |
 
@@ -185,10 +185,10 @@ With `madlad`, MADLAD must be installed, every fixture needs a manifest entry `e
 ## Troubleshooting
 
 - **No captions, or the status stays idle after Start.** Open Settings → General and check Screen & System Audio Recording. macOS shows its prompt once; later requests open System Settings. A list entry left by an older copy of the app can look enabled while belonging to another signature; running setup again re-requests access for this build.
-- **A Download button on the Captions page.** The speech model is not installed, or is incomplete. Download it from the Captions or Models page. An install that only has the speech model of an earlier version (the 2240 ms "Balanced" model, or a 1120 ms model without `encoder_v2`) needs this download once. Start fetches it too and shows "Downloading speech model…" in the status; a complete model is never re-checked online.
+- **A Download button on the Captions page.** The speech model is not installed, or is incomplete. Download it from the Captions or Models page. An install that only has the removed 2240 ms "Balanced" model needs this download once, as does a 1120 ms folder that is missing a file the model loads (for example `encoder.mlmodelc`, which a test build replaced with `encoder_v2.mlmodelc`); the download fetches only the missing files. Start fetches it too and shows "Downloading speech model…" in the status; a complete model is never re-checked online.
 - **Not enough free space.** The app compares the advertised model size with free disk space before it downloads.
-- **An interrupted download.** The Models page lists it with **Resume** and **Remove**, and **Interrupted downloads → Clear…** removes all of them.
-- **Old model files.** If the models folder holds files that no current model owns, such as downloads of engines removed from the app, the earlier 2240 ms speech model or its replaced `encoder.mlmodelc`, the Models page shows an **Old model files** row with **Delete…**. These are not used by the app.
+- **An interrupted download.** The Models page lists it with **Resume** and **Remove**, and **Interrupted downloads → Clear…** removes all of them; inside a complete model it removes only the leftover `.partial` files of a transfer, never the model.
+- **Old model files.** If the models folder holds files that no current model owns, such as downloads of engines removed from the app, the removed 2240 ms speech model, or the `encoder_v2.mlmodelc` and `encoder-v2` folder a test build on FluidAudio 0.18.6 fetched, the Models page shows an **Old model files** row with **Delete…**. These are not used by the app.
 - **No translation.** Check that the MADLAD download is complete on the Models page. When translation falls behind, lines are left untranslated and the Captions page says so.
 - **No speaker labels.** **Identify speakers** applies from the next session and needs the Speaker identification model.
 - **Tests abort with "Failed to load the default metallib".** MLX needs its compiled Metal library, which `swift test` does not stage. Run `./build-app.sh`, then `scripts/stage-mlx-metallib.sh` (`--check` prints the paths). The default target is `.build/out/Products/Release/SyllivraTests.xctest`; set `SYLLIVRA_TEST_BUNDLE` to use another one. Run it again after every test rebuild, because SwiftPM clears the staged files. `scripts/caption-matrix.sh` does this itself for `madlad` runs.

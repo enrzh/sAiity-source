@@ -102,79 +102,108 @@ struct ModelRegistryTests {
                     atPath: SpeechModel.completionMarkerURL().path))
     }
 
-    // MARK: - The speech model's files (FluidAudio 0.18.6)
+    // MARK: - The speech model's files (FluidAudio 0.15.5)
 
-    private static func scratch() throws -> URL {
-        let url = URL(fileURLWithPath: NSTemporaryDirectory())
-            .appendingPathComponent("syllivra-nemotron-\(UUID().uuidString)/Models")
-        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-        return url
-    }
-
-    /// Writes `names` (relative to the variant directory) as small files.
+    private static func scratch() throws -> URL { try SpeechModelFixture.scratch() }
     nonisolated private static func write(_ names: [String], in base: URL, chunkMs: Int = SpeechModel.chunkMs) throws {
-        let dir = base.appendingPathComponent("nemotron-multilingual/multilingual/\(chunkMs)ms")
-        for name in names {
-            let url = dir.appendingPathComponent(name)
-            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(),
-                                                    withIntermediateDirectories: true)
-            try Data(count: 7).write(to: url)
-        }
+        try SpeechModelFixture.write(names, in: base, chunkMs: chunkMs)
     }
-
-    /// What FluidAudio 0.18.6 downloads for the tier, and what 0.15.5 did.
-    private static let freshTree = SpeechModel.requiredRuntimeFiles + ["preprocessor.mlmodelc/model.mil"]
-    private static let earlierTree = ["metadata.json", "tokenizer.json", "encoder.mlmodelc/model.mil",
-                                      "decoder.mlmodelc/model.mil", "joint.mlmodelc/model.mil",
-                                      "decoder_joint.mlmodelc/model.mil", "preprocessor.mlmodelc/model.mil",
-                                      SpeechModel.completionMarker]
-
+    nonisolated private static var installedTree: [String] { SpeechModelFixture.installedTree }
     private static func speechAsset(base: URL) -> ModelAsset { SpeechModel.asset(base: base) }
+    private static let marker = SpeechModel.completionMarker
 
-    @Test("The speech model needs encoder_v2 and every file FluidAudio loads, plus the marker")
+    @Test("The speech model needs exactly the files FluidAudio 0.15.5 loads, plus the marker")
     func speechModelFileList() throws {
-        #expect(SpeechModel.requiredRuntimeFiles.contains("encoder_v2.mlmodelc/model.mil"))
-        #expect(!SpeechModel.requiredRuntimeFiles.contains { $0.hasPrefix("encoder.mlmodelc") },
-                "0.18.6 never opens encoder.mlmodelc once encoder_v2 is present")
+        var expected = ["metadata.json", "tokenizer.json"]
+        for bundle in ["encoder", "decoder", "joint", "decoder_joint"] {
+            expected += ["coremldata.bin", "model.mil", "weights/weight.bin"].map { "\(bundle).mlmodelc/\($0)" }
+        }
+        #expect(SpeechModel.requiredRuntimeFiles.sorted() == expected.sorted())
+        #expect(!SpeechModel.requiredRuntimeFiles.contains { $0.hasPrefix("encoder_v2") },
+                "0.15.5 never opens encoder_v2")
         #expect(!SpeechModel.requiredRuntimeFiles.contains { $0.hasPrefix("preprocessor") },
                 "the mel front-end is native Swift; the CoreML preprocessor is not loaded")
+        #expect(SpeechModel.downloadBytes == 664_144_423, "the published 1120 ms variant, measured")
         let base = try Self.scratch()
         defer { try? FileManager.default.removeItem(at: base.deletingLastPathComponent()) }
 
-        try Self.write(Self.freshTree, in: base)
+        try Self.write(Self.installedTree, in: base)
         #expect(!SpeechModel.isInstalled(base: base), "files without the marker are a transfer in progress")
         SpeechModel.markInstalled(base: base)
         #expect(SpeechModel.isInstalled(base: base))
         let status = ModelRegistry.status(of: Self.speechAsset(base: base))
-        #expect(status.isInstalled && !status.isPartial)
+        #expect(status.isInstalled && !status.isPartial && status.stagingBytes == 0)
         #expect(ModelRegistry.orphanedFiles(in: base, assets: [Self.speechAsset(base: base)]).isEmpty,
                 "a fresh download lists nothing as old files")
     }
 
-    @Test("An install made by the previous FluidAudio is not installed until encoder_v2 is fetched")
-    func earlierInstallNeedsTheNewEncoder() throws {
+    /// The folder every existing install has today: what FluidAudio 0.15.5's
+    /// variant download wrote, plus this app's marker.
+    @Test("An install made with FluidAudio 0.15.5 (encoder.mlmodelc + marker) is installed, with nothing old")
+    func existingInstallIsInstalled() throws {
         let base = try Self.scratch()
         defer { try? FileManager.default.removeItem(at: base.deletingLastPathComponent()) }
-        try Self.write(Self.earlierTree, in: base)
-        #expect(!SpeechModel.isInstalled(base: base),
-                "loading this tree would make FluidAudio fetch encoder_v2 without telling anyone")
+        try Self.write(Self.installedTree + [Self.marker], in: base)
+        #expect(SpeechModel.isInstalled(base: base))
         let status = ModelRegistry.status(of: Self.speechAsset(base: base))
-        #expect(!status.isInstalled)
-        #expect(status.isPartial, "the next action is one download of what is missing")
+        #expect(status.isInstalled && !status.isPartial)
+        #expect(status.interruptedBytes == 0)
+        #expect(status.bytesOnDisk == Int64(Self.installedTree.count * SpeechModelFixture.fileBytes))
+        #expect(ModelRegistry.orphanedFiles(in: base, assets: [Self.speechAsset(base: base)]).isEmpty)
+    }
+
+    @Test("Missing weights are not installed even with the marker: model.mil arrives before weight.bin")
+    func missingWeightsAreNotInstalled() throws {
+        let base = try Self.scratch()
+        defer { try? FileManager.default.removeItem(at: base.deletingLastPathComponent()) }
+        try Self.write(Self.installedTree.filter { $0 != "encoder.mlmodelc/weights/weight.bin" } + [Self.marker], in: base)
+        #expect(!SpeechModel.isInstalled(base: base))
+        let status = ModelRegistry.status(of: Self.speechAsset(base: base))
+        #expect(!status.isInstalled && status.isPartial)
+    }
+
+    /// A build on FluidAudio 0.18.6 fetched encoder_v2 and deleted the
+    /// encoder after a successful upgrade.
+    @Test("A tree whose encoder a 0.18.6 build replaced needs one download; encoder_v2 is old files")
+    func encoderV2OnlyTreeIsPartial() async throws {
+        let base = try Self.scratch()
+        defer { try? FileManager.default.removeItem(at: base.deletingLastPathComponent()) }
+        let withoutEncoder = Self.installedTree.filter { !$0.hasPrefix("encoder.mlmodelc") }
+        try Self.write(withoutEncoder + SpeechModelFixture.encoderV2 + [Self.marker], in: base)
+        let assets = [Self.speechAsset(base: base)]
+        #expect(!SpeechModel.isInstalled(base: base))
+        let status = ModelRegistry.status(of: assets[0])
+        #expect(!status.isInstalled && status.isPartial, "the next action is one download of what is missing")
+        #expect(status.bytesOnDisk == Int64(withoutEncoder.count * SpeechModelFixture.fileBytes),
+                "encoder_v2 is not counted as part of the model")
+        #expect(ModelRegistry.orphanedFiles(in: base, assets: assets).map(\.name)
+                == ["nemotron-multilingual/multilingual/1120ms/encoder_v2.mlmodelc"])
+
+        let fetches = FetchCounter()
+        _ = try await SpeechModel.ensureInstalled(base: base, coordinator: DownloadCoordinator(), fetch: { root, _ in
+            await fetches.bump()
+            try SpeechModelFixture.write(Self.installedTree.filter { $0.hasPrefix("encoder.mlmodelc") }, in: root)
+        }, progress: { _ in })
+        #expect(await fetches.value == 1)
+        #expect(SpeechModel.isInstalled(base: base))
+        #expect(ModelRegistry.orphanedFiles(in: base, assets: assets).map(\.name)
+                == ["nemotron-multilingual/multilingual/1120ms/encoder_v2.mlmodelc"],
+                "old files are the user's to delete, not the download's")
     }
 
     @Test("An install with only the removed 2240 ms model is not installed, and its folder is old files")
     func balancedOnlyInstallIsOldFiles() throws {
         let base = try Self.scratch()
         defer { try? FileManager.default.removeItem(at: base.deletingLastPathComponent()) }
-        try Self.write(Self.earlierTree, in: base, chunkMs: 2240)
+        try Self.write(Self.installedTree + [Self.marker], in: base, chunkMs: 2240)
         let assets = [Self.speechAsset(base: base)]
         #expect(!SpeechModel.isInstalled(base: base))
         let status = ModelRegistry.status(of: assets[0])
         #expect(!status.isInstalled && !status.isPartial, "nothing of the 1120 ms model is there: plain Download")
         let old = "nemotron-multilingual/multilingual/2240ms"
         #expect(ModelRegistry.orphanedFiles(in: base, assets: assets).map(\.name) == [old])
-        #expect(ModelRegistry.orphanedFiles(in: base, assets: assets).first?.bytes == 8 * 7)
+        #expect(ModelRegistry.orphanedFiles(in: base, assets: assets).first?.bytes
+                == Int64(Self.installedTree.count * SpeechModelFixture.fileBytes))
         // Not reachable through the real registry either: the 2240 ms folder
         // is no current asset's.
         #expect(!ModelRegistry.assets().contains { $0.directory.path.hasSuffix("2240ms") })
@@ -183,27 +212,31 @@ struct ModelRegistryTests {
         #expect(ModelRegistry.orphanedFiles(in: base, assets: assets).isEmpty)
     }
 
-    @Test("An unused encoder next to encoder_v2 is listed as old files, and only it can go")
-    func obsoleteEncoderIsListedAsOldFiles() throws {
+    @Test("encoder_v2 beside a complete install is listed as old files, and only it can go")
+    func strayEncoderV2IsListedAsOldFiles() throws {
         let base = try Self.scratch()
         defer { try? FileManager.default.removeItem(at: base.deletingLastPathComponent()) }
-        try Self.write(Self.earlierTree + ["encoder_v2.mlmodelc/model.mil"], in: base)
+        try Self.write(Self.installedTree + SpeechModelFixture.encoderV2 + [Self.marker], in: base)
         let assets = [Self.speechAsset(base: base)]
         #expect(SpeechModel.isInstalled(base: base))
         let orphans = ModelRegistry.orphanedFiles(in: base, assets: assets)
-        let old = "nemotron-multilingual/multilingual/1120ms/encoder.mlmodelc"
+        let old = "nemotron-multilingual/multilingual/1120ms/encoder_v2.mlmodelc"
         #expect(orphans.map(\.name) == [old])
-        #expect(orphans.first?.bytes == 7)
-        #expect(ModelRegistry.status(of: assets[0]).bytesOnDisk == 8 * 7,
-                "the model's size counts its own files, not the old encoder beside them")
+        #expect(orphans.first?.bytes == Int64(SpeechModelFixture.encoderV2.count * SpeechModelFixture.fileBytes))
+        let status = ModelRegistry.status(of: assets[0])
+        #expect(status.isInstalled && !status.isPartial && status.interruptedBytes == 0,
+                "an old file beside the model does not make it look partially downloaded")
+        #expect(status.bytesOnDisk == Int64(Self.installedTree.count * SpeechModelFixture.fileBytes),
+                "the model's size counts its own files, not encoder_v2 beside them")
 
         // Nothing owned can be removed through the old-files path.
         for name in ["nemotron-multilingual", "nemotron-multilingual/multilingual",
                      "nemotron-multilingual/multilingual/1120ms",
-                     "nemotron-multilingual/multilingual/1120ms/encoder_v2.mlmodelc",
-                     "nemotron-multilingual/multilingual/1120ms/" + SpeechModel.completionMarker,
-                     "nemotron-multilingual/multilingual/1120ms/encoder.mlmodelc/../encoder_v2.mlmodelc",
-                     "nemotron-multilingual//multilingual/1120ms/encoder.mlmodelc"] {
+                     "nemotron-multilingual/multilingual/1120ms/encoder.mlmodelc",
+                     "nemotron-multilingual/multilingual/1120ms/preprocessor.mlmodelc",
+                     "nemotron-multilingual/multilingual/1120ms/" + Self.marker,
+                     "nemotron-multilingual/multilingual/1120ms/encoder_v2.mlmodelc/../encoder.mlmodelc",
+                     "nemotron-multilingual//multilingual/1120ms/encoder_v2.mlmodelc"] {
             #expect(!ModelRegistry.removeOrphan(named: name, in: base, assets: assets), "\(name)")
         }
         #expect(ModelRegistry.removeOrphan(named: old, in: base, assets: assets))
@@ -216,66 +249,99 @@ struct ModelRegistryTests {
         let base = try Self.scratch()
         let outside = base.deletingLastPathComponent().appendingPathComponent("outside")
         defer { try? FileManager.default.removeItem(at: base.deletingLastPathComponent()) }
-        try FileManager.default.createDirectory(at: outside.appendingPathComponent("multilingual/1120ms/encoder.mlmodelc"),
+        try FileManager.default.createDirectory(at: outside.appendingPathComponent("multilingual/1120ms/encoder_v2.mlmodelc"),
                                                 withIntermediateDirectories: true)
         try FileManager.default.createSymbolicLink(at: base.appendingPathComponent("nemotron-multilingual"),
                                                    withDestinationURL: outside)
         let assets = [Self.speechAsset(base: base)]
         let orphans = ModelRegistry.orphanedFiles(in: base, assets: assets)
         #expect(orphans.map(\.name) == ["nemotron-multilingual"], "the link itself, not what it points at")
-        #expect(!ModelRegistry.removeOrphan(named: "nemotron-multilingual/multilingual/1120ms/encoder.mlmodelc",
+        #expect(!ModelRegistry.removeOrphan(named: "nemotron-multilingual/multilingual/1120ms/encoder_v2.mlmodelc",
                                             in: base, assets: assets))
-        #expect(FileManager.default.fileExists(atPath: outside.appendingPathComponent("multilingual/1120ms/encoder.mlmodelc").path))
+        #expect(FileManager.default.fileExists(atPath: outside.appendingPathComponent("multilingual/1120ms/encoder_v2.mlmodelc").path))
+        #expect(ModelRegistry.stagingFiles(of: assets[0]).isEmpty)
     }
 
-    @Test("The download marks the model installed only when FluidAudio really delivered encoder_v2")
+    @Test("The download fetches the variant's own files only: not encoder_v2, not packages")
+    func fetchFilter() {
+        let dir = "multilingual/1120ms"
+        for kept in [dir, "\(dir)/metadata.json", "\(dir)/tokenizer.json", "\(dir)/encoder.mlmodelc",
+                     "\(dir)/encoder.mlmodelc/weights/weight.bin", "\(dir)/decoder_joint.mlmodelc/model.mil",
+                     "\(dir)/preprocessor.mlmodelc/coremldata.bin"] {
+            #expect(!SpeechModel.skipsHubPath(kept), "\(kept)")
+        }
+        for skipped in ["\(dir)/encoder_v2.mlmodelc", "\(dir)/encoder_v2.mlmodelc/weights/weight.bin",
+                        "\(dir)/encoder.mlpackage", "\(dir)/joint_noencproj_batched.mlmodelc"] {
+            #expect(SpeechModel.skipsHubPath(skipped), "\(skipped)")
+        }
+    }
+
+    @Test("The download marks the model installed only when every runtime file arrived")
     func downloadVerifiesWhatItFetched() async throws {
         let base = try Self.scratch()
         defer { try? FileManager.default.removeItem(at: base.deletingLastPathComponent()) }
-        try Self.write(Self.earlierTree, in: base)
+        // Cut off inside the encoder: its program is there, its weights are not.
+        let missing = "encoder.mlmodelc/weights/weight.bin"
+        try Self.write(Self.installedTree.filter { $0 != missing } + SpeechModelFixture.encoderV2, in: base)
 
-        // FluidAudio keeps the cached encoder and returns normally when the
-        // encoder_v2 transfer fails. That must not become "installed".
+        // A fetch that returns without delivering the files is an error, not
+        // an install.
         await #expect(throws: SpeechModel.IncompleteDownload.self) {
             try await SpeechModel.download(base: base, fetch: { _, _ in }, progress: { _ in })
         }
         #expect(!SpeechModel.isInstalled(base: base))
-        let dir = SpeechModel.directory(base: base)
-        #expect(FileManager.default.fileExists(atPath: dir.appendingPathComponent("encoder.mlmodelc").path),
-                "a failed upgrade keeps what was there")
+        #expect(!SpeechModel.hasCompletionMarker(base: base), "no marker for an unverified tree")
 
         try await SpeechModel.download(base: base, fetch: { root, progress in
-            try Self.write(["encoder_v2.mlmodelc/model.mil"], in: root)
+            try SpeechModelFixture.write([missing], in: root)
             progress(1)
         }, progress: { _ in })
         #expect(SpeechModel.isInstalled(base: base))
-        #expect(!FileManager.default.fileExists(atPath: dir.appendingPathComponent("encoder.mlmodelc").path),
-                "the encoder nothing loads any more is removed after a successful upgrade")
-        #expect(ModelRegistry.orphanedFiles(in: base, assets: [Self.speechAsset(base: base)]).isEmpty)
+        let dir = SpeechModel.directory(base: base)
+        #expect(FileManager.default.fileExists(atPath: dir.appendingPathComponent("encoder_v2.mlmodelc").path),
+                "the download deletes nothing; old files are listed for the user")
     }
 
-    @Test("Start uses an installed model without any download; an earlier install fetches exactly once")
+    @Test("Start uses an installed model without any download, even with transfers refused")
     func installedModelNeverTouchesTheNetwork() async throws {
         let base = try Self.scratch()
         defer { try? FileManager.default.removeItem(at: base.deletingLastPathComponent()) }
         let fetches = FetchCounter()
         let fetch: SpeechModel.VariantFetch = { root, _ in
             await fetches.bump()
-            try Self.write(["encoder_v2.mlmodelc/model.mil"], in: root)
+            try SpeechModelFixture.write(Self.installedTree, in: root)
         }
 
-        try Self.write(Self.earlierTree, in: base)
-        let first = try await SpeechModel.ensureInstalled(base: base,
-                                                          coordinator: DownloadCoordinator(),
+        // The shape of every existing install: loads with downloads refused at
+        // the shared boundary, through the real FluidAudio fetch, too.
+        try Self.write(Self.installedTree + [Self.marker], in: base)
+        try await DownloadCoordinator.$downloadsAllowed.withValue(false) {
+            for _ in 0..<3 {
+                let dir = try await SpeechModel.ensureInstalled(base: base, coordinator: DownloadCoordinator(),
+                                                                progress: { _ in })
+                #expect(dir == SpeechModel.directory(base: base))
+                _ = try await SpeechModel.ensureInstalled(base: base, coordinator: DownloadCoordinator(),
                                                           fetch: fetch, progress: { _ in })
-        #expect(await fetches.value == 1)
-        #expect(first == SpeechModel.directory(base: base))
-        for _ in 0..<3 {
-            _ = try await SpeechModel.ensureInstalled(base: base,
-                                                         coordinator: DownloadCoordinator(),
-                                                         fetch: fetch, progress: { _ in })
+            }
         }
-        #expect(await fetches.value == 1, "an installed model was fetched again")
+        #expect(await fetches.value == 0, "an installed model was fetched")
+
+        // A partial tree is the one case that fetches, exactly once.
+        try FileManager.default.removeItem(at: SpeechModel.directory(base: base)
+            .appendingPathComponent("tokenizer.json"))
+        await #expect(throws: (any Error).self) {
+            try await DownloadCoordinator.$downloadsAllowed.withValue(false) {
+                _ = try await SpeechModel.ensureInstalled(base: base, coordinator: DownloadCoordinator(),
+                                                          fetch: fetch, progress: { _ in })
+            }
+        }
+        #expect(await fetches.value == 0, "a refused transfer never reached the fetch")
+        for _ in 0..<3 {
+            _ = try await SpeechModel.ensureInstalled(base: base, coordinator: DownloadCoordinator(),
+                                                      fetch: fetch, progress: { _ in })
+        }
+        #expect(await fetches.value == 1)
+        #expect(SpeechModel.isInstalled(base: base))
     }
 
     private func orphanFixture() throws -> (root: URL, outside: URL, assets: [ModelAsset]) {
@@ -456,6 +522,41 @@ struct DownloadCoordinatorTests {
         #expect(AssetID.madlad == "mt.madlad")
         let ids = Set(ModelRegistry.snapshot().map(\.asset.id))
         #expect(ids.contains(AssetID.madlad))
+    }
+}
+
+/// Speech-model folders shaped like the real ones (file for file what
+/// FluidAudio 0.15.5 writes for the 1120 ms variant), with small contents.
+enum SpeechModelFixture {
+    static let fileBytes = 7
+
+    private static func bundle(_ name: String) -> [String] {
+        ["analytics/coremldata.bin", "coremldata.bin", "model.mil", "weights/weight.bin"].map { "\(name).mlmodelc/\($0)" }
+    }
+
+    /// What the published variant has, without the marker.
+    static let installedTree: [String] = ["decoder", "decoder_joint", "encoder", "joint", "preprocessor"]
+        .flatMap(bundle) + ["metadata.json", "tokenizer.json"]
+
+    /// What a build on FluidAudio 0.18.6 (or the spike) added.
+    static let encoderV2 = bundle("encoder_v2")
+
+    static func scratch() throws -> URL {
+        let url = URL(fileURLWithPath: NSTemporaryDirectory())
+            .appendingPathComponent("syllivra-nemotron-\(UUID().uuidString)/Models")
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        return url
+    }
+
+    /// Writes `names` (relative to the variant directory) as small files.
+    static func write(_ names: [String], in base: URL, chunkMs: Int = SpeechModel.chunkMs) throws {
+        let dir = base.appendingPathComponent("nemotron-multilingual/multilingual/\(chunkMs)ms")
+        for name in names {
+            let url = dir.appendingPathComponent(name)
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(),
+                                                    withIntermediateDirectories: true)
+            try Data(count: name == SpeechModel.completionMarker ? 0 : fileBytes).write(to: url)
+        }
     }
 }
 

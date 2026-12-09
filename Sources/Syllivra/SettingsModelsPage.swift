@@ -18,9 +18,7 @@ struct ModelsView: View {
             .map(\.element)
     }
 
-    private var interruptedBytes: Int64 {
-        state.assets.filter(\.isPartial).reduce(0) { $0 + $1.bytesOnDisk }
-    }
+    private var interruptedBytes: Int64 { state.interruptedBytes }
 
     private var orphanBytes: Int64 {
         state.orphans.reduce(0) { $0 + $1.bytes }

@@ -94,7 +94,7 @@ hardware, installed models and each outcome.
 | Fresh installation | DMG opens, Applications installation launches, setup offers the Nemotron download and explains the required permission |
 | Permission denial/recovery | Setup trial explains Screen & System Audio Recording failure; returning from System Settings and retrying succeeds. With Include my microphone on, the same for Microphone |
 | Captions | Start and stop from the menu, the shortcut and Settings; the bubble shows interim and final text from a video with speech |
-| Speech model upgrade | An install with only the old 2240 ms model, or a 1120 ms model without `encoder_v2`, shows a Download control; after it, captions start, and the old files appear under Old model files |
+| Speech model upgrade | An existing 1120 ms install (`encoder.mlmodelc` + marker) starts captions with no download, also with `encoder_v2.mlmodelc` beside it, which is listed under Old model files. An install with only the old 2240 ms model shows a Download control; after it, captions start, and the 2240 ms folder appears under Old model files |
 | Translation | With MADLAD installed, whole-sentence and Realtime translation show below the original; stale previews never overwrite final translations; saved transcripts keep the final translation |
 | Caption clear/restart | Clear the bubble during continuous speech and during a pause; new speech appears without restarting captioning |
 | Caption history | Scroll up while speech continues and translations arrive; the visible row stays in place; Jump to latest and manually reaching the bottom resume following; check the 50-row history limit and clearing |
