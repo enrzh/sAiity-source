@@ -134,6 +134,28 @@ final class LaunchSmokeTest {
         CGSessionCopyCurrentDictionary() != nil
     }
 
+    /// Preferences a smoke launch reads from the argument domain instead of
+    /// the user's: nothing here may wait for a person or delete a transcript.
+    ///
+    /// The Move to Applications offer is a modal alert raised from inside
+    /// `applicationDidFinishLaunching`. Any bundle it considers misplaced —
+    /// every path under /Volumes, which includes a build directory on an
+    /// external drive — sat in that alert, unanswered, until the watchdog
+    /// killed the run.
+    nonisolated static var launchPreferences: [String: Any] {
+        [Preferences.Key.transcriptRetentionDays: 0,
+         Preferences.Key.onboardingCompletedVersion: Onboarding.currentVersion,
+         Preferences.Key.suppressMoveToApplications: true]
+    }
+
+    /// Volatile, so the user's own values are untouched once the run exits.
+    nonisolated static func pinLaunchPreferences() {
+        let defaults = UserDefaults.standard
+        var arguments = defaults.volatileDomain(forName: UserDefaults.argumentDomain)
+        arguments.merge(launchPreferences) { _, pinned in pinned }
+        defaults.setVolatileDomain(arguments, forName: UserDefaults.argumentDomain)
+    }
+
     private let timeout: TimeInterval
     private var checks: [LaunchSmokeCheck] = []
 

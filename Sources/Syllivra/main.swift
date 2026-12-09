@@ -73,12 +73,7 @@ nonisolated(unsafe) var delegateRef: AnyObject?
 // the process entry point — so assumeIsolated states that rather than
 // scheduling work that would not run until after `app.run()` takes over.
 let app = NSApplication.shared
-if smokeTimeout != nil {
-    var arguments = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
-    arguments[Preferences.Key.transcriptRetentionDays] = 0
-    arguments[Preferences.Key.onboardingCompletedVersion] = Onboarding.currentVersion
-    UserDefaults.standard.setVolatileDomain(arguments, forName: UserDefaults.argumentDomain)
-}
+if smokeTimeout != nil { LaunchSmokeTest.pinLaunchPreferences() }
 MainActor.assumeIsolated {
     // Even a menu-bar app needs a functioning Edit menu: without one, the
     // standard editing shortcuts do nothing in any text field the app shows —
