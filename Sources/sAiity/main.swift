@@ -3,7 +3,7 @@ import Foundation
 
 // Scriptable export, so transcripts are usable outside the menu:
 //   Syllivra --list
-//   Syllivra --export srt|md|txt [sessionId]     (default: most recent)
+//   Syllivra --export [srt|vtt|md|txt] [sessionId]     (default: txt, most recent)
 //
 // The dispatch table is `CommandLinePlan`, which is pure and tested. Only
 // --selftest needs the app itself: everything else answers from argv and exits
@@ -27,9 +27,11 @@ if let plan {
         }
     case .export(let format, let sessionID):
         let sessions = TranscriptStore.list()
-        let session = sessionID.flatMap { id in sessions.first { $0.id == id } } ?? sessions.first
+        let session = sessionID == nil ? sessions.first : sessions.first { $0.id == sessionID }
         guard let session else {
-            FileHandle.standardError.write(Data("no such session\n".utf8))
+            // A named session that does not exist is an error, never the newest one.
+            let message = sessionID.map { "no such session: \($0) (formats: srt|vtt|md|txt)\n" } ?? "no sessions\n"
+            FileHandle.standardError.write(Data(message.utf8))
             exit(1)
         }
         let segs = TranscriptStore.segments(of: session)

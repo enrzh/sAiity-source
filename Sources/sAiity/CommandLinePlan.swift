@@ -17,7 +17,8 @@ enum CommandLinePlan: Equatable {
     case version
     /// Print every stored transcript session and exit.
     case list
-    /// Print one session in `format`; `format` falls back to plain text.
+    /// Print one session in `format` (one of `exportFormats`, plain text when
+    /// none is named); `sessionID` nil means the newest session.
     case export(format: String, sessionID: String?)
     /// Hand `verb` to the already-running app through its `saiity://` scheme.
     case openApp(verb: String)
@@ -31,6 +32,8 @@ enum CommandLinePlan: Equatable {
     /// handling it fails a test rather than shipping a silent no-op.
     static let verbs = ["--version", "--list", "--export", "--toggle",
                         "--start", "--stop", "--copy", "--selftest"]
+
+    static let exportFormats = ["srt", "vtt", "md", "txt"]
 
     /// Verbs that are requests to the RUNNING app rather than answers from
     /// this process. A fresh CLI invocation has no session of its own, so these
@@ -48,7 +51,7 @@ enum CommandLinePlan: Equatable {
     static let maximumSmokeTimeout: TimeInterval = 600
 
     static let usage = """
-        usage: Syllivra [--version | --list | --export srt|vtt|md|txt [id] | \
+        usage: Syllivra [--version | --list | --export [srt|vtt|md|txt] [id] | \
         --toggle | --start | --stop | --copy | --selftest [seconds]]
         """
 
@@ -69,13 +72,24 @@ enum CommandLinePlan: Equatable {
         case "--list":
             return .list
         case "--export":
-            // A session id is an identifier and a format is a bare word, so
-            // either can be left out; the other one can never look like a verb.
-            let format = (arguments.count > 2 && !arguments[2].hasPrefix("--"))
-                ? arguments[2] : "txt"
-            let sessionID = (arguments.count > 3 && !arguments[3].hasPrefix("--"))
-                ? arguments[3] : nil
-            return .export(format: format, sessionID: sessionID)
+            // `--export [format] [id]`. A format is one of `exportFormats`; the
+            // other word is a session id, in either order, so `--export <id>`
+            // is that session in plain text and never a format named after it.
+            let words = Array(arguments.dropFirst(2).prefix(while: { !$0.hasPrefix("--") }).prefix(2))
+            func format(_ word: String) -> String? {
+                exportFormats.contains(word.lowercased()) ? word.lowercased() : nil
+            }
+            switch words.count {
+            case 0:
+                return .export(format: "txt", sessionID: nil)
+            case 1:
+                return format(words[0]).map { .export(format: $0, sessionID: nil) }
+                    ?? .export(format: "txt", sessionID: words[0])
+            default:
+                if let known = format(words[0]) { return .export(format: known, sessionID: words[1]) }
+                if let known = format(words[1]) { return .export(format: known, sessionID: words[0]) }
+                return .unknown(argument: words[0])
+            }
         case "--toggle", "--start", "--stop", "--copy":
             return .openApp(verb: String(first.dropFirst(2)))
         case "--selftest":
@@ -92,7 +106,7 @@ enum CommandLinePlan: Equatable {
     /// done nothing, which is the worst possible answer to `--start`.
     static func appURL(forVerb verb: String) -> URL? {
         guard !verb.isEmpty,
-              verb.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "-" })
+              verb.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") })
         else { return nil }
         return URL(string: "saiity://\(verb)")
     }

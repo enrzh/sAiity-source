@@ -117,7 +117,11 @@ enum TranslationBatchMarkers {
 
     static func encode(_ regions: [TranslationRegion]) -> String? {
         guard regions.count > 1 else { return nil }
-        guard !regions.contains(where: { $0.text.contains(prefix) }) else { return nil }
+        // A blank region has no reply `decode` would accept, so the batch is
+        // refused here and the regions go through the sequential path.
+        guard !regions.contains(where: {
+            $0.text.contains(prefix) || $0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }) else { return nil }
         return regions.enumerated().map { index, region in
             "\(marker(index))\n\(region.text.trimmingCharacters(in: .whitespacesAndNewlines))\n"
         }.joined()

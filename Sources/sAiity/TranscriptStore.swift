@@ -122,7 +122,7 @@ struct Segment: Codable, Sendable {
     var text: String
     var loc: String           // BCP-47 source locale
     var tr: String?           // translation, when enabled
-    var trLoc: String?
+    var trLoc: String?        // never set without a non-empty `tr`
     var words: [TimedWord]?
     /// A turn break in the audio clock. Optional so sessions written before
     /// the field decode unchanged.
@@ -132,8 +132,53 @@ struct Segment: Codable, Sendable {
     var speaker: String? = nil
     var overlappingSpeech: Bool? = nil
 
+    private enum CodingKeys: String, CodingKey {
+        case i, t0, t1, text, loc, tr, trLoc, words, turn, speaker, overlappingSpeech
+    }
+
+    init(i: Int, t0: Double, t1: Double, text: String, loc: String,
+         tr: String? = nil, trLoc: String? = nil, words: [TimedWord]? = nil,
+         turn: Bool? = nil, speaker: String? = nil, overlappingSpeech: Bool? = nil) {
+        self.i = i
+        self.t0 = t0
+        self.t1 = t1
+        self.text = text
+        self.loc = loc
+        self.tr = tr
+        self.trLoc = tr?.isEmpty == false ? trLoc : nil
+        self.words = words
+        self.turn = turn
+        self.speaker = speaker
+        self.overlappingSpeech = overlappingSpeech
+    }
+
     var speakerLabel: String? {
         CaptionSpeakerAnnotation.label(speaker: speaker, overlapping: overlappingSpeech == true)
+    }
+
+    /// A late translation. An empty one leaves no language behind.
+    mutating func setTranslation(_ tr: String, language: String) {
+        self.tr = tr
+        trLoc = tr.isEmpty ? nil : language
+    }
+}
+
+extension Segment {
+    /// `i`, `t0`, `t1`, `text` and `loc` are what make a line a segment rather
+    /// than a patch; everything else is optional on disk.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(i: try c.decode(Int.self, forKey: .i),
+                  t0: try c.decode(Double.self, forKey: .t0),
+                  t1: try c.decode(Double.self, forKey: .t1),
+                  text: try c.decode(String.self, forKey: .text),
+                  loc: try c.decode(String.self, forKey: .loc),
+                  tr: try c.decodeIfPresent(String.self, forKey: .tr),
+                  trLoc: try c.decodeIfPresent(String.self, forKey: .trLoc),
+                  words: try c.decodeIfPresent([TimedWord].self, forKey: .words),
+                  turn: try c.decodeIfPresent(Bool.self, forKey: .turn),
+                  speaker: try c.decodeIfPresent(String.self, forKey: .speaker),
+                  overlappingSpeech: try c.decodeIfPresent(Bool.self, forKey: .overlappingSpeech))
     }
 }
 
@@ -146,6 +191,26 @@ struct SessionMeta: Codable, Sendable {
     var translateTo: String?
     var lineCount: Int = 0
     var title: String? = nil
+
+    private enum CodingKeys: String, CodingKey {
+        case v, id, startedAt, endedAt, locale, translateTo, lineCount, title
+    }
+}
+
+extension SessionMeta {
+    /// A `meta.json` without `v` or `lineCount` is still a session: the count is
+    /// only a hint, and the version was 1 before the field existed.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(v: try c.decodeIfPresent(Int.self, forKey: .v) ?? 1,
+                  id: try c.decode(String.self, forKey: .id),
+                  startedAt: try c.decode(Date.self, forKey: .startedAt),
+                  endedAt: try c.decodeIfPresent(Date.self, forKey: .endedAt),
+                  locale: try c.decode(String.self, forKey: .locale),
+                  translateTo: try c.decodeIfPresent(String.self, forKey: .translateTo),
+                  lineCount: try c.decodeIfPresent(Int.self, forKey: .lineCount) ?? 0,
+                  title: try c.decodeIfPresent(String.self, forKey: .title))
+    }
 }
 
 /// A saved session on disk, as listed in the menu.
@@ -220,6 +285,8 @@ actor TranscriptStore {
     private var dir: URL?
     private var meta: SessionMeta?
     private var index = 0
+    /// The last write to the open file threw, so it may end mid-line.
+    private var tornTail = false
     /// One encoder for the life of the store. An actor-isolated stored property
     /// is the only kind that is safe to reuse: no other thread can touch it.
     private let encoder = JSONEncoder()
@@ -265,6 +332,7 @@ actor TranscriptStore {
         handle = try FileHandle(forWritingTo: segs)
         dir = d
         index = 0
+        tornTail = false
         meta = SessionMeta(id: id, startedAt: started, endedAt: nil,
                            locale: locale, translateTo: translateTo)
         try writeMeta()
@@ -285,8 +353,10 @@ actor TranscriptStore {
                           turn: turn ? true : nil)
         var data = try encoder.encode(seg)
         data.append(0x0A)
+        if tornTail { data.insert(0x0A, at: 0) }
         do {
             try handle.write(contentsOf: data)
+            tornTail = false
         } catch {
             failRecording()
             throw error
@@ -324,14 +394,33 @@ actor TranscriptStore {
         var data = try encoder.encode(update)
         data.append(0x0A)
         if dir == recorded.session, let handle {
-            try handle.write(contentsOf: data)
+            if tornTail { data.insert(0x0A, at: 0) }
+            do {
+                try handle.write(contentsOf: data)
+                tornTail = false
+            } catch {
+                tornTail = true
+                throw error
+            }
         } else {
-            let patch = try FileHandle(forWritingTo: file)
-            defer { try? patch.close() }
-            try patch.seekToEnd()
-            try patch.write(contentsOf: data)
+            try Self.appendLine(data, to: file)
         }
         NotificationCenter.default.post(name: .saiityTranscriptLibraryChanged, object: nil)
+    }
+
+    /// Append one finished line to a closed session's file. A file whose last
+    /// write was cut short does not end in a newline, and a line written
+    /// straight after it would be glued onto the fragment and lost with it.
+    nonisolated static func appendLine(_ line: Data, to file: URL) throws {
+        let patch = try FileHandle(forUpdating: file)
+        defer { try? patch.close() }
+        let end = try patch.seekToEnd()
+        var data = line
+        if end > 0 {
+            try patch.seek(toOffset: end - 1)
+            if try patch.read(upToCount: 1) != Data([0x0A]) { data.insert(0x0A, at: 0) }
+        }
+        try patch.write(contentsOf: data)
     }
 
     func end() throws {
@@ -383,12 +472,34 @@ actor TranscriptStore {
         let dec = JSONDecoder()
         dec.dateDecodingStrategy = .iso8601
         let sessionsDirectory = directory
-        return listCache.snapshot(names: names.sorted(by: >), directory: directory) { name in
+        let sessions = listCache.snapshot(names: names.sorted(by: >), directory: directory) { name in
             let d = sessionsDirectory.appendingPathComponent(name, isDirectory: true)
             guard let data = try? Data(contentsOf: d.appendingPathComponent("meta.json")),
                   let m = try? dec.decode(SessionMeta.self, from: data) else { return nil }
             return SessionRef(id: name, url: d, meta: m)
         }
+        // Newest first by the session's own clock. The directory name is local
+        // time, so it folds back an hour when daylight saving ends, and `-10`
+        // sorts before `-2` as text. Equal starts keep the order of the names.
+        return sessions.enumerated().sorted { lhs, rhs in
+            let a = lhs.element, b = rhs.element
+            if a.meta.startedAt != b.meta.startedAt { return a.meta.startedAt > b.meta.startedAt }
+            let x = idOrder(a.id), y = idOrder(b.id)
+            if x.stem != y.stem { return x.stem > y.stem }
+            if x.serial != y.serial { return x.serial > y.serial }
+            return lhs.offset < rhs.offset
+        }.map(\.element)
+    }
+
+    /// `2026-12-09T101010` or `2026-12-09T101010-2`: the second of a pair of
+    /// sessions started in the same second is the later one, and `-10` the
+    /// later of `-9`.
+    nonisolated private static func idOrder(_ id: String) -> (stem: Substring, serial: Int) {
+        if let dash = id.lastIndex(of: "-"), id.distance(from: id.startIndex, to: dash) > 10,
+           let serial = Int(id[id.index(after: dash)...]) {
+            return (id[..<dash], serial)
+        }
+        return (id[...], 1)
     }
 
     /// Save an in-memory transcript as a normal library session. This is used
@@ -486,26 +597,28 @@ actor TranscriptStore {
     }
 
     /// Decode a captured file without a second disk read or a cached generation.
+    ///
+    /// Line by line, on bytes: a crash or a full disk can leave the last line
+    /// cut short, even in the middle of a UTF-8 sequence, and that line is all
+    /// the damage there is. Every other line still counts.
     nonisolated static func segments(from data: Data, checkingCancellation: Bool = false) -> [Segment] {
         // Snapshot consumers must retain complete data for their write-back validation.
         if checkingCancellation, Task.isCancelled { return [] }
-        guard let text = String(data: data, encoding: .utf8) else { return [] }
         let dec = JSONDecoder()
         var segs: [Segment] = []
         var positions: [Int: Int] = [:]
         #if SAIITY_TEST_HOOKS
         var lineCount = 0
         #endif
-        for line in text.split(separator: "\n") {
+        for line in data.split(separator: 0x0A) {
             if checkingCancellation, Task.isCancelled { return [] }
-            guard let data = line.data(using: .utf8) else { continue }
+            let data = Data(line)
             if let segment = try? dec.decode(Segment.self, from: data) {
                 positions[segment.i] = segs.count
                 segs.append(segment)
             } else if let update = try? dec.decode(TranslationUpdate.self, from: data),
                       let position = positions[update.translationFor] {
-                segs[position].tr = update.tr
-                segs[position].trLoc = update.trLoc
+                segs[position].setTranslation(update.tr, language: update.trLoc)
             } else if let update = try? dec.decode(SpeakerUpdate.self, from: data),
                       let position = positions[update.speakerFor] {
                 segs[position].speaker = update.speaker

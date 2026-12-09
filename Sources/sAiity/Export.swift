@@ -70,19 +70,33 @@ enum Export {
     /// transcript viewer stamps its rows with the same clock the Markdown
     /// export uses, so the two never disagree about a line's time.
     static func clock(_ s: Double) -> String {
-        let t = Int(s.rounded(.down))
+        let t = Int(sane(s).rounded(.down))
         return String(format: "%d:%02d:%02d", t / 3600, (t % 3600) / 60, t % 60)
     }
 
     // MARK: - SRT
 
+    /// The latest instant an SRT or WebVTT stamp can name: `99:59:59,999`.
+    static let maximumMilliseconds = 359_999_999
+    private static let maximumSeconds = Double(maximumMilliseconds) / 1000
+
+    /// Any `Double` as a time in `0...maximumSeconds`: NaN and negatives read as
+    /// zero, infinities and huge values as the maximum. Every conversion to `Int`
+    /// goes through this, because a hostile or corrupt `segments.jsonl` can
+    /// carry any number and `Int(_:)` traps on the ones that do not fit.
+    private static func sane(_ s: Double) -> Double {
+        s.isNaN ? 0 : min(max(s, 0), maximumSeconds)
+    }
+
+    private static func milliseconds(_ s: Double) -> Int {
+        Int((sane(s) * 1000).rounded())
+    }
+
     /// SRT wants `HH:MM:SS,mmm` — comma, not period, and always three decimals.
-    private static func srtTime(_ s: Double) -> String {
-        let clamped = max(0, s)
-        let total = Int(clamped)
-        let ms = Int(((clamped - Double(total)) * 1000).rounded())
-        return String(format: "%02d:%02d:%02d,%03d",
-                      total / 3600, (total % 3600) / 60, total % 60, min(ms, 999))
+    private static func timestamp(_ ms: Int, separator: String) -> String {
+        let total = ms / 1000
+        return String(format: "%02d:%02d:%02d", total / 3600, (total % 3600) / 60, total % 60)
+            + separator + String(format: "%03d", ms % 1000)
     }
 
     // MARK: - Readability
@@ -181,8 +195,12 @@ enum Export {
                      maxDur: Double = 6.0, gap: Double = 0.6)
         -> [(t0: Double, t1: Double, text: String)] {
         if let ws = seg.words, !ws.isEmpty {
-            return timedCues(from: ws, maxChars: maxChars, maxDur: maxDur, gap: gap)
+            return timedCues(from: ws.map { TimedWord(start: sane($0.start), end: sane($0.end), text: $0.text) },
+                             maxChars: maxChars, maxDur: maxDur, gap: gap)
         }
+        var seg = seg
+        seg.t0 = sane(seg.t0)
+        seg.t1 = sane(seg.t1)
         return interpolatedCues(from: seg, maxChars: maxChars, maxDur: maxDur)
     }
 
@@ -337,7 +355,7 @@ enum Export {
         }
 
         for piece in pieces {
-            if !current.isEmpty, width + piece.text.count + 1 > budget {
+            while !current.isEmpty, width + piece.text.count + 1 > budget {
                 cut(at: marked > 0 ? marked : word)
             }
             current.append(piece)
@@ -369,7 +387,9 @@ enum Export {
         // and a cue sized by characters alone would then claim ten seconds of
         // screen time for six words.
         let rate = Double(text.count) / span
-        let budget = max(12, min(maxChars, Int((maxDur * rate).rounded(.down))))
+        // A span of 1e-300 s makes the rate infinite, and `Int(.infinity)` traps.
+        let reading = (maxDur * rate).rounded(.down)
+        let budget = max(12, min(maxChars, reading < Double(maxChars) ? Int(max(reading, 0)) : maxChars))
 
         let grouped = groups(pieces(of: text, budget: budget), budget: budget)
         // Weights are the cue texts themselves, not the original string. The
@@ -396,38 +416,76 @@ enum Export {
         return out
     }
 
-    static func srt(_ segments: [Segment]) -> String {
-        var out = ""
-        var n = 1                       // renumber from 1; never reuse Segment.i
+    /// One subtitle block: millisecond times and a body with no blank line.
+    private typealias Block = (start: Int, end: Int, body: String)
+
+    /// Every cue of every segment, floored and then made valid as a file.
+    ///
+    /// A translated segment stays ONE bilingual cue, original over
+    /// translation — the same pairing txt and Markdown already write. SRT used
+    /// to be the only export that dropped the translation the user paid a model
+    /// load and per-sentence latency for. It cannot go through cues(from:): the
+    /// translation belongs to the whole sentence and has no per-word timings to
+    /// split along, so a split would either repeat it under every part-cue or
+    /// orphan it on one.
+    ///
+    /// It does need the readability floor, though: both lines are on screen at
+    /// once, so a fast sentence exported bilingual text faster than anyone can
+    /// read it — 126 characters per second in testing, the worst case in the
+    /// exporter. Counted as one cue with both lines, which is what the viewer
+    /// actually reads.
+    private static func blocks(_ segments: [Segment]) -> [Block] {
+        var all: [(t0: Double, t1: Double, text: String)] = []
         for (index, seg) in segments.enumerated() {
             // A cue may not run into the next segment's start.
-            let limit = index + 1 < segments.count ? segments[index + 1].t0 : nil
-            // A translated segment stays ONE bilingual cue, original over
-            // translation — the same pairing txt and Markdown already write.
-            // SRT used to be the only export that dropped the translation the
-            // user paid a model load and per-sentence latency for. It cannot
-            // go through cues(from:): the translation belongs to the whole
-            // sentence and has no per-word timings to split along, so a split
-            // would either repeat it under every part-cue or orphan it on one.
+            let limit = index + 1 < segments.count ? sane(segments[index + 1].t0) : nil
             if let tr = seg.tr, !tr.isEmpty {
-                // It does need the readability floor, though: both lines are on
-                // screen at once, so a fast sentence exported bilingual text
-                // faster than anyone can read it — 126 characters per second in
-                // testing, the worst case in the exporter. Counted as one cue
-                // with both lines, which is what the viewer actually reads.
-                let cue = applyReadabilityFloor(
-                    [(seg.t0, seg.t1, labelled(seg.text, for: seg) + "\n" + tr)], limit: limit)
-                for c in cue {
-                    out += "\(n)\n\(srtTime(c.t0)) --> \(srtTime(c.t1))\n\(c.text)\n\n"
-                    n += 1
-                }
+                all += applyReadabilityFloor(
+                    [(sane(seg.t0), sane(seg.t1), labelled(seg.text, for: seg) + "\n" + tr)], limit: limit)
                 continue
             }
             let labelledCues = cues(from: seg).map { (t0: $0.t0, t1: $0.t1, text: labelled($0.text, for: seg)) }
-            for c in applyReadabilityFloor(labelledCues, limit: limit) {
-                out += "\(n)\n\(srtTime(c.t0)) --> \(srtTime(c.t1))\n\(c.text)\n\n"
-                n += 1
-            }
+            all += applyReadabilityFloor(labelledCues, limit: limit)
+        }
+        return settle(all)
+    }
+
+    /// What a player needs beyond the floor: whole milliseconds, a cue that
+    /// lasts at least one, and a start no earlier than the previous cue's end.
+    /// The floor keeps cues off the next *segment*; segments themselves may
+    /// repeat a start, run backwards or round into each other. A cue that would
+    /// start after `maximumMilliseconds` has no timestamp and is dropped.
+    private static func settle(_ cues: [(t0: Double, t1: Double, text: String)]) -> [Block] {
+        var out: [Block] = []
+        var previousEnd = 0
+        for cue in cues {
+            let body = cueBody(cue.text)
+            guard !body.isEmpty else { continue }
+            let start = max(milliseconds(cue.t0), previousEnd)
+            guard start < maximumMilliseconds else { continue }
+            let end = min(max(milliseconds(cue.t1), start + 1), maximumMilliseconds)
+            out.append((start, end, body))
+            previousEnd = end
+        }
+        return out
+    }
+
+    /// A blank line ends a cue in both formats, and `-->` starts a timing line,
+    /// so neither may appear in a body. Blank lines are dropped and the arrow
+    /// gets a space, which changes no word.
+    private static func cueBody(_ text: String) -> String {
+        text.split(whereSeparator: \.isNewline)
+            .filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+            .joined(separator: "\n")
+            .replacingOccurrences(of: "-->", with: "-- >")
+    }
+
+    static func srt(_ segments: [Segment]) -> String {
+        var out = ""
+        // Renumbered from 1; Segment.i is never reused.
+        for (offset, block) in blocks(segments).enumerated() {
+            out += "\(offset + 1)\n\(timestamp(block.start, separator: ",")) --> "
+                + "\(timestamp(block.end, separator: ","))\n\(block.body)\n\n"
         }
         return out
     }
@@ -436,28 +494,14 @@ enum Export {
 
     /// WebVTT wants `HH:MM:SS.mmm` — period where SRT has its comma — and a
     /// file header. Cue identifiers are optional and add nothing here.
-    private static func vttTime(_ s: Double) -> String {
-        srtTime(s).replacingOccurrences(of: ",", with: ".")
-    }
-
+    ///
     /// Same cue logic as SRT, same bilingual rule: a translated segment is one
     /// two-line cue, an untranslated one splits along its word timings.
     static func vtt(_ segments: [Segment]) -> String {
         var out = "WEBVTT\n\n"
-        for (index, seg) in segments.enumerated() {
-            let limit = index + 1 < segments.count ? segments[index + 1].t0 : nil
-            if let tr = seg.tr, !tr.isEmpty {
-                // Same readability floor as SRT, for the same reason.
-                for c in applyReadabilityFloor(
-                    [(seg.t0, seg.t1, labelled(seg.text, for: seg) + "\n" + tr)], limit: limit) {
-                    out += "\(vttTime(c.t0)) --> \(vttTime(c.t1))\n\(c.text)\n\n"
-                }
-                continue
-            }
-            let labelledCues = cues(from: seg).map { (t0: $0.t0, t1: $0.t1, text: labelled($0.text, for: seg)) }
-            for c in applyReadabilityFloor(labelledCues, limit: limit) {
-                out += "\(vttTime(c.t0)) --> \(vttTime(c.t1))\n\(c.text)\n\n"
-            }
+        for block in blocks(segments) {
+            out += "\(timestamp(block.start, separator: ".")) --> "
+                + "\(timestamp(block.end, separator: "."))\n\(block.body)\n\n"
         }
         return out
     }

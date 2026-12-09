@@ -25,33 +25,71 @@ enum TranslationOutputValidator {
         case rejected(why: String, retryable: Bool)
     }
 
+    private static let chatterLabel = "^\\s*(Translation|Übersetzung|Output)\\s*[:：]\\s*"
+    private static let anyLabel = "^\\s*\\p{L}[\\p{L}\\p{N} _-]{0,30}?[:：]\\s*"
+
+    /// Leading `Word:` labels, so a label that the source itself starts with
+    /// ("Leistung: 5 Einheiten") is told apart from one the model added.
+    private static func leadingLabels(_ text: String) -> Int {
+        var rest = text
+        var count = 0
+        while let range = rest.range(of: anyLabel, options: .regularExpression) {
+            count += 1
+            rest = String(rest[range.upperBound...])
+        }
+        return count
+    }
+
+    private static let quoteCharacters: Set<Character> = ["\"", "„", "“", "”", "«", "»", "‚", "‘", "’", "'", "「", "」", "『", "』"]
+
+    /// Remove what a model wraps around a translation: reasoning, tags, a
+    /// "Translation:" label, quotes around the whole reply. Repeated until
+    /// nothing changes, because removing one wrapper can complete another, and
+    /// `translate` runs the whole check again on its own output.
+    static func stripWrappers(_ raw: String, input: String) -> String {
+        let sourceLabels = leadingLabels(input)
+        let trimmedInput = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        let sourceQuoted = trimmedInput.first.map(quoteCharacters.contains) == true
+            && trimmedInput.last.map(quoteCharacters.contains) == true
+        var text = raw
+        var previous: String
+        repeat {
+            previous = text
+            text = text.replacingOccurrences(of: "<think>[\\s\\S]*?</think>", with: "",
+                                             options: .regularExpression)
+            text = text.replacingOccurrences(of: "<think>[\\s\\S]*", with: "",
+                                             options: .regularExpression)
+            text = text.replacingOccurrences(of: "</?USER-INPUT>", with: "",
+                                             options: .regularExpression)
+            text = text.replacingOccurrences(of: "</?text>", with: "",
+                                             options: .regularExpression)
+            // A label the source also starts with is part of the translation.
+            if leadingLabels(text) > sourceLabels {
+                text = text.replacingOccurrences(
+                    of: chatterLabel, with: "", options: [.regularExpression, .caseInsensitive])
+            }
+            text = text.replacingOccurrences(of: "[ \\t]+", with: " ",
+                                             options: .regularExpression)
+            text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            // Only a pair around the whole reply: `"Yes," he said, "go."` is
+            // text with quotes in it, and a quoted source keeps its quotes.
+            if text.count > 2, !sourceQuoted, let first = text.first, let last = text.last,
+               (first == "\"" && last == "\"") || (first == "„" && last == "“"),
+               !text.dropFirst().dropLast().contains(where: { $0 == first || $0 == last }) {
+                text = String(text.dropFirst().dropLast())
+                    .trimmingCharacters(in: .whitespaces)
+            }
+        } while text != previous
+        return text
+    }
+
     /// Strip common model wrappers, then reject output that is unsafe to show.
     static func sanitize(_ raw: String, input: String, target: String, source: String? = nil) -> Verdict {
         func reject(_ why: String, retryable: Bool = false) -> Verdict {
             .rejected(why: why, retryable: retryable)
         }
 
-        var text = raw
-        text = text.replacingOccurrences(of: "<think>[\\s\\S]*?</think>", with: "",
-                                         options: .regularExpression)
-        text = text.replacingOccurrences(of: "<think>[\\s\\S]*", with: "",
-                                         options: .regularExpression)
-        text = text.replacingOccurrences(of: "</?USER-INPUT>", with: "",
-                                         options: .regularExpression)
-        text = text.replacingOccurrences(of: "</?text>", with: "",
-                                         options: .regularExpression)
-        text = text.replacingOccurrences(
-            of: "^\\s*(Translation|Übersetzung|Output)\\s*[:：]\\s*",
-            with: "", options: [.regularExpression, .caseInsensitive])
-        text = text.replacingOccurrences(of: "[ \\t]+", with: " ",
-                                         options: .regularExpression)
-        text = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        if text.count > 2,
-           (text.hasPrefix("\"") && text.hasSuffix("\""))
-            || (text.hasPrefix("„") && text.hasSuffix("“")) {
-            text = String(text.dropFirst().dropLast())
-                .trimmingCharacters(in: .whitespaces)
-        }
+        var text = stripWrappers(raw, input: input)
 
         // Model-native Chinese targets may name only the base language. ICU
         // converts the requested writing system without promising regional wording.
@@ -169,6 +207,37 @@ enum TranslationOutputValidator {
 
     static func preservesNumericFacts(_ input: String, in output: String,
                                      sourceLanguage: String? = nil, outputLanguage: String? = nil) -> Bool {
+        if matchesNumericFacts(input, in: output, sourceLanguage: sourceLanguage, outputLanguage: outputLanguage) {
+            return true
+        }
+        // "10:30" and "10.30" are one time written two ways, but read as numbers
+        // they are two values and one. Tried only after the plain comparison
+        // failed, so "10:30" against "10 Uhr 30" still passes as before.
+        let before = clockTimesWithPoints(input), after = clockTimesWithPoints(output)
+        return (before != input || after != output)
+            && matchesNumericFacts(before, in: after, sourceLanguage: sourceLanguage, outputLanguage: outputLanguage)
+    }
+
+    /// `H:MM` (hour up to 24, minute up to 59) written `H.MM`, which is one number.
+    private static func clockTimesWithPoints(_ text: String) -> String {
+        guard let regex = expressions.expression(for: #"(?<![\p{L}\p{N}.,:])(\p{Nd}{1,2}):(\p{Nd}{2})(?!\p{N}|[.,:]\p{N})"#)
+        else { return text }
+        func number(_ digits: Substring) -> Int? {
+            Int(digits.map { $0.wholeNumberValue.map(String.init) ?? "x" }.joined())
+        }
+        var result = text
+        for match in regex.matches(in: text, range: NSRange(text.startIndex..., in: text)).reversed() {
+            guard let whole = Range(match.range, in: result), let hours = Range(match.range(at: 1), in: result),
+                  let minutes = Range(match.range(at: 2), in: result),
+                  let hour = number(result[hours]), let minute = number(result[minutes]),
+                  hour <= 24, minute <= 59 else { continue }
+            result.replaceSubrange(whole, with: result[hours] + "." + result[minutes])
+        }
+        return result
+    }
+
+    private static func matchesNumericFacts(_ input: String, in output: String,
+                                            sourceLanguage: String?, outputLanguage: String?) -> Bool {
         // A value multiset cannot protect the order of an ISO date's components.
         func dates(_ text: String) -> [String] {
             guard let regex = expressions.expression(for: #"\b\p{Nd}{4}-\p{Nd}{2}-\p{Nd}{2}\b"#) else { return [] }
@@ -200,7 +269,7 @@ enum TranslationOutputValidator {
     }
 
     private static func numericFacts(in value: String, language: String?) -> [Set<String>] {
-        guard let regex = expressions.expression(for: #"(?<![\p{L}\p{N}])[+\-−]?\p{Nd}+(?:[.,٫٬'’\u00a0\u202f]\p{Nd}+)*"#) else { return [] }
+        guard let regex = expressions.expression(for: #"(?<![\p{L}\p{N}])(?:(?<!\p{N}[ \t\u00a0\u202f]{1,3})[+\-−])?\p{Nd}+(?:[.,٫٬'’\u00a0\u202f]\p{Nd}+)*"#) else { return [] }
         let locale = language.map { Locale(identifier: $0) }
         let range = NSRange(value.startIndex..<value.endIndex, in: value)
         return regex.matches(in: value, range: range).compactMap { match in
