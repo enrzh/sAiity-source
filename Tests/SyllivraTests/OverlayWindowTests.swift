@@ -7,22 +7,23 @@ import Testing
 @Suite struct OverlayWindowTests {
     @Test("a visible caption update performs one history layout and no window reordering")
     func captionUpdatesAvoidRepeatedLayoutAndPresentation() {
-        let previous = CaptionStyle.current
-        var style = previous
-        style.hidden = false
-        CaptionStyle.current = style
-        let window = OverlayWindow()
-        defer { window.orderOut(nil); CaptionStyle.current = previous }
-        window.showHistory((0..<40).map { CaptionHistoryEntry(sentenceID: $0, original: "Synthetic caption \($0).") })
-        let layouts = window.historyLayoutPassesForTests
-        let presentations = window.presentationRequestsForTests
-        let began = ContinuousClock.now
-        for index in 0..<200 { window.show(text: "Synthetic caption updated \(index).", isFinal: true, sentenceID: 39) }
-        #expect(window.historyLayoutPassesForTests - layouts == 200)
-        #expect(window.presentationRequestsForTests == presentations)
-        #expect(window.historyEntriesForTests.count == 40)
-        #expect(window.historyEntriesForTests.last?.original == "Synthetic caption updated 199.")
-        print("SYLLIVRA_PERF bubble updates=200 rows=40 layouts=\(window.historyLayoutPassesForTests - layouts) presentations=\(window.presentationRequestsForTests - presentations) elapsed=\(began.duration(to: .now))")
+        withIsolatedPreferences { _ in
+            var style = CaptionStyle.current
+            style.hidden = false
+            CaptionStyle.current = style
+            let window = OverlayWindow()
+            defer { window.orderOut(nil) }
+            window.showHistory((0..<40).map { CaptionHistoryEntry(sentenceID: $0, original: "Synthetic caption \($0).") })
+            let layouts = window.historyLayoutPassesForTests
+            let presentations = window.presentationRequestsForTests
+            let began = ContinuousClock.now
+            for index in 0..<200 { window.show(text: "Synthetic caption updated \(index).", isFinal: true, sentenceID: 39) }
+            #expect(window.historyLayoutPassesForTests - layouts == 200)
+            #expect(window.presentationRequestsForTests == presentations)
+            #expect(window.historyEntriesForTests.count == 40)
+            #expect(window.historyEntriesForTests.last?.original == "Synthetic caption updated 199.")
+            print("SYLLIVRA_PERF bubble updates=200 rows=40 layouts=\(window.historyLayoutPassesForTests - layouts) presentations=\(window.presentationRequestsForTests - presentations) elapsed=\(began.duration(to: .now))")
+        }
     }
 
     @Test("the shared bubble surface changes background material without fading its content")
@@ -64,34 +65,34 @@ import Testing
 
     @Test("reading history survives incoming captions and translation until Jump to latest")
     func readerControlsScrolling() async throws {
-        let previous = CaptionStyle.current
-        var style = previous
-        style.hidden = false
-        style.maxHeight = 180
-        CaptionStyle.current = style
-        defer { CaptionStyle.current = previous }
-        let window = OverlayWindow()
-        window.showHistory((0..<30).map {
-            CaptionHistoryEntry(sentenceID: $0, original: "Earlier caption number \($0).")
-        })
-        window.jumpToLatest()
-        try #require(window.historyScrollMaximumForTests > 100)
-        #expect(window.followsLatestForTests)
-        window.scrollHistoryForTests(to: 40)
-        #expect(!window.followsLatestForTests)
-        let offset = window.historyScrollOffsetForTests
-        window.show(text: "New speech at the bottom.", isFinal: true, sentenceID: 30)
-        window.showTranslation("Earlier translated caption.", forSentenceID: 25)
-        await Task.yield(); await Task.yield()
-        #expect(!window.followsLatestForTests)
-        #expect(abs(window.historyScrollOffsetForTests - offset) <= 1)
-        window.jumpToLatest()
-        #expect(window.followsLatestForTests)
-        #expect(abs(window.historyScrollOffsetForTests - window.historyScrollMaximumForTests) <= 1)
-        window.scrollHistoryForTests(to: 0)
-        window.clearHistory(keepVisible: true)
-        #expect(window.followsLatestForTests)
-        window.orderOut(nil)
+        try await withIsolatedPreferences { _ in
+            var style = CaptionStyle.current
+            style.hidden = false
+            style.maxHeight = 180
+            CaptionStyle.current = style
+            let window = OverlayWindow()
+            window.showHistory((0..<30).map {
+                CaptionHistoryEntry(sentenceID: $0, original: "Earlier caption number \($0).")
+            })
+            window.jumpToLatest()
+            try #require(window.historyScrollMaximumForTests > 100)
+            #expect(window.followsLatestForTests)
+            window.scrollHistoryForTests(to: 40)
+            #expect(!window.followsLatestForTests)
+            let offset = window.historyScrollOffsetForTests
+            window.show(text: "New speech at the bottom.", isFinal: true, sentenceID: 30)
+            window.showTranslation("Earlier translated caption.", forSentenceID: 25)
+            await Task.yield(); await Task.yield()
+            #expect(!window.followsLatestForTests)
+            #expect(abs(window.historyScrollOffsetForTests - offset) <= 1)
+            window.jumpToLatest()
+            #expect(window.followsLatestForTests)
+            #expect(abs(window.historyScrollOffsetForTests - window.historyScrollMaximumForTests) <= 1)
+            window.scrollHistoryForTests(to: 0)
+            window.clearHistory(keepVisible: true)
+            #expect(window.followsLatestForTests)
+            window.orderOut(nil)
+        }
     }
 
     @Test("Liquid Glass is applied to the subtitle bubble")

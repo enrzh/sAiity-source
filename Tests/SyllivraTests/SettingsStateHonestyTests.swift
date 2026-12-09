@@ -53,6 +53,24 @@ import Testing
         }
     }
 
+    @Test("loading a stored target neither shows the translation nor broadcasts a change")
+    func loadingStoredTargetIsQuiet() {
+        Self.withStoredSettings(showTranslation: false) {
+            Preferences.shared.translateTo = "de"
+            let posts = NSLock()
+            var postCount = 0
+            let observer = NotificationCenter.default.addObserver(
+                forName: .syllivraTranslateTargetChanged, object: nil, queue: nil) { _ in
+                    posts.withLock { postCount += 1 }
+                }
+            defer { NotificationCenter.default.removeObserver(observer) }
+            let state = AppState()
+            #expect(state.translateTo == "de")
+            #expect(!state.style.showTranslation)
+            #expect(posts.withLock { postCount } == 0)
+        }
+    }
+
     @Test("choosing a language from Off shows the translation")
     func choosingTargetShowsTranslation() {
         Self.withStoredSettings(showTranslation: false) {

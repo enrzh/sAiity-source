@@ -216,23 +216,21 @@ extension SavedTranscriptOperationTests {
     struct ListeningStatusTests {
         @Test("the status says Listening, and names a language only once it is detected")
         func listeningStatusIsHonest() {
-            let oldStyle = CaptionStyle.current
-            var style = oldStyle
-            style.hidden = true
-            CaptionStyle.current = style
-            let app = CaptionPipeline()
-            defer {
-                app.setCaptionStateForTests(.idle)
-                CaptionStyle.current = oldStyle
+            withIsolatedPreferences { _ in
+                var style = CaptionStyle.current
+                style.hidden = true
+                CaptionStyle.current = style
+                let app = CaptionPipeline()
+                defer { app.setCaptionStateForTests(.idle) }
+                app.setCaptionStateForTests(.running)
+                app.captureStateChanged(.audible)
+                #expect(app.statusLine == String(localized: "Listening"))
+                app.detectLanguageForTests("de")
+                let german = Locale.current.localizedString(forLanguageCode: "de") ?? "de"
+                #expect(app.statusLine == String(localized: "Listening · \(german)"))
+                app.captureStateChanged(.audible)
+                #expect(app.statusLine == String(localized: "Listening · \(german)"))
             }
-            app.setCaptionStateForTests(.running)
-            app.captureStateChanged(.audible)
-            #expect(app.statusLine == String(localized: "Listening"))
-            app.detectLanguageForTests("de")
-            let german = Locale.current.localizedString(forLanguageCode: "de") ?? "de"
-            #expect(app.statusLine == String(localized: "Listening · \(german)"))
-            app.captureStateChanged(.audible)
-            #expect(app.statusLine == String(localized: "Listening · \(german)"))
         }
     }
 }
