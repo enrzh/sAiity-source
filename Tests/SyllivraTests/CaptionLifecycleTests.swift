@@ -91,39 +91,39 @@ extension SavedTranscriptOperationTests {
 
         @Test("without Screen Recording, Start asks for it and loads no model")
         func missingPermissionStopsBeforeTheModel() async throws {
+            // The recognition engine is still read from the standard domain.
             let defaults = UserDefaults.standard
             let oldEngine = defaults.object(forKey: "asrEngine")
-            let oldSetup = defaults.object(forKey: "onboardingCompletedVersion")
-            defaults.set(Onboarding.currentVersion, forKey: "onboardingCompletedVersion")
-            let oldStyle = CaptionStyle.current
-            var style = oldStyle
-            style.hidden = true
-            CaptionStyle.current = style
-            let requests = Counter()
-            ScreenRecordingPermission.probeOverride = { false }
-            ScreenRecordingPermission.requestOverride = { requests.value += 1 }
             defer {
-                ScreenRecordingPermission.probeOverride = nil
-                ScreenRecordingPermission.requestOverride = nil
-                CaptionStyle.current = oldStyle
                 if let oldEngine { defaults.set(oldEngine, forKey: "asrEngine") }
                 else { defaults.removeObject(forKey: "asrEngine") }
-                if let oldSetup { defaults.set(oldSetup, forKey: "onboardingCompletedVersion") }
-                else { defaults.removeObject(forKey: "onboardingCompletedVersion") }
             }
-            ASREngine.selected = .nemotron
-            let app = CaptionPipeline()
-            let backend = PrepareCountingBackend()
-            app.useCaptionBackendForTests { backend }
+            await withIsolatedPreferences { preferences in
+                preferences.onboardingCompletedVersion = Onboarding.currentVersion
+                var style = CaptionStyle.current
+                style.hidden = true
+                CaptionStyle.current = style
+                let requests = Counter()
+                ScreenRecordingPermission.probeOverride = { false }
+                ScreenRecordingPermission.requestOverride = { requests.value += 1 }
+                defer {
+                    ScreenRecordingPermission.probeOverride = nil
+                    ScreenRecordingPermission.requestOverride = nil
+                }
+                ASREngine.selected = .nemotron
+                let app = CaptionPipeline()
+                let backend = PrepareCountingBackend()
+                app.useCaptionBackendForTests { backend }
 
-            app.start()
-            await app.resources.startTask?.value
+                app.start()
+                await app.resources.startTask?.value
 
-            #expect(backend.prepares == 0)
-            #expect(!app.resources.pool.isPrepared)
-            #expect(requests.value == 1)
-            #expect(!app.state.isActive)
-            #expect(app.statusLine == ScreenRecordingPermission.Missing().localizedDescription)
+                #expect(backend.prepares == 0)
+                #expect(!app.resources.pool.isPrepared)
+                #expect(requests.value == 1)
+                #expect(!app.state.isActive)
+                #expect(app.statusLine == ScreenRecordingPermission.Missing().localizedDescription)
+            }
         }
 
         final class OfflineBackend: TranscriptionBackend, @unchecked Sendable {
@@ -139,33 +139,34 @@ extension SavedTranscriptOperationTests {
 
         @Test("Start offline says to check the connection instead of the raw URL error")
         func offlineStartNamesTheConnection() async throws {
+            // The recognition engine is still read from the standard domain.
             let defaults = UserDefaults.standard
-            let keys = ["asrEngine", "onboardingCompletedVersion", "assetLoadFailures"]
-            let old = keys.map { defaults.object(forKey: $0) }
-            defaults.set(Onboarding.currentVersion, forKey: "onboardingCompletedVersion")
-            let oldStyle = CaptionStyle.current
-            var style = oldStyle
-            style.hidden = true
-            CaptionStyle.current = style
-            ScreenRecordingPermission.probeOverride = { true }
-            ScreenRecordingPermission.requestOverride = {}
+            let oldEngine = defaults.object(forKey: "asrEngine")
             defer {
-                ScreenRecordingPermission.probeOverride = nil
-                ScreenRecordingPermission.requestOverride = nil
-                CaptionStyle.current = oldStyle
-                for (key, value) in zip(keys, old) {
-                    if let value { defaults.set(value, forKey: key) } else { defaults.removeObject(forKey: key) }
-                }
+                if let oldEngine { defaults.set(oldEngine, forKey: "asrEngine") }
+                else { defaults.removeObject(forKey: "asrEngine") }
             }
-            ASREngine.selected = .nemotron
-            let app = CaptionPipeline()
-            app.useCaptionBackendForTests { OfflineBackend() }
+            await withIsolatedPreferences { preferences in
+                preferences.onboardingCompletedVersion = Onboarding.currentVersion
+                var style = CaptionStyle.current
+                style.hidden = true
+                CaptionStyle.current = style
+                ScreenRecordingPermission.probeOverride = { true }
+                ScreenRecordingPermission.requestOverride = {}
+                defer {
+                    ScreenRecordingPermission.probeOverride = nil
+                    ScreenRecordingPermission.requestOverride = nil
+                }
+                ASREngine.selected = .nemotron
+                let app = CaptionPipeline()
+                app.useCaptionBackendForTests { OfflineBackend() }
 
-            app.start()
-            await app.resources.startTask?.value
+                app.start()
+                await app.resources.startTask?.value
 
-            #expect(!app.state.isActive)
-            #expect(app.statusLine == String(localized: "Couldn't download the speech model. Check your internet connection, then start captions again."))
+                #expect(!app.state.isActive)
+                #expect(app.statusLine == String(localized: "Couldn't download the speech model. Check your internet connection, then start captions again."))
+            }
         }
     }
 }
@@ -185,31 +186,27 @@ extension SavedTranscriptOperationTests {
 
         @Test("a translator that failed to load says so, and the next Start tries it again")
         func failedTranslatorIsRetriedAtNextStart() async {
-            let oldStyle = CaptionStyle.current
-            var style = oldStyle
-            style.hidden = true
-            CaptionStyle.current = style
-            ScreenRecordingPermission.probeOverride = { false }
-            ScreenRecordingPermission.requestOverride = {}
-            let defaults = UserDefaults.standard
-            let oldSetup = defaults.object(forKey: "onboardingCompletedVersion")
-            defaults.set(Onboarding.currentVersion, forKey: "onboardingCompletedVersion")
-            defer {
-                ScreenRecordingPermission.probeOverride = nil
-                ScreenRecordingPermission.requestOverride = nil
-                CaptionStyle.current = oldStyle
-                if let oldSetup { defaults.set(oldSetup, forKey: "onboardingCompletedVersion") }
-                else { defaults.removeObject(forKey: "onboardingCompletedVersion") }
-            }
-            let app = CaptionPipeline()
-            let prepared = await app.translation.prepareForTests(FailingTranslator(), target: "de")
-            #expect(!prepared)
-            #expect(app.translation.quarantineForTests == [.madlad])
-            #expect(app.statusLine == String(localized: "Translation stopped after an error. Captions continue."))
+            await withIsolatedPreferences { preferences in
+                var style = CaptionStyle.current
+                style.hidden = true
+                CaptionStyle.current = style
+                ScreenRecordingPermission.probeOverride = { false }
+                ScreenRecordingPermission.requestOverride = {}
+                preferences.onboardingCompletedVersion = Onboarding.currentVersion
+                defer {
+                    ScreenRecordingPermission.probeOverride = nil
+                    ScreenRecordingPermission.requestOverride = nil
+                }
+                let app = CaptionPipeline()
+                let prepared = await app.translation.prepareForTests(FailingTranslator(), target: "de")
+                #expect(!prepared)
+                #expect(app.translation.quarantineForTests == [.madlad])
+                #expect(app.statusLine == String(localized: "Translation stopped after an error. Captions continue."))
 
-            app.start()
-            #expect(app.translation.quarantineForTests.isEmpty)
-            await app.resources.startTask?.value
+                app.start()
+                #expect(app.translation.quarantineForTests.isEmpty)
+                await app.resources.startTask?.value
+            }
         }
     }
 }

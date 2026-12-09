@@ -140,7 +140,8 @@ import Testing
             #expect(HotKeyCenter.shortcut(for: .toggleCaptions) == nil)
             let custom = Shortcut(keyCode: 3, modifiers: 256)
             HotKeyCenter.setShortcut(custom, for: .copyLastLine)
-            #expect(defaults.data(forKey: "shortcut.copyLastLine") == (try? JSONEncoder().encode(custom)))
+            #expect(defaults.data(forKey: "shortcut.copyLastLine")
+                .flatMap { try? JSONDecoder().decode(Shortcut.self, from: $0) } == custom)
             #expect(HotKeyCenter.shortcut(for: .copyLastLine) == custom)
         }
     }
