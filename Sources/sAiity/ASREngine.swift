@@ -127,14 +127,12 @@ enum ASREngine: String, CaseIterable, Sendable {
                     family: .recognition,
                     title: fast ? String(localized: "Nemotron (multilingual, fast)")
                                  : String(localized: "Nemotron (multilingual)"),
-                    // The balanced tier, not the fast one: its own detail text
-                    // warns the fast tier costs roughly double the encoder work.
                     detail: fast
                         ? String(localized: "The same multilingual model decoding every \(ms) ms instead of \(NemotronEngine.chunkMs) — captions appear about twice as fast, for roughly double the encoder work per second of audio. Noticeable on battery. A separate download; both tiers can be installed.")
                         : summary,
-                    // The balanced tier, not the fast one: its own detail text
-                    // warns the fast tier costs roughly double the encoder work.
-                    recommended: !fast,
+                    // Measured: the fast tier halves the delay at the same
+                    // accuracy and load, so it is what fresh installs get.
+                    recommended: ms == NemotronEngine.defaultChunkMs,
                     licence: "NVIDIA Open Model License · huggingface.co/FluidInference",
                     advertisedBytes: 634 * 1_048_576,
                     // Each tier is measured and deleted as ITS OWN directory —

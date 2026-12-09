@@ -72,10 +72,12 @@ struct LocalModelTests {
         #expect(AssetUse.whenNemotronTier(chunkMs: 1120).isSelected, "the tier captions run is not reported as in use")
         // The other tier is just bytes that can be deleted freely.
         #expect(!AssetUse.whenNemotronTier(chunkMs: NemotronEngine.chunkMs).isSelected)
-        // No explicit tier: the default tier is the one in use.
+        // No explicit tier: the resolved default tier is the one in use.
         UserDefaults.standard.removeObject(forKey: NemotronEngine.captionTierKey)
-        #expect(AssetUse.whenNemotronTier(chunkMs: NemotronEngine.chunkMs).isSelected)
-        #expect(!AssetUse.whenNemotronTier(chunkMs: 1120).isSelected)
+        let resolved = NemotronEngine.selectedChunkMs
+        let other = resolved == 1120 ? NemotronEngine.chunkMs : 1120
+        #expect(AssetUse.whenNemotronTier(chunkMs: resolved).isSelected)
+        #expect(!AssetUse.whenNemotronTier(chunkMs: other).isSelected)
         // A tier no surface names is free to delete.
         #expect(!AssetUse.whenNemotronTier(chunkMs: 480).isSelected)
         // Without a selected engine no tier is in use.

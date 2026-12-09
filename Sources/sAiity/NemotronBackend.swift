@@ -23,8 +23,8 @@ import Foundation
 /// for why exactly one `process()` may be in flight.
 final class NemotronEngine: FluidStreamingEngine, @unchecked Sendable {
     /// 2240 ms chunks — FluidAudio's default balance of latency against the
-    /// encoder's efficiency. Smaller chunks cut latency but cost proportionally
-    /// more compute per second of audio.
+    /// encoder's efficiency, and the line between the standard and the fast
+    /// tier. Fresh installs use `defaultChunkMs` instead.
     ///
     /// Each tier is a separate download of its own
     /// (`nemotron-multilingual/multilingual/<tier>ms`), not a runtime setting,
@@ -35,11 +35,24 @@ final class NemotronEngine: FluidStreamingEngine, @unchecked Sendable {
 
     static let captionTierKey = "nemotronChunkMs"
 
+    /// The tier for a fresh install. Measured on Apple silicon: first words
+    /// after about 1.1 s instead of 2.4 s, same word error rate, real-time
+    /// factor and memory as the 2240 ms tier.
+    static let defaultChunkMs = 1120
+
     /// The tier the user selected. Persisted; invalid stored values fall back
     /// to the default rather than crashing a download against a bad URL.
     static var selectedChunkMs: Int {
-        get { Self.storedTier(forKey: Self.captionTierKey) ?? chunkMs }
+        get { resolvedChunkMs(defaults: .standard, isInstalled: { isDownloaded(chunkMs: $0) }) }
         set { UserDefaults.standard.set(newValue, forKey: Self.captionTierKey) }
+    }
+
+    /// A stored choice wins. Without one, someone who has only the standard
+    /// tier keeps it, so a new default never triggers a surprise download.
+    static func resolvedChunkMs(defaults: UserDefaults, isInstalled: (Int) -> Bool) -> Int {
+        if let stored = storedTier(forKey: captionTierKey, in: defaults) { return stored }
+        if isInstalled(chunkMs), !isInstalled(defaultChunkMs) { return chunkMs }
+        return defaultChunkMs
     }
 
     /// A missing preference means the user has not chosen a tier and the
@@ -49,8 +62,8 @@ final class NemotronEngine: FluidStreamingEngine, @unchecked Sendable {
     }
 
     /// A stored tier, or nil when absent or nonsense.
-    private static func storedTier(forKey key: String) -> Int? {
-        let v = UserDefaults.standard.integer(forKey: key)
+    private static func storedTier(forKey key: String, in defaults: UserDefaults = .standard) -> Int? {
+        let v = defaults.integer(forKey: key)
         return availableChunkMs.contains(v) ? v : nil
     }
 

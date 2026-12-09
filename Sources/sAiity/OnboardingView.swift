@@ -41,13 +41,9 @@ final class OnboardingModel {
     }
 
     /// The asset onboarding offers to download: the engine's currently-selected
-    /// variant. Nemotron has two latency tiers; a fresh install gets the
-    /// default (balanced) one, so `.first` matching the selection is right.
+    /// variant, or with no engine chosen yet the recommended (default) tier.
     var recognitionAsset: ModelAsset {
         let all = ASREngine.nemotron.assetDescriptors
-        // `?? all.first { $0.recommended }` and not `?? all[0]`: with nothing
-        // selected yet, index 0 is the fast tier — the ~640 MB variant whose own
-        // description warns it costs roughly double the encoder work.
         return all.first { $0.use.isSelected }
             ?? all.first { $0.recommended }
             ?? all[0]
