@@ -1,5 +1,9 @@
 #!/bin/bash
-# Builds Syllivra.app.  ./build-app.sh [--install | --notarize] [--no-test-hooks]
+# Builds Syllivra.app.  ./build-app.sh [--install | --notarize] [--test-hooks]
+#
+# The default build is hook-free, i.e. what ships. `--test-hooks` compiles the
+# test-only environment hooks in (SYLLIVRA_AUTOSTART and friends) for local QA
+# and stamps SyllivraTestHooks into Info.plist; `--notarize` refuses it.
 #
 # A bare SwiftPM executable cannot hold Screen Recording permission: TCC keys off
 # a bundle identifier + code signature, so system-audio capture silently fails
@@ -29,32 +33,31 @@ GIT_VERSION="${SYLLIVRA_VERSION:-$(git describe --tags --always --dirty 2>/dev/n
 GIT_VERSION="${GIT_VERSION#v}"
 GIT_COUNT=$(git rev-list --count HEAD 2>/dev/null || echo "1")
 
-# Test hooks (SYLLIVRA_AUTOSTART and friends) are compiled in for local builds and
-# OUT for anything being notarised — one of them starts system-audio capture
-# with no UI and no consent, which has no business in a shipped binary.
+# Test hooks (SYLLIVRA_AUTOSTART and friends) are compiled OUT by default. One of
+# them starts system-audio capture with no UI and no consent, which has no
+# business in a bundle somebody might hand on or ship; a bare ./build-app.sh
+# therefore produces the same binary --notarize would, minus the upload.
+# `--test-hooks` is the explicit opt-in for local QA, and --notarize refuses it.
 #
 # Written as two explicit calls rather than an array of flags. macOS ships bash
 # 3.2, where expanding an EMPTY array as "${arr[@]}" under `set -u` is an
-# unbound-variable error — so the array form worked for every local build, where
-# it holds the test-hook flags, and failed on the one path where it is empty:
-# --notarize. That is the path nobody could run until there was a Developer ID
-# certificate to run it with, so the first real release attempt was also the
-# first time this line executed.
+# unbound-variable error, and the default (hook-free) path is the empty one.
 NOTARIZE=0
-# `--no-test-hooks` builds the bundle exactly as `--notarize` would, minus the
-# upload. There was no way to do that before: the define was tied to
-# notarisation, so the only hook-free build was one that also shipped, and a
-# local "build it like the real thing" bundle was not possible. That matters
-# because the two differ in behaviour — `SYLLIVRA_AUTOSTART` starts system-audio
-# capture with no window and no consent — so a bundle handed to someone to try is
-# not the bundle that would be released.
-CLEAN_BUILD=0
+INSTALL=0
+TEST_HOOKS=0
 for arg in "$@"; do
     case "$arg" in
-        --notarize) NOTARIZE=1; CLEAN_BUILD=1 ;;
-        --no-test-hooks) CLEAN_BUILD=1 ;;
+        --notarize) NOTARIZE=1 ;;
+        --install) INSTALL=1 ;;
+        --test-hooks) TEST_HOOKS=1 ;;
+        --no-test-hooks) ;;  # the default now; accepted so old callers keep working
+        *) echo "usage: ./build-app.sh [--install | --notarize] [--test-hooks]" >&2; exit 2 ;;
     esac
 done
+if [ "$NOTARIZE" = 1 ] && [ "$TEST_HOOKS" = 1 ]; then
+    echo "FATAL: --notarize refuses --test-hooks: a notarised build must not contain them." >&2
+    exit 1
+fi
 
 SIGN_ID="${SYLLIVRA_SIGN_ID:-}"
 if [ -z "$SIGN_ID" ]; then
@@ -92,7 +95,7 @@ if ! xcrun metal --version >/dev/null 2>&1; then
     exit 1
 fi
 
-if [ "$CLEAN_BUILD" = 1 ]; then
+if [ "$TEST_HOOKS" = 0 ]; then
     swift build --scratch-path "$SWIFT_SCRATCH" --cache-path "$PWD/.build" --disable-automatic-resolution -c release
 else
     swift build --scratch-path "$SWIFT_SCRATCH" --cache-path "$PWD/.build" --disable-automatic-resolution -c release -Xswiftc -DSYLLIVRA_TEST_HOOKS
@@ -176,7 +179,7 @@ fi
 # TestHooks' `#if`, so they are present in a clean build too, and the build
 # define itself leaves no string behind. So the bundle states the fact instead,
 # and the gate reads the plist rather than guessing from a binary.
-if [ "$CLEAN_BUILD" = 1 ]; then
+if [ "$TEST_HOOKS" = 0 ]; then
     /usr/libexec/PlistBuddy -c "Delete :SyllivraTestHooks" \
         "$APP/Contents/Info.plist" >/dev/null 2>&1 || true
 else
@@ -347,13 +350,13 @@ PLIST_EXEC=$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$APP/Conten
     exit 1
 }
 echo "launch smoke: --version passed"
-if [ "$CLEAN_BUILD" = 1 ]; then
+if [ "$TEST_HOOKS" = 0 ]; then
     ./scripts/verify-release.sh "$APP"
 else
-    # Local QA intentionally includes hooks; release verification must still
-    # reject them when invoked for an archive or a hook-free build.
+    # An explicit --test-hooks build is for local QA only; release verification
+    # would (rightly) reject it, so check just the signature.
     codesign --verify --deep --strict --verbose=2 "$APP" >/dev/null
-    echo "local build verification passed (test hooks enabled)"
+    echo "local build verification passed (TEST HOOKS ENABLED: not for distribution)"
 fi
 echo "built: $APP"
 
@@ -370,7 +373,7 @@ echo "built: $APP"
 #   fi
 #   xcrun notarytool store-credentials "saiity" \
 #         --apple-id <you@example.com> --team-id <TEAMID> --password <app-specific-password>
-if [ "${1:-}" = "--notarize" ]; then
+if [ "$NOTARIZE" = 1 ]; then
     ZIP="build/$NAME.zip"
     SUBMIT_ZIP="build/$NAME-submit.zip"
 
@@ -397,7 +400,7 @@ if [ "${1:-}" = "--notarize" ]; then
     echo "notarised + stapled, verified from the archive: $ZIP"
 fi
 
-if [ "${1:-}" = "--install" ]; then
+if [ "$INSTALL" = 1 ]; then
     DEST="/Applications/$NAME.app"
     rm -rf "$DEST"
     # ditto, not cp -R: preserves the code signature and xattrs for bundles.

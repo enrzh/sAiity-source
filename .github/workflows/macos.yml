@@ -94,7 +94,7 @@ jobs:
           python3 Tests/benchmark_evidence_test.py
 
       - name: Assemble signed app bundle
-        run: ./build-app.sh --no-test-hooks
+        run: ./build-app.sh
 
       - name: Smoke-test app bundle
         run: |

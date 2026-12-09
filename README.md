@@ -120,16 +120,16 @@ The app is assembled as a signed bundle because macOS permissions are bound to t
 
     ./build-app.sh
     ./build-app.sh --install
-    ./build-app.sh --no-test-hooks
+    ./build-app.sh --test-hooks
     ./build-app.sh --notarize
 
 | Command | Test hooks | Signature | For |
 | --- | --- | --- | --- |
-| `./build-app.sh` | compiled in | Developer ID if available, else Apple Development, else ad-hoc | local development |
-| `./build-app.sh --no-test-hooks` | compiled out | same | release-mode local/CI verification |
-| `./build-app.sh --notarize` | compiled out | requires Developer ID and a stored notarytool profile | a release |
+| `./build-app.sh` | compiled out | Developer ID if available, else Apple Development, else ad-hoc | local builds, CI verification |
+| `./build-app.sh --test-hooks` | compiled in (stamped in Info.plist) | same | local QA that needs the environment hooks; never distribute |
+| `./build-app.sh --notarize` | compiled out (refuses `--test-hooks`) | requires Developer ID and a stored notarytool profile | a release |
 
-`--install` (only as the first argument) copies the built app to `/Applications`. `scripts/verify-release.sh [app] [version]` rejects a bundle that contains the test hooks and checks version stamp, bundled Metal library and signature; it does not prove notarization.
+`--install` copies the built app to `/Applications`. `scripts/verify-release.sh [app] [version]` rejects a bundle that contains the test hooks and checks version stamp, bundled Metal library and signature; it does not prove notarization.
 
 To check that a bundle really launches (real `NSApplication`, real `AppDelegate`, one run-loop turn, a window the window server agrees exists):
 

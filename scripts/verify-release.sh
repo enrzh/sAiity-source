@@ -47,7 +47,7 @@ HOOKS=$(/usr/libexec/PlistBuddy -c "Print :SyllivraTestHooks" "$PLIST" 2>/dev/nu
 if [ "$HOOKS" = "true" ]; then
     echo "FATAL: this bundle was built with the test-only hooks." >&2
     echo "       SYLLIVRA_AUTOSTART starts system-audio capture with no consent." >&2
-    echo "       build-app.sh only omits it for --notarize or --no-test-hooks." >&2
+    echo "       build-app.sh only compiles it in when given --test-hooks." >&2
     exit 1
 fi
 if [ "$(strings "$binary" | grep -cE 'SYLLIVRA_AUTOSTART' || true)" != "0" ]; then

@@ -84,7 +84,7 @@ The gates below name the behaviour that automated tests cannot show. Each is
 
 ## Signed-app and device observations
 
-Use a build without test hooks (`./build-app.sh --no-test-hooks`) for local
+Use a build without test hooks (the default `./build-app.sh`) for local
 checks and the notarized app from the actual release DMG for installation and
 update checks. Record the source revision, bundle version/build, macOS version,
 hardware, installed models and each outcome.

@@ -24,7 +24,7 @@
 #
 # ## Usage
 #
-#   ./build-app.sh --no-test-hooks     # or --notarize for a signed app
+#   ./build-app.sh                     # or --notarize for a signed app
 #   scripts/make-local-dmg.sh 2.6.0
 #
 # The image lands in build/, then is copied to ~/Downloads.
