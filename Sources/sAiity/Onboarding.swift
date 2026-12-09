@@ -99,13 +99,33 @@ enum ScreenRecordingPermission {
 
     /// Raises the system prompt. Only effective the first time; afterwards macOS
     /// silently ignores it and the user has to go to System Settings.
-    static func request() { CGRequestScreenCaptureAccess() }
+    static func request() {
+        #if SAIITY_TEST_HOOKS
+        if let requestOverride { requestOverride(); return }
+        #endif
+        CGRequestScreenCaptureAccess()
+    }
 
     /// Ground truth: actually try to enumerate shareable content. `preflight`
     /// alone is what makes apps tell users to relaunch when they need not.
     static func probe() async -> Bool {
-        ((try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false))
+        #if SAIITY_TEST_HOOKS
+        if let probeOverride { return await probeOverride() }
+        #endif
+        return ((try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false))
             != nil)
+    }
+
+    #if SAIITY_TEST_HOOKS
+    nonisolated(unsafe) static var probeOverride: (@Sendable () async -> Bool)?
+    nonisolated(unsafe) static var requestOverride: (@Sendable () -> Void)?
+    #endif
+
+    /// Captions cannot hear the Mac without Screen Recording.
+    struct Missing: LocalizedError {
+        var errorDescription: String? {
+            String(localized: "Syllivra needs permission to hear your Mac. Allow it under Screen & System Audio Recording.")
+        }
     }
 
     static func openSettings() {

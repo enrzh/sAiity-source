@@ -1,3 +1,5 @@
+import AVFoundation
+import Foundation
 import Testing
 
 @testable import sAiity
@@ -67,5 +69,57 @@ import Testing
         lifecycle.closeSentence()
         _ = lifecycle.advanceIfNeeded()
         #expect(!lifecycle.isCleared(0))
+    }
+}
+
+extension SavedTranscriptOperationTests {
+    @MainActor @Suite(.serialized)
+    struct CaptionStartPermissionTests {
+        final class PrepareCountingBackend: TranscriptionBackend, @unchecked Sendable {
+            var prepares = 0
+            var name: String { "counting" }
+            var inputFormat: AVAudioFormat? { get async { nil } }
+            func prepare(locale: Locale, progress: @escaping @Sendable (String) -> Void) async throws {
+                prepares += 1
+            }
+            func start(onChunk: @escaping @Sendable (TranscriptChunk) -> Void) async throws {}
+            func feed(_ buffer: AVAudioPCMBuffer) {}
+            func stop() async {}
+        }
+
+        final class Counter: @unchecked Sendable { var value = 0 }
+
+        @Test("without Screen Recording, Start asks for it and loads no model")
+        func missingPermissionStopsBeforeTheModel() async throws {
+            let defaults = UserDefaults.standard
+            let oldEngine = defaults.object(forKey: "asrEngine")
+            let oldStyle = CaptionStyle.current
+            var style = oldStyle
+            style.hidden = true
+            CaptionStyle.current = style
+            let requests = Counter()
+            ScreenRecordingPermission.probeOverride = { false }
+            ScreenRecordingPermission.requestOverride = { requests.value += 1 }
+            defer {
+                ScreenRecordingPermission.probeOverride = nil
+                ScreenRecordingPermission.requestOverride = nil
+                CaptionStyle.current = oldStyle
+                if let oldEngine { defaults.set(oldEngine, forKey: "asrEngine") }
+                else { defaults.removeObject(forKey: "asrEngine") }
+            }
+            ASREngine.selected = .nemotron
+            let app = AppDelegate()
+            let backend = PrepareCountingBackend()
+            app.useCaptionBackendForTests { backend }
+
+            app.startCaptionsForTests()
+            await app.captionResourcesForTests.startTask?.value
+
+            #expect(backend.prepares == 0)
+            #expect(!app.captionResourcesForTests.pool.isPrepared)
+            #expect(requests.value == 1)
+            #expect(!app.captionsActiveForTests)
+            #expect(app.captionStatusForTests == ScreenRecordingPermission.Missing().localizedDescription)
+        }
     }
 }

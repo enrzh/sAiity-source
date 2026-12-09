@@ -212,21 +212,19 @@ final class SystemAudioCapture: NSObject, SCStreamOutput, @unchecked Sendable {
         // stream's rate rather than the target's.
         applySpeechGapSettings()
 
-        // Ask up front rather than letting SCK fail with a generic error. The
-        // first call raises the system prompt; macOS only actually grants it
-        // after the app is relaunched, so say that plainly.
-        if !CGPreflightScreenCaptureAccess() {
-            CGRequestScreenCaptureAccess()
-            throw NSError(domain: "sAiity", code: 2, userInfo: [
-                NSLocalizedDescriptionKey:
-                    String(localized: "Screen Recording permission needed (that is how macOS gates system audio). Allow Syllivra in System Settings → Privacy & Security → Screen Recording, then relaunch.")
-            ])
-        }
-
+        // Permission was probed before the model loaded. `CGPreflight…` can go
+        // stale inside a running process, so it is not asked again here; a
+        // real refusal surfaces as this call failing.
         // Audio-only capture still needs a content filter; use the main display
         // and keep the video stream as small/slow as possible since we discard it.
-        let content = try await SCShareableContent.excludingDesktopWindows(false,
+        let content: SCShareableContent
+        do {
+            content = try await SCShareableContent.excludingDesktopWindows(false,
                                                                           onScreenWindowsOnly: false)
+        } catch {
+            NSLog("sAiity capture: shareable content refused: \(error)")
+            throw ScreenRecordingPermission.Missing()
+        }
         guard let display = content.displays.first else {
             throw NSError(domain: "sAiity", code: 1,
                           userInfo: [NSLocalizedDescriptionKey: String(localized: "No display available to attach audio capture to.")])

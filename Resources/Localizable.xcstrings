@@ -6596,35 +6596,6 @@
         }
       }
     },
-    "Screen Recording permission needed (that is how macOS gates system audio). Allow Syllivra in System Settings → Privacy & Security → Screen Recording, then relaunch.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Berechtigung für die Bildschirmaufnahme nötig (so regelt macOS den Zugriff auf den Systemton). Erlaube Syllivra unter Systemeinstellungen → Datenschutz & Sicherheit → Bildschirmaufnahme und starte die App neu."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Se necesita el permiso de Grabación de pantalla (así es como macOS controla el audio del sistema). Permite Syllivra en Ajustes del Sistema → Privacidad y seguridad → Grabación de pantalla y vuelve a abrir la app."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Autorisation Enregistrement de l'écran nécessaire (c'est ainsi que macOS contrôle l'audio système). Autorisez Syllivra dans Réglages Système → Confidentialité et sécurité → Enregistrement de l'écran, puis relancez l'app."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "画面収録の権限が必要です（macOSはシステムオーディオをこの権限で管理しています）。「システム設定」→「プライバシーとセキュリティ」→「画面収録」でSyllivraを許可し、その後アプリを起動し直してください。"
-          }
-        }
-      }
-    },
     "Search": {
       "extractionState": "manual",
       "localizations": {
@@ -10293,6 +10264,15 @@
         "fr": { "stringUnit": { "state": "translated", "value": "Démarrer les sous-titres" } },
         "es": { "stringUnit": { "state": "translated", "value": "Iniciar subtítulos" } },
         "ja": { "stringUnit": { "state": "translated", "value": "字幕を開始" } }
+      }
+    },
+    "Syllivra needs permission to hear your Mac. Allow it under Screen & System Audio Recording.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Syllivra braucht die Erlaubnis, deinen Mac zu hören. Erlaube sie unter „Bildschirm- & Systemaudioaufnahme“." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Syllivra a besoin d’une autorisation pour entendre votre Mac. Autorisez-la dans « Enregistrement de l’écran et de l’audio du système »." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Syllivra necesita permiso para oír tu Mac. Permítelo en «Grabación de pantalla y audio del sistema»." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "Macの音声を聞くための許可が必要です。「画面収録とシステムオーディオ録音」で許可してください。" } }
       }
     }
   },

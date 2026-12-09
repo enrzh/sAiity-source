@@ -81,6 +81,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     #if SAIITY_TEST_HOOKS
     func startCaptionsForTests() { start() }
+    func useCaptionBackendForTests(_ make: @escaping () -> TranscriptionBackend) {
+        captionResources = CaptionSessionResources(makeBackend: make)
+    }
     var captionsActiveForTests: Bool { state.isActive }
     func setCaptionStateForTests(_ value: SessionState) { state = value }
     var captionResourcesForTests: CaptionSessionResources { captionResources }
@@ -1853,6 +1856,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 let backend = captionResources.pool.currentBackend
                 NSLog("sAiity engine: preparing \(backend.name)")
                 let prepareStarted = self.captionStartInstant ?? .now
+                // Before any download or model load: without Screen Recording
+                // they would all end in a capture that cannot start.
+                guard await ScreenRecordingPermission.probe() else {
+                    ScreenRecordingPermission.request()
+                    throw ScreenRecordingPermission.Missing()
+                }
+                try Task.checkCancellation()
                 do {
                     let acquired = try await captionResources.pool.acquire(locale: locale) { [weak self] msg in
                         Task { @MainActor [weak self] in
@@ -2010,7 +2020,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 // and a bare "Error" in the menu is then the only thing a failed
                 // first download says. Put the reason where it is always visible.
                 // After the teardown, so nothing it does overwrites the reason.
-                setStatus("Error: \(msg)")
+                if error is ScreenRecordingPermission.Missing {
+                    setStatus(localized: msg)
+                } else {
+                    setStatus("Error: \(msg)")
+                }
                 overlay.show(text: msg, isFinal: true)
                 NSLog("sAiity start failed: \(msg)")
             }
