@@ -1,0 +1,173 @@
+import Foundation
+import Observation
+
+/// Every setting the app persists, typed, in one place.
+///
+/// This is the only type that knows preference key names and their default
+/// values. Key names and stored formats are those earlier builds wrote, so
+/// existing users keep their settings; nothing here migrates anything.
+///
+/// Not tied to an actor: hot keys, the caption vocabulary and the speech-gap
+/// detector read their settings off the main thread. The only stored state is
+/// the `UserDefaults` itself (thread-safe) and the decoded-style cache, which
+/// has its own lock. Every accessor reports reads and writes to Observation,
+/// so a SwiftUI binding that reads through it invalidates on change.
+///
+/// Settings owned by files that are not routed through here yet still read
+/// `UserDefaults.standard` with their own keys: `asrEngine`
+/// (`ASREngine.selected`), `translationEngine` (`TranslationEngine.selected`),
+/// `translationTiming` (`TranslationTiming.current`), `nemotronChunkMs`
+/// (`NemotronEngine.selectedChunkMs`) and the adaptive-policy metrics in
+/// `ASRAdaptivePolicy`. Sparkle's `SU…` keys, AppKit autosave keys and
+/// `LegacyDefaults` are deliberately not here either.
+@Observable
+final class Preferences: @unchecked Sendable {
+    @ObservationIgnored let defaults: UserDefaults
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+    }
+
+    /// The app's own preferences, in `UserDefaults.standard`.
+    static let standard = Preferences()
+
+    #if SYLLIVRA_TEST_HOOKS
+    /// Lets a test run against a private suite without touching the user's
+    /// real domain. Task-local, so parallel tests cannot see each other's.
+    @TaskLocal static var overrideForTests: Preferences?
+    #endif
+
+    /// The preferences in effect: `standard`, unless a test installed its own.
+    static var shared: Preferences {
+        #if SYLLIVRA_TEST_HOOKS
+        if let overrideForTests { return overrideForTests }
+        #endif
+        return standard
+    }
+
+    /// Key names, exactly as stored. Changing one loses that setting for
+    /// every existing user.
+    enum Key {
+        // Captions
+        static let captionClickThrough = "captionClickThrough"
+        static let announceCaptions = "announceCaptions"
+        static let captionIdentifySpeakers = "captionIdentifySpeakers"
+        static let captionStyle = "captionStyle"
+        static let captionFrame = "captionFrame"
+        static let captionUserWidth = "captionUserWidth"
+        // The caption vocabulary predates the removal of dictation; it keeps
+        // the dictation-era names so existing lists survive.
+        static let vocabulary = "dictationVocabulary"
+        static let vocabularyCorrections = "dictationCorrections"
+
+        // Translation
+        static let translateTo = "translateTo"
+        static let recentTranslateTargets = "recentTranslateTargets"
+
+        // Capture
+        static let includeMicrophone = "includeMicrophone"
+        static let captureAppBundleID = "captureAppBundleID"
+        static let speechGapEnabled = "speechGapEnabled"
+        static let speechGapHoldMs = "speechGapHoldMs"
+
+        // Transcripts
+        static let saveTranscript = "saveTranscript"
+        static let recordingNoticeShown = "recordingNoticeShown"
+        static let transcriptRetentionDays = "transcriptRetentionDays"
+
+        // App state
+        static let assetLoadFailures = "assetLoadFailures"
+        static let onboardingCompletedVersion = "onboardingCompletedVersion"
+        static let onboardingDismissedVersion = "onboardingDismissedVersion"
+        static let onboardingResumeStep = "onboardingResumeStep"
+        static let suppressMoveToApplications = "suppressMoveToApplications"
+        static let settingsSidebarVisible = "syllivra.settings.sidebarVisible"
+        /// Replaced by `captionIdentifySpeakers`; only ever removed.
+        static let speakerLabelsEnabled = "speakerLabelsEnabled"
+
+        static func shortcut(_ action: HotKeyCenter.Action) -> String { "shortcut.\(action.rawValue)" }
+        static func permissionAsked(_ permission: AppPermission) -> String {
+            "permissionAsked.\(permission.rawValue)"
+        }
+    }
+
+    // MARK: - Captions
+
+    /// Clicks on the caption text pass through to what is underneath.
+    ///
+    /// Defaults ON: the bubble sits about 90 pt above the bottom of the
+    /// screen, which is exactly where a video player puts its scrubber, and
+    /// defaulting to off meant the subtitles quietly swallowed every click
+    /// there. An explicit "off" still wins.
+    var captionClickThrough: Bool {
+        get { read(\.captionClickThrough) { $0.object(forKey: Key.captionClickThrough) as? Bool ?? true } }
+        set { write(\.captionClickThrough) { $0.set(newValue, forKey: Key.captionClickThrough) } }
+    }
+
+    /// Speak each finished sentence through VoiceOver.
+    var announceCaptions: Bool {
+        get { read(\.announceCaptions) { $0.bool(forKey: Key.announceCaptions) } }
+        set { write(\.announceCaptions) { $0.set(newValue, forKey: Key.announceCaptions) } }
+    }
+
+    /// Label caption lines by speaker.
+    var captionIdentifySpeakers: Bool {
+        get { read(\.captionIdentifySpeakers) { $0.bool(forKey: Key.captionIdentifySpeakers) } }
+        set { write(\.captionIdentifySpeakers) { $0.set(newValue, forKey: Key.captionIdentifySpeakers) } }
+    }
+
+    // MARK: - Translation
+
+    /// BCP-47 caption translation target; nil means off (the key is removed).
+    var translateTo: String? {
+        get { read(\.translateTo) { $0.string(forKey: Key.translateTo) } }
+        set { write(\.translateTo) { $0.set(newValue, forKey: Key.translateTo) } }
+    }
+
+    /// Recently used translation targets, newest first. Written by earlier
+    /// builds; read to seed the target pickers.
+    var recentTranslateTargets: [String] {
+        read(\.recentTranslateTargets) { $0.stringArray(forKey: Key.recentTranslateTargets) ?? [] }
+    }
+
+    // MARK: - Capture
+
+    /// Mix the microphone into recognition. Off by default.
+    var includeMicrophone: Bool {
+        get { read(\.includeMicrophone) { $0.bool(forKey: Key.includeMicrophone) } }
+        set { write(\.includeMicrophone) { $0.set(newValue, forKey: Key.includeMicrophone) } }
+    }
+
+    /// Bundle id of the single app to capture, or nil for the whole mix.
+    var captureAppBundleID: String? {
+        get { read(\.captureAppBundleID) { $0.string(forKey: Key.captureAppBundleID) } }
+        set { write(\.captureAppBundleID) { $0.set(newValue, forKey: Key.captureAppBundleID) } }
+    }
+
+    /// Whether a pause in speech ends a sentence.
+    var speechGapEnabled: Bool {
+        get { read(\.speechGapEnabled) { $0.object(forKey: Key.speechGapEnabled) as? Bool ?? true } }
+        set { write(\.speechGapEnabled) { $0.set(newValue, forKey: Key.speechGapEnabled) } }
+    }
+
+    /// Milliseconds of quiet that end a sentence.
+    var speechGapHoldMs: Int {
+        get {
+            read(\.speechGapHoldMs) {
+                $0.object(forKey: Key.speechGapHoldMs) as? Int ?? SpeechGap.defaultHoldMs
+            }
+        }
+        set { write(\.speechGapHoldMs) { $0.set(newValue, forKey: Key.speechGapHoldMs) } }
+    }
+
+    // MARK: - Helpers
+
+    private func read<T>(_ keyPath: KeyPath<Preferences, T>, _ body: (UserDefaults) -> T) -> T {
+        access(keyPath: keyPath)
+        return body(defaults)
+    }
+
+    private func write<T>(_ keyPath: KeyPath<Preferences, T>, _ body: (UserDefaults) -> Void) {
+        withMutation(keyPath: keyPath) { body(defaults) }
+    }
+}

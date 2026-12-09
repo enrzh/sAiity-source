@@ -63,17 +63,6 @@ if let plan {
     if smokeTimeout == nil { exit(0) }
 }
 
-// Registered rather than hardcoded, so an explicit "off" still wins and keeps
-// winning across launches.
-//
-// captionClickThrough defaults ON: the bubble sits about 90 pt above the bottom
-// of the screen, which is exactly where a video player puts its scrubber, and
-// defaulting to off meant the subtitles quietly swallowed every click there.
-UserDefaults.standard.register(defaults: [
-    "autoLanguage": true,
-    "captionClickThrough": true,
-])
-
 /// Strong reference to the app delegate; `NSApplication.delegate` is weak.
 nonisolated(unsafe) var delegateRef: AnyObject?
 

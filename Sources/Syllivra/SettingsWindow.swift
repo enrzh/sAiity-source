@@ -18,6 +18,9 @@ extension Notification.Name {
 @Observable
 final class AppState {
 
+    /// Where every setting below is stored.
+    @ObservationIgnored let preferences: Preferences
+
     var sessions: [SessionRef] = []
     var transcriptToOpen: SessionRef?
     var transcriptSegmentToReveal: Int?
@@ -37,19 +40,16 @@ final class AppState {
             CaptionSession.shared.setSaveTranscript(saveTranscript)
         }
     }
-    // Wrappers are ignored by @Observable; the public accessors still report
-    // reads/mutations so bindings invalidate just like the other settings.
-    @ObservationIgnored @Defaults("captionClickThrough") private var clickThroughPreference = false
+    /// Observation goes through `Preferences`, so bindings invalidate on change.
     var captionClickThrough: Bool {
-        get { access(keyPath: \.captionClickThrough); return clickThroughPreference }
-        set { withMutation(keyPath: \.captionClickThrough) { clickThroughPreference = newValue } }
+        get { preferences.captionClickThrough }
+        set { preferences.captionClickThrough = newValue }
     }
     /// Speak each finished sentence through VoiceOver. Read per sentence by
     /// the caption pipeline, so no notification is needed.
-    @ObservationIgnored @Defaults("announceCaptions") private var announcementPreference = false
     var announceCaptions: Bool {
-        get { access(keyPath: \.announceCaptions); return announcementPreference }
-        set { withMutation(keyPath: \.announceCaptions) { announcementPreference = newValue } }
+        get { preferences.announceCaptions }
+        set { preferences.announceCaptions = newValue }
     }
 
     var launchAtLogin = false
@@ -142,7 +142,8 @@ final class AppState {
     @ObservationIgnored private var targetObserver: NSObjectProtocol?
     @ObservationIgnored private var transcriptObserver: NSObjectProtocol?
 
-    init() {
+    init(preferences: Preferences = .shared) {
+        self.preferences = preferences
         // The old speaker-labels switch was replaced by "Identify speakers"
         // (captionIdentifySpeakers). Drop its stale preference so it cannot
         // look like an active hidden mode.
@@ -204,10 +205,9 @@ final class AppState {
         }
     }
 
-    @ObservationIgnored @Defaults(CaptionSpeakerTracker.preferenceKey) private var speakerPreference = false
     var identifyCaptionSpeakers: Bool {
-        get { access(keyPath: \.identifyCaptionSpeakers); return speakerPreference }
-        set { withMutation(keyPath: \.identifyCaptionSpeakers) { speakerPreference = newValue } }
+        get { preferences.captionIdentifySpeakers }
+        set { preferences.captionIdentifySpeakers = newValue }
     }
 
     /// Capture scope: one app's audio, or nil for the whole mix. Applies when
@@ -768,7 +768,7 @@ enum SettingsWindowController {
     private static let toolbarTarget = SettingsToolbarTarget()
     static let settingsWindowIdentifier = NSUserInterfaceItemIdentifier("syllivra.settings")
     /// Shared, so the menu bar can raise a specific sheet in this window.
-    static let state = AppState()
+    static let state = AppState(preferences: .standard)
     static var selectedPane: SettingsPane = .captions
 
     static func openTranscript(_ session: SessionRef) {

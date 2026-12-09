@@ -105,8 +105,7 @@ final class CaptionSpeakerTracker: @unchecked Sendable {
         let finish: () throws -> [CaptionSpeakerTimeline.Frame]
         let stop: () -> Void
     }
-    static let preferenceKey = "captionIdentifySpeakers"
-    static var enabled: Bool { UserDefaults.standard.bool(forKey: preferenceKey) }
+    static var enabled: Bool { Preferences.shared.captionIdentifySpeakers }
     static let assetID = "captions.speakers.lseend"
     static let directory = ModelRegistry.root.appendingPathComponent("caption-speakers", isDirectory: true)
     static var modelURL: URL {

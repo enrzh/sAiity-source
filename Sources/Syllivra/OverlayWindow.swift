@@ -180,7 +180,8 @@ final class BubbleContentView: NSView {
     /// text pass through to whatever is underneath. When false (the default),
     /// the whole bubble can be grabbed and dragged — you cannot have both, since
     /// a surface that receives a drag necessarily consumes the click.
-    var clickThroughText: Bool { UserDefaults.standard.bool(forKey: "captionClickThrough") }
+    var clickThroughText: Bool { preferences.captionClickThrough }
+    private let preferences = Preferences.shared
 
     private var tracking: NSTrackingArea?
     private let copyButton = AccessibleIconButton()

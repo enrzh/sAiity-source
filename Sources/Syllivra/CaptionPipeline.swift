@@ -19,6 +19,10 @@ final class CaptionPipeline {
     /// and description follow both.
     var onIndicatorChanged: () -> Void = {}
 
+    /// Captured at construction, so callbacks that run outside the creating
+    /// task still read the same preferences.
+    let preferences = Preferences.shared
+
     /// The caption translator. See `TranslationCoordinator`.
     let translation = TranslationCoordinator()
 
@@ -100,7 +104,7 @@ final class CaptionPipeline {
     let recorder = TranscriptRecorder()
 
     @MainActor private func prepareCaptionSpeakers() {
-        guard CaptionSpeakerTracker.enabled else { return }
+        guard preferences.captionIdentifySpeakers else { return }
         let generation = sessionGeneration
         resources.speakerPreparation = Task { @MainActor [weak self] in
             guard let self else { return }
@@ -738,7 +742,7 @@ final class CaptionPipeline {
                     throw BackendError.notPrepared
                 }
 
-                if CaptionSpeakerTracker.enabled, fmt.sampleRate == 16_000 {
+                if preferences.captionIdentifySpeakers, fmt.sampleRate == 16_000 {
                     prepareCaptionSpeakers()
                     await resources.speakerPreparation?.value
                     try Task.checkCancellation()
@@ -1173,7 +1177,7 @@ final class CaptionPipeline {
         translation.invalidateLiveTranslation()
         // Sentence-final is the natural throttle: volatile revisions would
         // queue faster than VoiceOver speech or a braille display can render.
-        if UserDefaults.standard.bool(forKey: "announceCaptions") {
+        if preferences.announceCaptions {
             announce(text)
         }
         emitSentence(text, chunk: chunk,
