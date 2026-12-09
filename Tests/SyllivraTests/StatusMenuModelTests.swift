@@ -133,6 +133,32 @@ struct StatusMenuModelTests {
         #expect(!center.claim(.toggleCaptions, now: t.addingTimeInterval(0.1)))
         #expect(center.claim(.toggleBubble, now: t.addingTimeInterval(0.1)))
         #expect(center.claim(.toggleCaptions, now: t.addingTimeInterval(1)))
+        // Only shortcuts the menu shows are de-duplicated; copy, clear and
+        // recent keep acting on every press.
+        #expect(StatusMenuModel.menuShownHotKeys == [.toggleCaptions, .toggleBubble])
+        for case let .action(action, _, key?, _, _) in StatusMenuModel.entries(input()) {
+            if let hotKey = action.hotKey { #expect(StatusMenuModel.menuShownHotKeys.contains(hotKey)) }
+            _ = key
+        }
+    }
+
+    @Test("built menus keep disabled items disabled")
+    func builtMenuKeepsDisabledItems() {
+        let status = StatusMenu(captions: CaptionPipeline())
+        let menu = status.builtMenu(StatusMenuModel.entries(input(.stopping)))
+        menu.update()
+        #expect(!menu.autoenablesItems)
+        let stopping = menu.items.first { $0.title == String(localized: "Stopping…") }
+        #expect(stopping?.isEnabled == false)
+        let sub = menu.items.first { $0.submenu != nil }?.submenu
+        #expect(sub?.autoenablesItems == false)
+
+        var idle = input()
+        idle.session = .idle
+        let bubble = status.builtMenu(StatusMenuModel.bubbleEntries(idle))
+        bubble.update()
+        #expect(bubble.items.first?.title == String(localized: "Save This Session"))
+        #expect(bubble.items.first?.isEnabled == false)
     }
 }
 

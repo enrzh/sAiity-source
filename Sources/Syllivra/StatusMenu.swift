@@ -76,13 +76,13 @@ final class StatusMenu: NSObject, NSMenuDelegate {
 
     /// The bubble's context menu, built fresh each time it opens.
     func bubbleMenu() -> NSMenu {
-        let menu = NSMenu()
+        let menu = Self.fixedMenu()
         for entry in StatusMenuModel.bubbleEntries(menuInput) { menu.addItem(makeItem(entry)) }
         return menu
     }
 
     func rebuild() {
-        let menu = NSMenu()
+        let menu = Self.fixedMenu()
         for entry in StatusMenuModel.entries(menuInput) {
             menu.addItem(makeItem(entry))
         }
@@ -105,7 +105,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
             return item
         case let .submenu(title, entries):
             let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
-            let sub = NSMenu(title: title)
+            let sub = Self.fixedMenu(title: title)
             for child in entries { sub.addItem(makeItem(child)) }
             item.submenu = sub
             return item
@@ -132,6 +132,22 @@ final class StatusMenu: NSObject, NSMenuDelegate {
             }
             return item
         }
+    }
+
+    /// A menu whose items stay as the model enabled them. AppKit's default
+    /// re-enables every item whose target answers its action, which made
+    /// "Stopping…" clickable.
+    static func fixedMenu(title: String = "") -> NSMenu {
+        let menu = NSMenu(title: title)
+        menu.autoenablesItems = false
+        return menu
+    }
+
+    /// The model's entries as built menu items, for tests.
+    func builtMenu(_ entries: [StatusMenuModel.Entry]) -> NSMenu {
+        let menu = Self.fixedMenu()
+        for entry in entries { menu.addItem(makeItem(entry)) }
+        return menu
     }
 
     /// The red dot the bubble and the icon use for a transcript being saved.
@@ -294,6 +310,9 @@ enum StatusMenuModel {
             }
         }
     }
+
+    /// Hot keys the menu shows as key equivalents.
+    static let menuShownHotKeys: Set<HotKeyCenter.Action> = [.toggleCaptions, .toggleBubble]
 
     /// `NSMenuItem.representedObject` needs a class.
     final class ActionBox: NSObject {

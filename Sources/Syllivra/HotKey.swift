@@ -253,7 +253,10 @@ final class HotKeyCenter {
                 guard idx < HotKeyCenter.Action.allCases.count else { return }
                 let action = HotKeyCenter.Action.allCases[idx]
                 NSLog("Syllivra hotkey fired: \(action.rawValue)")
-                guard HotKeyCenter.shared.claim(action) else { return }
+                // Only shortcuts the open menu also shows can arrive twice.
+                if StatusMenuModel.menuShownHotKeys.contains(action) {
+                    guard HotKeyCenter.shared.claim(action) else { return }
+                }
                 HotKeyCenter.shared.handlers[action]?()
             }
             return noErr
