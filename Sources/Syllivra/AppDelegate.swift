@@ -161,13 +161,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func beginRecordingForTests() async { await beginRecording() }
     func saveSubtitlesForTests() async -> SessionRef? { await saveSubtitlesTranscript() }
     /// The lines this session has recorded, whether or not saving is on.
-    var sessionLinesForTests: [Segment] { sessionLines }
-    var pendingTranscriptWritesForTests: Int { pendingTranscriptWrites }
+    var sessionLinesForTests: [Segment] { recorder.lines }
+    var pendingTranscriptWritesForTests: Int { recorder.pendingWrites }
     func recordCaptionTimingForTests(warmStart: Bool) {
         captionWarmStart = warmStart
         captionFirstTextLogged = false
         captionFirstFinalLogged = false
-        subtitleSessionStartedAt = Date()
+        recorder.markSessionStartedForTests()
         captionCaptureStartedAt = .now
         recordCaptionTimings(TranscriptChunk(text: "Test.", isFinal: true, start: 0, end: 0.01))
     }
@@ -176,7 +176,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// backend; this is held only between caption start and teardown.
     private var captionSpeakerTimeline = CaptionSpeakerTimeline()
     private var captionSentenceIDs: [Int: Int] = [:]
-    private var captionRecordedSegments: [Int: TranscriptStore.RecordedSegment] = [:]
+    /// The session's lines and their opt-in on-disk copy.
+    private let recorder = TranscriptRecorder()
+
+    override init() {
+        super.init()
+        recorder.onRecordingChanged = { [weak self] on in
+            guard let self else { return }
+            self.overlay.isRecording = on
+            self.updateStatusItemIcon()
+        }
+        recorder.onStatus = { [weak self] text in self?.setStatus(text) }
+    }
 
     @MainActor private func prepareCaptionSpeakers() {
         guard CaptionSpeakerTracker.enabled else { return }
@@ -217,27 +228,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @MainActor private func refreshCaptionSpeakers() {
-        for index in sessionLines.indices.reversed() {
-            let line = sessionLines[index]
-            if line.t1 < captionSpeakerTimeline.confirmedThrough - CaptionSpeakerTimeline.retainedSeconds { break }
-            guard let annotation = captionSpeakerTimeline.annotation(start: line.t0, end: line.t1),
-                  line.speaker != annotation.speaker || (line.overlappingSpeech == true) != annotation.overlapping else { continue }
-            sessionLines[index].speaker = annotation.speaker
-            sessionLines[index].overlappingSpeech = annotation.overlapping ? true : nil
+        for (index, annotation) in recorder.applySpeakers(captionSpeakerTimeline) {
             if let sentenceID = captionSentenceIDs[index] {
                 overlay.showSpeaker(CaptionSpeakerAnnotation.label(speaker: annotation.speaker, overlapping: annotation.overlapping),
                                     forSentenceID: sentenceID)
             }
-            if let recorded = captionRecordedSegments[index] { recordSpeaker(annotation, to: recorded) }
-        }
-    }
-
-    @MainActor private func recordSpeaker(_ annotation: CaptionSpeakerAnnotation, to recorded: TranscriptStore.RecordedSegment) {
-        pendingTranscriptWrites += 1
-        Task { @MainActor in
-            defer { self.pendingTranscriptWrites -= 1 }
-            do { try await TranscriptStore.shared.appendSpeaker(annotation, to: recorded) }
-            catch { Diagnostics.recordFailure(operation: "transcript.speaker", reason: DiagnosticsRedactor.redact(error.localizedDescription)) }
         }
     }
 
@@ -779,14 +774,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var captionStartInstant: ContinuousClock.Instant?
     private var captionCaptureStartedAt: ContinuousClock.Instant?
     private var clearCaptionInstant: ContinuousClock.Instant?
-
-    // Recording is deliberately separate from captioning and defaults to OFF:
-    // captions are ephemeral, a transcript is a durable record of a conversation
-    // other people were part of.
-    private var saveTranscript = UserDefaults.standard.bool(forKey: "saveTranscript")
-    private var recordingSince: Date?
-    private var recordedLines = 0
-    private var subtitleSessionStartedAt: Date?
     /// Clauses assembled into the sentence on screen. See `SentenceAssembler`.
     private var sentence = SentenceAssembler()
     /// Which sentence the translation on screen belongs to, so a stale one can
@@ -837,20 +824,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// shown while its own original is still displayed.
     private var displayLifecycle = CaptionDisplayLifecycle()
 
-    private var sessionLines: [Segment] = []
     /// Bumped by start(), so an async result from the previous session cannot
     /// patch a line of this one that happens to share an index.
     private var sessionGeneration = 0
-    /// Serialises transcript-store appends into claim order. Each link awaits
-    /// the previous, so the jsonl's line order matches the spoken order even
-    /// when translations finish out of order.
-    private var transcriptWriteChain: Task<Void, Never>?
-    private var recordingGeneration = 0
-    /// Links in that chain whose append has not happened yet. The chain itself
-    /// is only cleared on teardown, so it cannot answer "is anything still
-    /// owed to the store?" — and that is precisely the question quitting asks
-    /// before it closes the handle.
-    private var pendingTranscriptWrites = 0
 
     private struct CaptionTranslationKey: Hashable {
         let text: String
@@ -1147,22 +1123,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // That sentence queued a transcript write, and the store drops an append
         // that arrives after `end()`.
         await drainTranscriptWrites(within: .seconds(2))
-        await endRecording()
+        await recorder.endRecording()
     }
 
     /// Wait for every queued transcript write to reach the store, or for the
-    /// budget to run out.
-    ///
-    /// `async` is the whole point. Those writes are main-actor work, so a
-    /// synchronous wait on the main thread cannot let them run at all; suspending
-    /// here gives the main actor back exactly long enough. The bound matters
-    /// too: quitting must not hang because one translation is slow.
+    /// budget to run out. See `TranscriptRecorder.drainWrites(within:)`.
     @MainActor
     func drainTranscriptWrites(within budget: Duration) async {
-        let deadline = ContinuousClock.now + budget
-        while pendingTranscriptWrites > 0, ContinuousClock.now < deadline {
-            try? await Task.sleep(for: .milliseconds(10))
-        }
+        await recorder.drainWrites(within: budget)
     }
 
     // MARK: - Menu
@@ -1354,26 +1322,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// Prefixed to the status line so "this is being written down" is the first
     /// thing the menu says.
     private var recordingLine: String? {
-        guard let since = recordingSince else { return nil }
+        guard let since = recorder.recordingSince else { return nil }
         let m = Int(Date().timeIntervalSince(since) / 60)
-        return String(localized: "● Recording · \(m) min · \(recordedLines) lines")
+        return String(localized: "● Recording · \(m) min · \(recorder.recordedLines) lines")
     }
 
     // MARK: - Actions
 
     @objc private func saveTranscriptChangedExternally(_ note: Notification) {
-        guard let on = note.userInfo?["on"] as? Bool, on != saveTranscript else { return }
+        guard let on = note.userInfo?["on"] as? Bool, on != recorder.saveTranscript else { return }
         applySaveTranscript(on)
     }
 
     /// The single place recording is turned on or off, wherever the request
     /// came from.
     private func applySaveTranscript(_ on: Bool) {
-        saveTranscript = on
-        UserDefaults.standard.set(saveTranscript, forKey: "saveTranscript")
+        recorder.setSaveTranscript(on)
 
         // Say the quiet part once, the first time it is switched on.
-        if saveTranscript, !UserDefaults.standard.bool(forKey: "recordingNoticeShown") {
+        if recorder.saveTranscript, !UserDefaults.standard.bool(forKey: "recordingNoticeShown") {
             UserDefaults.standard.set(true, forKey: "recordingNoticeShown")
             let a = NSAlert()
             a.messageText = String(localized: "Transcripts are saved to this Mac")
@@ -1393,7 +1360,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         if state.isActive {
             Task { @MainActor in
-                if saveTranscript { await beginRecording() } else { await endRecording() }
+                if recorder.saveTranscript { await beginRecording() } else { await recorder.endRecording() }
                 rebuildMenu()
             }
         } else {
@@ -1410,53 +1377,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func copyWholeSession() {
-        guard !sessionLines.isEmpty else { return }
-        Clipboard.copy(Export.txt(sessionLines))
-        setStatus("Session copied (\(sessionLines.count) lines)")
+        let lines = recorder.lines
+        guard !lines.isEmpty else { return }
+        Clipboard.copy(Export.txt(lines))
+        setStatus("Session copied (\(lines.count) lines)")
     }
 
     /// Save the current live session directly into the transcript library. This
     /// is intentionally independent of the opt-in persistent recorder.
-    private var savingSubtitles = false
     private func saveSubtitlesTranscript() async -> SessionRef? {
-        guard !savingSubtitles else { return nil }
-        savingSubtitles = true
-        defer { savingSubtitles = false }
+        guard !recorder.isSavingCopy else { return nil }
         overlay.showTranscriptSaveStatus(String(localized: "Saving transcript…"))
-        // Freeze the tapped session and library before waiting for translations.
-        var segments = sessionLines
-        let library = TranscriptStore.sessionsDir
-        let translations = captionTranslationTasks
-        let targets = captionTranslationTargets
-        let target = translateTo
-        let startedAt = subtitleSessionStartedAt ?? Date()
-        for index in segments.indices {
-            if let task = translations[segments[index].i], let text = await task.value {
-                segments[index].tr = text
-                segments[index].trLoc = targets[segments[index].i]
-            }
-        }
-        guard !segments.isEmpty else {
+        // The recorder freezes the tapped session and library before waiting
+        // for translations.
+        switch await recorder.saveCopy(translations: captionTranslationTasks,
+                                       targets: captionTranslationTargets,
+                                       translateTo: translateTo,
+                                       detectedLanguage: detectedLanguage) {
+        case .busy:
+            return nil
+        case .empty:
             setStatus("That transcript has no lines.")
             overlay.showTranscriptSaveStatus(String(localized: "That transcript has no lines."))
             return nil
-        }
-        let savedSegments = segments
-        let locale = detectedLanguage ?? TranscriptStore.sessionLocale(of: segments)
-        let work = Task.detached(priority: .userInitiated) {
-            Result { try TranscriptStore.saveSession(savedSegments, locale: locale,
-                                                      translateTo: target,
-                                                      startedAt: startedAt, in: library) }
-        }
-        switch await work.value {
-        case .success(let session):
+        case .saved(let session):
             SessionCatalog.invalidate()
             setStatus("Transcript saved to library")
             overlay.showTranscriptSaveStatus(String(localized: "Saved to Transcripts")) {
                 SettingsWindowController.openTranscript(session)
             }
             return session
-        case .failure(let error):
+        case .failed(let error):
             NSLog("Syllivra transcript library save failed: \(error.localizedDescription)")
             setStatus("Could not save transcript")
             overlay.showTranscriptSaveStatus(String(localized: "Could not save transcript"))
@@ -1465,58 +1416,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func beginRecording() async {
-        recordingGeneration += 1
-        let generation = recordingGeneration
         // Unknown until speech is heard; the store adopts the first line's.
-        let locale = detectedLanguage ?? TranscriptStore.unknownLocale
-        let target = translateTo
-        let task = Task { @MainActor [previous = transcriptWriteChain] in
-            await previous?.value
-            do {
-                try await TranscriptStore.shared.begin(locale: locale, translateTo: target)
-                guard self.recordingGeneration == generation else { return }
-                SessionCatalog.invalidate()
-                recordingSince = Date()
-                recordedLines = 0
-                overlay.isRecording = true
-                updateStatusItemIcon()
-            } catch {
-                NSLog("Syllivra recording failed to start: \(error.localizedDescription)")
-                setStatus("Could not start recording")
-            }
-        }
-        transcriptWriteChain = task
-        await task.value
-    }
-
-    private func endRecording() async {
-        recordingGeneration += 1
-        let generation = recordingGeneration
-        recordingSince = nil // Close admission while accepted writes drain.
-        let task = Task { @MainActor [previous = transcriptWriteChain] in
-            await previous?.value
-            try? await TranscriptStore.shared.end()
-            guard self.recordingGeneration == generation else { return }
-            SessionCatalog.invalidate()
-            recordingSince = nil
-            overlay.isRecording = false
-            updateStatusItemIcon()
-        }
-        transcriptWriteChain = task
-        await task.value
-    }
-
-    @MainActor
-    private func transcriptRecordingFailed(_ error: Error) {
-        NSLog("Syllivra transcript write failed: \(error.localizedDescription)")
-        saveTranscript = false
-        UserDefaults.standard.set(false, forKey: "saveTranscript")
-        recordingSince = nil
-        recordedLines = 0
-        overlay.isRecording = false
-        SessionCatalog.invalidate()
-        updateStatusItemIcon()
-        setStatus("Transcript recording stopped")
+        await recorder.beginRecording(locale: detectedLanguage ?? TranscriptStore.unknownLocale,
+                                      translateTo: translateTo)
     }
 
     /// The menu-bar icon fills in while a transcript is being written, so the
@@ -1633,7 +1535,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var recentFlashTask: Task<Void, Never>?
     private func showRecentCaptions() {
         guard state == .running else { return }
-        let recent = sessionLines.suffix(3).enumerated().map { index, segment in
+        let recent = recorder.lines.suffix(3).enumerated().map { index, segment in
             CaptionHistoryEntry(sentenceID: -1_000_000 - index,
                                  original: segment.text,
                                  translation: segment.tr,
@@ -1812,15 +1714,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         clearCaptionInstant = nil
         overlay.reservesTranslationRow =
             translateTo != nil && CaptionStyle.current.showTranslation
-        sessionLines.removeAll()
+        recorder.startSession()
         captionSpeakerTimeline = CaptionSpeakerTimeline()
         captionSentenceIDs.removeAll()
-        captionRecordedSegments.removeAll()
         captionTranslationTasks.values.forEach { $0.cancel() }
         captionTranslationTasks.removeAll()
         captionTranslationTargets.removeAll()
         captionTranslationCache.removeAll(keepingCapacity: true)
-        subtitleSessionStartedAt = Date()
         pendingTranslations = 0
         shownTranslationID = nil
         displayLifecycle = CaptionDisplayLifecycle()
@@ -1831,7 +1731,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         recentFlashTask?.cancel()
         recentFlashTask = nil
         sessionGeneration += 1
-        transcriptWriteChain = nil
         sentence.reset()
         detector.reset()
         detectedLanguage = nil
@@ -1948,7 +1847,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     Task { @MainActor in self?.scheduleSpeechGapCommit(range) }
                 }
 
-                if saveTranscript { await beginRecording() }
+                if recorder.saveTranscript { await beginRecording() }
                 // Stop may have arrived while capture or recording was starting.
                 try Task.checkCancellation()
                 state = .running
@@ -2150,12 +2049,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         closeSentence()
         let translations = Array(captionTranslationTasks.values)
         for translation in translations { _ = await translation.value }
-        await transcriptWriteChain?.value
-        // Final translations patch independently of the original append chain.
-        while pendingTranscriptWrites > 0 {
-            await Task.yield()
-        }
-        await endRecording()
+        await recorder.finishPendingWrites()
+        await recorder.endRecording()
         MemoryPolicy.releaseCaches()
         NSLog("Syllivra memory: session released — \(MemoryPolicy.describeFootprint())")
     }
@@ -2226,7 +2121,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func recordCaptionTimings(_ chunk: TranscriptChunk) {
-        if let startedAt = subtitleSessionStartedAt {
+        if let startedAt = recorder.sessionStartedAt {
             let elapsed = captionCaptureStartedAt.map { elapsedSeconds(since: $0) }
                 ?? Date().timeIntervalSince(startedAt)
             if !captionFirstTextLogged {
@@ -2485,7 +2380,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // two in-flight lines routinely finish out of order; claiming the index
         // on completion wrote sentence B before sentence A, and every SRT
         // export of that session was permanently mis-ordered.
-        let idx = sessionLines.count
+        let idx = recorder.lines.count
         let generation = sessionGeneration
 
         // Frozen here, not re-read after the awaits below. The translate task
@@ -2513,7 +2408,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // A turn break when ≥2 s of audio-clock silence sits between this
         // sentence and the last — measured on the segments' own timestamps,
         // so it needs no extra state and no acoustic guesswork.
-        let turn = idx > 0 && chunk.start - sessionLines[idx - 1].t1 >= 2.0
+        let turn = idx > 0 && chunk.start - recorder.lines[idx - 1].t1 >= 2.0
 
         // `trLoc` is nil here on purpose. It is a record of OUTCOME, not of
         // intent, so only the site that assigns `tr` may assign it — otherwise
@@ -2526,7 +2421,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                                                    target: target ?? "",
                                                    engine: translationEngine)
         let cachedTranslation = translating ? captionTranslationCache[translationKey] : nil
-        sessionLines.append(Segment(i: idx, t0: chunk.start, t1: chunk.end,
+        recorder.appendLine(Segment(i: idx, t0: chunk.start, t1: chunk.end,
                                     text: text, loc: srcCode,
                                     tr: nil, trLoc: nil,
                                     words: chunk.words.isEmpty ? nil : chunk.words,
@@ -2592,11 +2487,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 NSLog("Syllivra translated engine=%@ chars=%d target=%@",
                       translationRuntime.engine?.rawValue ?? "unknown", out.count, target)
             }
-            if idx < self.sessionLines.count {
-                self.sessionLines[idx].tr = out
-                // Assigned beside `tr`, never before it.
-                self.sessionLines[idx].trLoc = target
-            }
+            self.recorder.patchTranslation(out, target: target, at: idx)
+
             // Patch every retained row; cleared and evicted rows stay absent.
             if !self.displayLifecycle.isCleared(sentenceID) {
                 let behind = self.displayLifecycle.sentenceID - sentenceID
@@ -2612,48 +2504,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             captionTranslationTargets[idx] = target
         }
 
-        // Persist original speech in order without waiting for native translation.
-        // A separate append-only patch carries the translation by session/row.
-        pendingTranscriptWrites += 1
-        let recordSource = recordingSince != nil
-        let recordingLocale = srcCode
-        let recording = Task { @MainActor [previous = transcriptWriteChain] () -> TranscriptStore.RecordedSegment? in
-            defer { self.pendingTranscriptWrites -= 1 }
-            await previous?.value
-            if recordSource {
-                do {
-                    let recorded = try await TranscriptStore.shared.append(
-                        chunk, locale: recordingLocale,
-                        translation: nil, translateTo: nil,
-                        turn: turn)
-                    if recorded != nil { self.recordedLines += 1 }
-                    if let recorded, self.sessionGeneration == generation {
-                        self.captionRecordedSegments[idx] = recorded
-                        let line = self.sessionLines[idx]
-                        if line.speaker != nil || line.overlappingSpeech == true {
-                            self.recordSpeaker(.init(speaker: line.speaker, overlapping: line.overlappingSpeech == true), to: recorded)
-                        }
-                    }
-                    return recorded
-                } catch {
-                    self.transcriptRecordingFailed(error)
-                }
-            }
-            return nil
-        }
-        transcriptWriteChain = Task { _ = await recording.value }
-        if translating {
-            pendingTranscriptWrites += 1
-            Task { @MainActor in
-                defer { self.pendingTranscriptWrites -= 1 }
-                guard let recorded = await recording.value,
-                      let out = await translation.value, let target else { return }
-                do {
-                    try await TranscriptStore.shared.appendTranslation(out, to: recorded, target: target)
-                } catch {
-                    Diagnostics.recordFailure(operation: "transcript.translation", reason: DiagnosticsRedactor.redact(error.localizedDescription))
-                }
-            }
-        }
+        // Persist original speech in order, behind every line claimed before
+        // it. Synchronous: the recorder freezes everything the write needs now.
+        recorder.record(chunk, index: idx, locale: srcCode, turn: turn,
+                        translation: translating ? translation : nil, target: target)
     }
 }
