@@ -98,15 +98,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             Task { @MainActor in _ = await self?.captions.saveSubtitlesTranscript() }
         }
         overlay.onClear = { [weak self] in self?.captions.clearCaption() }
-        NotificationCenter.default.addObserver(
-            self, selector: #selector(saveTranscriptChangedExternally(_:)),
-            name: .syllivraSaveTranscriptChanged, object: nil)
-        // The gap threshold decides where sentences break, so a change should
-        // land on the session the user is watching rather than the next one.
-        NotificationCenter.default.addObserver(
-            forName: .syllivraSpeechGapChanged, object: nil, queue: .main) { [weak self] _ in
-                Task { @MainActor [weak self] in self?.captions.applySpeechGapSettings() }
-            }
         rebuildMenu()
 
         // Settings, setup and re-translation reach the session through this,
@@ -114,14 +105,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         CaptionSession.shared.attach(captions)
         NSLog("Syllivra launch: screenCapture=\(CGPreflightScreenCaptureAccess())")
 
-        NotificationCenter.default.addObserver(forName: .syllivraResetBubble, object: nil,
-                                               queue: .main) { [weak self] _ in
-            Task { @MainActor [weak self] in self?.overlay.resetPosition() }
-        }
-        NotificationCenter.default.addObserver(forName: .syllivraMicSettingChanged, object: nil,
-                                               queue: .main) { [weak self] _ in
-            Task { @MainActor [weak self] in await self?.captions.applyMicSetting() }
-        }
 
         HotKeyCenter.shared.register(.toggleCaptions) { [weak self] in
             self?.toggle()
@@ -153,28 +136,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
         }
 
-        NotificationCenter.default.addObserver(forName: .syllivraEngineChanged, object: nil,
-                                               queue: .main) { [weak self] note in
-            guard let raw = note.userInfo?["engine"] as? String,
-                  let parsed = ASREngine(rawValue: raw),
-                  let e = ASREngine.visibleSelection(parsed) else { return }
-            // Delivered on .main, but the closure itself is nonisolated. Hop
-            // explicitly instead of assuming the dispatch queue is the actor.
-            Task { @MainActor [weak self] in self?.captions.engineChanged(to: e) }
-        }
-
-        // Settings → Captions now offers a Start/Stop control, because that pane
-        // configures captioning but had no way to begin it. Routed to the same
-        // `toggle()` the hot key and the menu bar item use, so there is still one
-        // way in rather than three that can disagree.
-        NotificationCenter.default.addObserver(forName: .syllivraToggleCaptions, object: nil,
-                                               queue: .main) { [weak self] _ in
-            Task { @MainActor [weak self] in self?.toggle() }
-        }
-        NotificationCenter.default.addObserver(forName: .syllivraCaptionTranslationTimingChanged, object: nil,
-                                               queue: .main) { [weak self] _ in
-            Task { @MainActor [weak self] in self?.captions.translationTimingChanged() }
-        }
 
         // Nemotron is one multilingual model that identifies the language from
         // audio, so there is no locale to choose and nothing to query. This used
@@ -457,44 +418,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     // MARK: - Actions
 
-    @objc private func saveTranscriptChangedExternally(_ note: Notification) {
-        guard let on = note.userInfo?["on"] as? Bool, on != captions.recorder.saveTranscript else { return }
-        applySaveTranscript(on)
-    }
-
-    /// The single place recording is turned on or off, wherever the request
-    /// came from.
-    private func applySaveTranscript(_ on: Bool) {
-        captions.recorder.setSaveTranscript(on)
-
-        // Say the quiet part once, the first time it is switched on.
-        if captions.recorder.saveTranscript, !UserDefaults.standard.bool(forKey: "recordingNoticeShown") {
-            UserDefaults.standard.set(true, forKey: "recordingNoticeShown")
-            let a = NSAlert()
-            a.messageText = String(localized: "Transcripts are saved to this Mac")
-            a.informativeText = String(localized: """
-                Sessions are written to ~/Library/Application Support/de.aiity.saiity \
-                and never leave the device.
-
-                System audio includes everyone on a call — and with "Include my \
-                microphone" switched on, your own side as well. Recording other \
-                people may require their consent, or be regulated where you are — \
-                it is worth telling them.
-                """)
-            a.addButton(withTitle: String(localized: "OK"))
-            a.alertStyle = .informational
-            a.runModal()
-        }
-
-        if captions.state.isActive {
-            Task { @MainActor in
-                await captions.applyRecordingPreference()
-                rebuildMenu()
-            }
-        } else {
-            rebuildMenu()
-        }
-    }
 
     @objc private func copyCurrentLine() { captions.copyCurrentLine() }
 

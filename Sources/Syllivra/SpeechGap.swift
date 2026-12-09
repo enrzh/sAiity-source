@@ -44,8 +44,3 @@ enum SpeechGap {
     }
 }
 
-extension Notification.Name {
-    /// Posted when either value changes, so a running capture picks it up
-    /// without waiting for the next session.
-    static let syllivraSpeechGapChanged = Notification.Name("syllivraSpeechGapChanged")
-}

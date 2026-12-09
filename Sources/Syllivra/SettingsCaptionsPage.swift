@@ -55,7 +55,7 @@ struct CaptionsView: View {
         Section {
             LabeledContent {
                 Button {
-                    NotificationCenter.default.post(name: .syllivraToggleCaptions, object: nil)
+                    CaptionSession.shared.toggle()
                 } label: {
                     Text(state.isCaptioning ? String(localized: "Stop Captions") : String(localized: "Start Captions"))
                         .frame(minWidth: 110)
@@ -168,7 +168,7 @@ struct CaptionsView: View {
                             NotificationCenter.default.post(name: .syllivraCaptionPreview, object: nil)
                         }
                         Button("Reset Position") {
-                            NotificationCenter.default.post(name: .syllivraResetBubble, object: nil)
+                            CaptionSession.shared.resetBubblePosition()
                         }
                     }
                 }

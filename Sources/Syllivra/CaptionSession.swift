@@ -101,6 +101,39 @@ final class CaptionSession {
     /// re-translating a saved transcript, which runs with no caption session.
     /// MADLAD's Metal runtime is not safe to overlap.
     var translationInferenceGate: TranslationInferenceGate? { pipeline?.translation.inferenceGate }
+
+    /// Start or stop captioning. The Captions pane's primary action reaches
+    /// the same `toggle()` the hot key and the menu bar item use, rather than
+    /// a second code path that could quietly drift from it.
+    func toggle() { pipeline?.toggle() }
+
+    /// The speech engine or its latency tier changed. Recognition restarts
+    /// on the new model if captions were running.
+    func speechEngineChanged(_ engine: ASREngine) {
+        guard let visible = ASREngine.visibleSelection(engine) else { return }
+        pipeline?.engineChanged(to: visible)
+    }
+
+    /// "Include my microphone" changed; a running capture must act on it now.
+    /// Switching it off must release the microphone immediately.
+    func microphoneSettingChanged() {
+        Task { @MainActor [weak self] in await self?.pipeline?.applyMicSetting() }
+    }
+
+    /// The speech-gap setting changed; a running capture picks it up without
+    /// waiting for the next session.
+    func speechGapChanged() { pipeline?.applySpeechGapSettings() }
+
+    /// Live or end-of-sentence translation changed; live previews are
+    /// invalidated immediately.
+    func translationTimingChanged() { pipeline?.translationTimingChanged() }
+
+    /// Recording was switched on or off in Settings. Enabling it raises the
+    /// one-time notice and, if a session is running, starts writing.
+    func setSaveTranscript(_ on: Bool) { pipeline?.setSaveTranscript(on) }
+
+    /// Put the caption bubble back where it starts.
+    func resetBubblePosition() { pipeline?.overlay.resetPosition() }
 }
 
 /// Where the capture session is in its lifecycle.

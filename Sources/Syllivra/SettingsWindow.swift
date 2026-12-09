@@ -4,21 +4,12 @@ import ServiceManagement
 import SwiftUI
 
 extension Notification.Name {
-    static let syllivraSaveTranscriptChanged = Notification.Name("SyllivraSaveTranscriptChanged")
-    static let syllivraEngineChanged = Notification.Name("SyllivraEngineChanged")
+    /// The caption translation target (or translation engine) changed. A
+    /// broadcast: every AppState follows it, and the caption session swaps
+    /// its translator.
     static let syllivraTranslateTargetChanged = Notification.Name("SyllivraTranslateTargetChanged")
-    static let syllivraResetBubble = Notification.Name("SyllivraResetBubble")
-    /// "Include my microphone" changed; a running capture must act on it now.
-    static let syllivraMicSettingChanged = Notification.Name("SyllivraMicSettingChanged")
     static let syllivraSelectSettingsPane = Notification.Name("SyllivraSelectSettingsPane")
     static let syllivraToggleSettingsSidebar = Notification.Name("SyllivraToggleSettingsSidebar")
-    /// Start or stop captioning, from anywhere.
-    ///
-    /// Posted by the Captions pane primary action so it reaches the same
-    /// toggle() the hot key and the menu bar item use, rather than a second
-    /// code path that could quietly drift from the one the hot key drives.
-    static let syllivraToggleCaptions = Notification.Name("syllivraToggleCaptions")
-    static let syllivraCaptionTranslationTimingChanged = Notification.Name("syllivraCaptionTranslationTimingChanged")
 }
 
 // MARK: - Model
@@ -36,15 +27,14 @@ final class AppState {
         transcriptToOpen = session
     }
 
-    /// Routed through AppDelegate rather than written directly: enabling
-    /// recording has to raise the one-time notice and, if a session is already
-    /// running, actually start writing. Two code paths setting this flag meant
-    /// the window silently skipped both.
+    /// Routed through the caption session rather than written directly:
+    /// enabling recording has to raise the one-time notice and, if a session
+    /// is already running, actually start writing. Two code paths setting this
+    /// flag meant the window silently skipped both.
     var saveTranscript = UserDefaults.standard.bool(forKey: "saveTranscript") {
         didSet {
             guard saveTranscript != oldValue else { return }
-            NotificationCenter.default.post(name: .syllivraSaveTranscriptChanged,
-                                            object: nil, userInfo: ["on": saveTranscript])
+            CaptionSession.shared.setSaveTranscript(saveTranscript)
         }
     }
     // Wrappers are ignored by @Observable; the public accessors still report
@@ -74,9 +64,7 @@ final class AppState {
             ASREngine.selected = engine
             enforceSettingsHonesty()
             guard let engine else { return }
-            NotificationCenter.default.post(name: .syllivraEngineChanged, object: nil,
-                                            userInfo: ["engine": engine.rawValue,
-                                                       "chunkMs": nemotronTier])
+            CaptionSession.shared.speechEngineChanged(engine)
         }
     }
 
@@ -88,9 +76,7 @@ final class AppState {
             guard nemotronTier != oldValue else { return }
             NemotronEngine.selectedChunkMs = nemotronTier
             guard let engine else { return }
-            NotificationCenter.default.post(name: .syllivraEngineChanged, object: nil,
-                                            userInfo: ["engine": engine.rawValue,
-                                                       "chunkMs": nemotronTier])
+            CaptionSession.shared.speechEngineChanged(engine)
         }
     }
 
@@ -214,7 +200,7 @@ final class AppState {
         didSet {
             guard translationTiming != oldValue else { return }
             TranslationTiming.current = translationTiming
-            NotificationCenter.default.post(name: .syllivraCaptionTranslationTimingChanged, object: nil)
+            CaptionSession.shared.translationTimingChanged()
         }
     }
 
@@ -243,7 +229,7 @@ final class AppState {
             // Live, not at the next start. Switching this off must release the
             // microphone immediately — leaving the input open after the user
             // said stop is the one thing this app cannot be seen doing.
-            NotificationCenter.default.post(name: .syllivraMicSettingChanged, object: nil)
+            CaptionSession.shared.microphoneSettingChanged()
         }
     }
 
@@ -254,20 +240,20 @@ final class AppState {
     var runningApps: [RunningApp] = []
 
     /// Whether a pause in speech ends a sentence, and how long a pause has to
-    /// be. Mirrored here so the controls are bindings; the notification is what
-    /// makes a running capture pick the change up.
+    /// be. Mirrored here so the controls are bindings; telling the caption
+    /// session is what makes a running capture pick the change up.
     var speechGapEnabled = SpeechGap.enabled {
         didSet {
             guard speechGapEnabled != oldValue else { return }
             SpeechGap.enabled = speechGapEnabled
-            NotificationCenter.default.post(name: .syllivraSpeechGapChanged, object: nil)
+            CaptionSession.shared.speechGapChanged()
         }
     }
     var speechGapHoldMs = Double(SpeechGap.holdMs) {
         didSet {
             guard Int(speechGapHoldMs) != SpeechGap.holdMs else { return }
             SpeechGap.holdMs = Int(speechGapHoldMs)
-            NotificationCenter.default.post(name: .syllivraSpeechGapChanged, object: nil)
+            CaptionSession.shared.speechGapChanged()
         }
     }
 

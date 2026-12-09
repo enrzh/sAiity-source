@@ -356,8 +356,43 @@ final class CaptionPipeline {
                             sentenceID: displayLifecycle.sentenceID)
     }
 
+    /// The single place recording is turned on or off, wherever the request
+    /// came from.
+    func setSaveTranscript(_ on: Bool) {
+        guard on != recorder.saveTranscript else { return }
+        recorder.setSaveTranscript(on)
+
+        // Say the quiet part once, the first time it is switched on.
+        if recorder.saveTranscript, !UserDefaults.standard.bool(forKey: "recordingNoticeShown") {
+            UserDefaults.standard.set(true, forKey: "recordingNoticeShown")
+            let a = NSAlert()
+            a.messageText = String(localized: "Transcripts are saved to this Mac")
+            a.informativeText = String(localized: """
+                Sessions are written to ~/Library/Application Support/de.aiity.saiity \
+                and never leave the device.
+
+                System audio includes everyone on a call — and with "Include my \
+                microphone" switched on, your own side as well. Recording other \
+                people may require their consent, or be regulated where you are — \
+                it is worth telling them.
+                """)
+            a.addButton(withTitle: String(localized: "OK"))
+            a.alertStyle = .informational
+            a.runModal()
+        }
+
+        if state.isActive {
+            Task { @MainActor in
+                await self.applyRecordingPreference()
+                onMenuRebuild()
+            }
+        } else {
+            onMenuRebuild()
+        }
+    }
+
     /// Recording was switched on or off while a session runs.
-    func applyRecordingPreference() async {
+    private func applyRecordingPreference() async {
         if recorder.saveTranscript { await beginRecording() } else { await recorder.endRecording() }
     }
 
