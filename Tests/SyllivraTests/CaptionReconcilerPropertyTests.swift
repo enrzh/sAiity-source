@@ -205,14 +205,14 @@ struct CaptionReconcilerPropertyTests {
         var parts: [String] = []
         for final in replay.finals {
             parts.append(final)
-            let line = AppDelegate.joinClauses(parts)
-            let ended = line.last.map(AppDelegate.sentenceTerminatorsForTests.contains) ?? false
-            if ended || line.count >= AppDelegate.maxSentenceCharsForTests {
+            let line = SentenceAssembler.joinClauses(parts)
+            let ended = line.last.map(SentenceAssembler.sentenceTerminators.contains) ?? false
+            if ended || line.count >= SentenceAssembler.maxSentenceChars {
                 sentences.append(line)
                 parts.removeAll()
             }
         }
-        if !parts.isEmpty { sentences.append(AppDelegate.joinClauses(parts)) }
+        if !parts.isEmpty { sentences.append(SentenceAssembler.joinClauses(parts)) }
         try require(CaptionGen.stripped(sentences.joined()) == CaptionGen.stripped(full),
                     "assembled \(sentences) != \(full)")
     }

@@ -421,13 +421,13 @@ struct SentenceAssemblyTests {
     @Test("Clauses are joined into one readable line")
     func joinsWithSpaces() {
         let parts = ["Untertitel für alles,", "was der", "Mac abspielt."]
-        #expect(AppDelegate.joinClauses(parts) == "Untertitel für alles, was der Mac abspielt.")
+        #expect(SentenceAssembler.joinClauses(parts) == "Untertitel für alles, was der Mac abspielt.")
     }
 
     @Test("A single clause is unchanged")
     func singleClause() {
-        #expect(AppDelegate.joinClauses(["Hello."]) == "Hello.")
-        #expect(AppDelegate.joinClauses([]) == "")
+        #expect(SentenceAssembler.joinClauses(["Hello."]) == "Hello.")
+        #expect(SentenceAssembler.joinClauses([]) == "")
     }
 
     /// Chinese, Japanese and Thai are written without spaces between words.
@@ -435,31 +435,31 @@ struct SentenceAssemblyTests {
     /// translator two tokens where the language has one.
     @Test("Spaceless scripts are joined without spaces")
     func spacelessScripts() {
-        #expect(AppDelegate.joinClauses(["这是一个", "测试。"]) == "这是一个测试。")
-        #expect(AppDelegate.joinClauses(["これは", "テストです。"]) == "これはテストです。")
+        #expect(SentenceAssembler.joinClauses(["这是一个", "测试。"]) == "这是一个测试。")
+        #expect(SentenceAssembler.joinClauses(["これは", "テストです。"]) == "これはテストです。")
         // A boundary between a spaceless script and Latin gets one readable
         // separator; only two spaceless-script runs stay tight.
-        #expect(AppDelegate.joinClauses(["这是", "Mac"]) == "这是 Mac")
+        #expect(SentenceAssembler.joinClauses(["这是", "Mac"]) == "这是 Mac")
     }
 
     /// Korean uses Hangul but writes with spaces, so it must not be lumped in
     /// with the scripts that do not.
     @Test("Korean keeps its spaces")
     func koreanIsSpaced() {
-        #expect(AppDelegate.joinClauses(["안녕하세요", "반갑습니다."]) == "안녕하세요 반갑습니다.")
+        #expect(SentenceAssembler.joinClauses(["안녕하세요", "반갑습니다."]) == "안녕하세요 반갑습니다.")
     }
 
     @Test("Every terminator that ends a sentence is recognised")
     func terminators() {
         for end in [".", "!", "?", "…", "。", "！", "？"] {
             let last = Character(end)
-            #expect(AppDelegate.sentenceTerminatorsForTests.contains(last),
+            #expect(SentenceAssembler.sentenceTerminators.contains(last),
                     "\(end) should close a sentence")
         }
         // A comma must NOT close one — it is exactly where the engine breaks a
         // clause, and closing there is the bug this whole file is about.
         for mid in [",", "、", "，", ";", ":"] {
-            #expect(!AppDelegate.sentenceTerminatorsForTests.contains(Character(mid)),
+            #expect(!SentenceAssembler.sentenceTerminators.contains(Character(mid)),
                     "\(mid) is a clause break, not a sentence end")
         }
     }
@@ -468,9 +468,9 @@ struct SentenceAssemblyTests {
     /// accumulate for the whole session and never be translated at all.
     @Test("The length cap is large enough for a real sentence and small enough to bound")
     func lengthCap() {
-        #expect(AppDelegate.maxSentenceCharsForTests >= 180,
+        #expect(SentenceAssembler.maxSentenceChars >= 180,
                 "a long spoken sentence must fit without being chopped")
-        #expect(AppDelegate.maxSentenceCharsForTests <= 400,
+        #expect(SentenceAssembler.maxSentenceChars <= 400,
                 "past this the bubble cannot show it anyway")
 
         // The cap is a capacity bound — what the four-line bubble can show — and
@@ -485,10 +485,10 @@ struct SentenceAssemblyTests {
         // half to do it. The export spends *time* instead — several cues in
         // sequence — which the one-row live bubble cannot do without deferring
         // the paint behind the display advance.
-        let readingSeconds = Double(AppDelegate.maxSentenceCharsForTests) / 14.0
+        let readingSeconds = Double(SentenceAssembler.maxSentenceChars) / 14.0
         #expect(readingSeconds > 10,
                 "if this ever drops below ~10s the cap and the export budget should be unified")
-        #expect(Export.cueCharacterBudget < AppDelegate.maxSentenceCharsForTests,
+        #expect(Export.cueCharacterBudget < SentenceAssembler.maxSentenceChars,
                 "the export splits a caption the live bubble shows whole")
     }
 }

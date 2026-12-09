@@ -46,7 +46,7 @@ import Testing
             .init(start: 0, end: 0.5, text: "Please call Ube "),
             .init(start: 0.5, end: 1, text: "Eats today.")
         ])
-        #expect(AppDelegate.joinClauses(app.pendingSentenceForTests) == "Please call Uber Eats today.")
+        #expect(SentenceAssembler.joinClauses(app.pendingSentenceForTests) == "Please call Uber Eats today.")
         app.closeSentenceForTests()
         let saved = try #require(app.sessionLinesForTests.first)
         #expect(saved.text == "Please call Uber Eats today.")

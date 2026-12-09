@@ -35,8 +35,8 @@ struct CaptionDefectRegressionPropertyTests {
     @MainActor
     @Test("I09 sentence assembly keeps repeated words across clause boundaries")
     func i09JoinClauses() {
-        #expect(AppDelegate.joinClauses(["we need to go", "good news."]) == "we need to go good news.")
-        #expect(AppDelegate.joinClauses(["hello world", "world again"]) == "hello world world again")
+        #expect(SentenceAssembler.joinClauses(["we need to go", "good news."]) == "we need to go good news.")
+        #expect(SentenceAssembler.joinClauses(["hello world", "world again"]) == "hello world world again")
     }
 
     // Snapshot: final "A one.", volatile "B two. C".

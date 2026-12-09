@@ -131,13 +131,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var captionStatusForTests: String { statusLine }
     /// The sentence still being assembled, as the recogniser sees it. Empty once
     /// it has closed.
-    var pendingSentenceForTests: [String] { sentenceParts }
+    var pendingSentenceForTests: [String] { sentence.parts }
     /// Seed that partial sentence the way a real chunk does.
     func openSentenceForTests(_ parts: [String], words: [TimedWord] = []) {
-        sentenceParts = parts
-        sentenceWords = words
-        sentenceStart = 0
-        sentenceEnd = Double(parts.count) * 0.5
+        sentence.seedForTests(parts, words: words)
     }
     /// Close it, exactly as punctuation or teardown would.
     func closeSentenceForTests() { closeSentence() }
@@ -354,7 +351,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             defer {
                 if let self, self.translationRuntime.generation == generation {
                     self.translationRuntime.swap = nil
-                    self.kickLiveTranslation(of: Self.joinClauses(self.sentenceParts + [self.lastVolatileText]),
+                    self.kickLiveTranslation(of: self.sentence.liveText,
                                              sentenceID: self.displayLifecycle.sentenceID)
                 }
             }
@@ -790,20 +787,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var recordingSince: Date?
     private var recordedLines = 0
     private var subtitleSessionStartedAt: Date?
-    /// Untruncated, unlike the overlay label — never copy from the view.
-    private var lastFinalText = ""
-    private var lastVolatileText = ""
-
-    // MARK: - Sentence assembly
-    //
-    // The recogniser commits a clause every few seconds, because waiting for
-    // punctuation means continuous speech produces no captions at all. Those
-    // clauses are the right unit for the engine and the wrong unit for a
-    // viewer: shown one at a time they replace each other, so a sentence
-    // arrives as a series of two-word flashes and the translation of each is
-    // made without the rest. These hold the clauses until they form something
-    // worth reading.
-    private var sentenceParts: [String] = []
+    /// Clauses assembled into the sentence on screen. See `SentenceAssembler`.
+    private var sentence = SentenceAssembler()
     /// Which sentence the translation on screen belongs to, so a stale one can
     /// be dimmed rather than cleared, and cleared only once it is two sentences
     /// behind. Nil when the row is empty.
@@ -840,9 +825,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             self.overlay.showTranslation(text, forSentenceID: request.sentenceID)
             self.shownTranslationID = request.sentenceID
         })
-    private var sentenceWords: [TimedWord] = []
-    private var sentenceStart: Double = 0
-    private var sentenceEnd: Double = 0
 
     /// Identifies the sentence whose original is on screen right now.
     ///
@@ -855,48 +837,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// shown while its own original is still displayed.
     private var displayLifecycle = CaptionDisplayLifecycle()
 
-    /// Also the display cap: past this a sentence is closed rather than left to
-    /// grow past what the bubble can show.
-    ///
-    /// This is a *capacity* bound, not a readability target, and the two pull
-    /// against each other. The bubble wraps to four lines, so roughly 220
-    /// characters is what it can show at all. But at the app's unhurried rate of
-    /// 14 characters per second that is close to sixteen seconds of reading,
-    /// delivered over the three or so seconds the sentence took to say — around
-    /// 63 characters per second on screen. The exported subtitle file splits the
-    /// same sentence into readable cues, so the live bubble is the unreadable one.
-    ///
-    /// Lowering this to the export's 84-character cue budget does make each
-    /// caption readable, and costs nothing to implement — but it chops a long
-    /// spoken sentence in half to achieve it, which is a worse outcome than a
-    /// brief one when the sentence is a single thought. The export solves this
-    /// properly by spending *time* rather than *text*: several cues in sequence.
-    /// The live bubble shows one row, so doing that needs the paint deferred
-    /// behind a one-sentence queue — the display advance and the paint are
-    /// coupled, since the advance runs before the new sentence is drawn.
-    /// That is a deliberate lag trade and belongs to whoever ships it, not to a
-    /// constant.
-    private static let maxSentenceChars = 220
-    private static let sentenceTerminators: Set<Character> = [".", "!", "?", "…", "。", "！", "？"]
-    /// Punctuation that says the speaker is mid-thought, so a pause after it is
-    /// a breath rather than a full stop.
-    private static let clauseContinuations: Set<Character> = [",", "、", "，", ";", "；", ":", "：", "-", "–"]
-
-    #if SYLLIVRA_TEST_HOOKS
-    static var sentenceTerminatorsForTests: Set<Character> { sentenceTerminators }
-    static var maxSentenceCharsForTests: Int { maxSentenceChars }
-    #endif
-
-    /// Joins clauses the way the script writes them. Chinese, Japanese and Thai
-    /// run on without spaces, and inserting one produces text a native reader
-    /// sees as broken — and a translator sees as two words.
-    static func joinClauses(_ parts: [String]) -> String {
-        CaptionVocabulary.preservingSpelling(in: CaptionTextMerger.join(parts))
-    }
-
-    private static func trimmedForDisplay(_ parts: [String]) -> String {
-        String(joinClauses(parts).suffix(maxSentenceChars))
-    }
     private var sessionLines: [Segment] = []
     /// Bumped by start(), so an async result from the previous session cannot
     /// patch a line of this one that happens to share an index.
@@ -1085,7 +1025,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 self.liveTranslation.invalidate()
-                self.kickLiveTranslation(of: Self.joinClauses(self.sentenceParts + [self.lastVolatileText]),
+                self.kickLiveTranslation(of: self.sentence.liveText,
                                          sentenceID: self.displayLifecycle.sentenceID)
             }
         }
@@ -1462,7 +1402,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func copyCurrentLine() {
-        let line = lastFinalText.isEmpty ? CaptionVocabulary.preservingSpelling(in: lastVolatileText) : lastFinalText
+        let line = sentence.lastFinalText.isEmpty
+            ? CaptionVocabulary.preservingSpelling(in: sentence.lastVolatileText) : sentence.lastFinalText
         guard !line.isEmpty else { return }
         Clipboard.copy(line)
         setStatus("Line copied")
@@ -1710,9 +1651,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             // its "listening…" line.
             guard let self, !Task.isCancelled, self.state == .running,
                   self.sessionGeneration == generation else { return }
-            var parts = self.sentenceParts
-            if !self.lastVolatileText.isEmpty { parts.append(self.lastVolatileText) }
-            let live = Self.trimmedForDisplay(parts)
+            var parts = self.sentence.parts
+            if !self.sentence.lastVolatileText.isEmpty { parts.append(self.sentence.lastVolatileText) }
+            let live = SentenceAssembler.trimmedForDisplay(parts)
             // Falling back to lastFinalText is what keeps the display contract:
             // between a closed sentence and the next one's first volatile,
             // BOTH sentenceParts and lastVolatileText are empty, and showing
@@ -1720,11 +1661,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             // to stay on screen until its successor replaces it.
             self.overlay.clearHistory()
             if live.isEmpty {
-                guard !self.lastFinalText.isEmpty else { return }
-                self.overlay.show(text: self.lastFinalText, isFinal: true,
+                guard !self.sentence.lastFinalText.isEmpty else { return }
+                self.overlay.show(text: self.sentence.lastFinalText, isFinal: true,
                                  sentenceID: self.displayLifecycle.sentenceID)
             } else {
-                self.overlay.show(text: live, isFinal: self.lastVolatileText.isEmpty,
+                self.overlay.show(text: live, isFinal: self.sentence.lastVolatileText.isEmpty,
                                  sentenceID: self.displayLifecycle.sentenceID)
             }
         }
@@ -1743,11 +1684,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // Commit the current display state before hiding it. Volatile text is
         // cumulative, so it belongs after the settled parts and must not be
         // redisplayed by the next ASR revision.
-        if !lastVolatileText.isEmpty {
-            sentenceParts.append(lastVolatileText)
-            lastVolatileText = ""
-        }
-        if !sentenceParts.isEmpty {
+        sentence.commitVolatile()
+        if !sentence.isEmpty {
             closeSentence()
         }
         displayLifecycle.clearCurrentSentence()
@@ -1894,10 +1832,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         recentFlashTask = nil
         sessionGeneration += 1
         transcriptWriteChain = nil
-        lastFinalText = ""
-        lastVolatileText = ""
-        sentenceParts.removeAll()
-        sentenceWords.removeAll()
+        sentence.reset()
         detector.reset()
         detectedLanguage = nil
         setStatus("Starting…")
@@ -2036,7 +1971,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 }
                 NSLog("Syllivra engine: started; preparing translator")
                 await prepareTranslatorIfNeeded()
-                kickLiveTranslation(of: Self.joinClauses(sentenceParts + [lastVolatileText]),
+                kickLiveTranslation(of: sentence.liveText,
                                     sentenceID: displayLifecycle.sentenceID)
                 // Translator preparation may finish after the first caption.
                 // Never paint the listening placeholder over that caption.
@@ -2121,8 +2056,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // Punctuation is the ASR endpoint. A pause after a comma or colon is
         // only acoustic evidence, so keep the thought open and wait for either
         // punctuation, another confirmed gap, or the length cap.
-        if let last = lastFinalText.last,
-           Self.clauseContinuations.contains(last) {
+        if sentence.endsMidClause {
             return
         }
         closeSentence()
@@ -2341,16 +2275,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             // Still being revised: show it after the part of the sentence that
             // has already settled, so the line reads forward instead of being
             // replaced by its own tail.
-            lastVolatileText = text
+            sentence.reviseVolatile(text)
             if !suppressed {
                 if let clearedAt = clearCaptionInstant {
                     Diagnostics.recordTiming(operation: "captions.clear-to-visible",
                                              seconds: elapsedSeconds(since: clearedAt))
                     clearCaptionInstant = nil
                 }
-                overlay.show(text: Self.trimmedForDisplay(sentenceParts + [text]),
+                overlay.show(text: sentence.displayText(volatile: text),
                              isFinal: false, sentenceID: displayLifecycle.sentenceID)
-                kickLiveTranslation(of: Self.trimmedForDisplay(sentenceParts + [text]),
+                kickLiveTranslation(of: sentence.displayText(volatile: text),
                                     sentenceID: displayLifecycle.sentenceID)
             }
             return
@@ -2363,19 +2297,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // to a translator it comes back as "Mac plays." Assembling them here is
         // what puts a whole thought on screen and gives the translator a whole
         // thought to work with.
-        if sentenceParts.isEmpty { sentenceStart = chunk.start }
-        sentenceEnd = chunk.end
-        sentenceParts.append(text)
-        sentenceWords.append(contentsOf: chunk.words)
-        lastVolatileText = ""
-        lastFinalText = Self.joinClauses(sentenceParts)
+        sentence.appendFinal(text, chunk: chunk)
         if !suppressed {
             if let clearedAt = clearCaptionInstant {
                 Diagnostics.recordTiming(operation: "captions.clear-to-visible",
                                          seconds: elapsedSeconds(since: clearedAt))
                 clearCaptionInstant = nil
             }
-            overlay.show(text: Self.trimmedForDisplay(sentenceParts), isFinal: true,
+            overlay.show(text: sentence.displayText, isFinal: true,
                          sentenceID: displayLifecycle.sentenceID)
         }
 
@@ -2383,13 +2312,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // awkward break. Speech that carries no punctuation at all — most of
         // what the multilingual model emits — is closed by the pause instead,
         // from commitAtSpeechGap().
-        let ended = lastFinalText.last.map(Self.sentenceTerminators.contains) ?? false
-        if ended || lastFinalText.count >= Self.maxSentenceChars {
+        if sentence.shouldClose {
             closeSentence()
         } else if TranslationTiming.current == .live {
             // The sentence is still open; in live mode, translate what exists
             // of it so far. The close will produce the authoritative version.
-            kickLiveTranslation(of: lastFinalText,
+            kickLiveTranslation(of: sentence.lastFinalText,
                                 sentenceID: displayLifecycle.sentenceID)
         }
     }
@@ -2398,7 +2326,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// one place is important because punctuation and the pause boundary both
     /// close rows through the same lifecycle.
     private func advanceToNextSentenceIfNeeded() {
-        guard displayLifecycle.sentenceClosed, sentenceParts.isEmpty,
+        guard displayLifecycle.sentenceClosed, sentence.isEmpty,
               displayLifecycle.advanceIfNeeded() else { return }
         if let shown = shownTranslationID,
            displayLifecycle.sentenceID - shown >= 2 {
@@ -2461,20 +2389,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// transcript all work on the whole thing rather than on a clause of it.
     @MainActor
     private func closeSentence() {
-        guard !sentenceParts.isEmpty else { return }
-        let text = Self.joinClauses(sentenceParts)
-        // Correct the assembled raw sentence once, including phrases across
-        // ASR chunks. Changed text cannot use the recognizer's original words
-        // for export; existing span interpolation supplies its cue timings.
-        let words = text == CaptionTextMerger.join(sentenceParts) ? sentenceWords : []
-        let chunk = TranscriptChunk(text: text, isFinal: true,
-                                    start: sentenceStart, end: sentenceEnd,
-                                    words: words)
-        sentenceParts.removeAll()
-        sentenceWords.removeAll()
+        guard let (text, chunk) = sentence.close() else { return }
         // Its original stays on screen until the next sentence starts rendering.
         displayLifecycle.closeSentence()
-        lastVolatileText = ""
+
         // A live partial queued behind the busy slot is now superseded: the
         // close translates the full sentence anyway, so re-kicking the queued
         // partial would translate the same words twice and race the result.
