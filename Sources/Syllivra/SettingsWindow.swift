@@ -9,6 +9,7 @@ extension Notification.Name {
     static let syllivraTranslateTargetChanged = Notification.Name("SyllivraTranslateTargetChanged")
     static let syllivraSelectSettingsPane = Notification.Name("SyllivraSelectSettingsPane")
     static let syllivraToggleSettingsSidebar = Notification.Name("SyllivraToggleSettingsSidebar")
+    static let syllivraCheckForUpdates = Notification.Name("SyllivraCheckForUpdates")
 }
 
 // MARK: - Window
@@ -191,7 +192,8 @@ enum SettingsWindowController {
 // MARK: - Views
 
 enum SettingsPane: String, CaseIterable, Hashable, Identifiable {
-    case setup, captions, library, transcripts
+    // Sidebar order: what is used most first. Raw values are stable names.
+    case captions, transcripts, library, setup
 
     var id: String { rawValue }
     var title: LocalizedStringKey {
@@ -233,8 +235,12 @@ struct SettingsRootView: View {
 
     private let sidebarWidth: CGFloat = 200
 
-    init(state: AppState, initialPane: SettingsPane = .captions) {
+    /// Whether Captions opens with its advanced sections shown.
+    private let captionsShowsAdvanced: Bool
+
+    init(state: AppState, initialPane: SettingsPane = .captions, captionsShowsAdvanced: Bool = false) {
         self.state = state
+        self.captionsShowsAdvanced = captionsShowsAdvanced
         _selection = State(initialValue: initialPane)
     }
 
@@ -291,7 +297,7 @@ struct SettingsRootView: View {
         case .setup:
             SettingsPage(isRefreshing: state.isRefreshing) { GeneralView(state: state) }
         case .captions:
-            SettingsPage(isRefreshing: state.isRefreshing) { CaptionsView(state: state) }
+            SettingsPage(isRefreshing: state.isRefreshing) { CaptionsView(state: state, showsAdvanced: captionsShowsAdvanced) }
         case .library:
             SettingsPage(isRefreshing: state.isRefreshing) { ModelsView(state: state) }
         case .transcripts:

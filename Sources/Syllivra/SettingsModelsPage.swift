@@ -81,6 +81,8 @@ struct ModelsView: View {
                     .disabled(state.isModelsLoading)
                 }
             }
+            // The same button size as each model's own action above.
+            .controlSize(.small)
         }
         .formStyle(.grouped)
         .task { await state.refreshModelsAsync() }
@@ -109,24 +111,35 @@ struct ModelsView: View {
         .help(help(status))
     }
 
-    /// State first, then size: "In use · 634 MB", "Recommended · 634 MB to
-    /// download". The long model notes live in the tooltip.
     private func subtitle(_ status: AssetStatus) -> String {
+        Self.subtitle(status, inUse: status.asset.isInUse(),
+                      damaged: state.loadFailures[status.asset.id] != nil)
+    }
+
+    /// Always a state word, then a size when one is known: "In use · 634 MB",
+    /// "Downloaded · 634 MB", "Not downloaded · 634 MB". Never a bare dash.
+    /// The long model notes live in the tooltip.
+    static func subtitle(_ status: AssetStatus, inUse: Bool, damaged: Bool) -> String {
         var parts: [String] = []
-        if status.asset.isInUse() {
-            parts.append(status.isInstalled ? String(localized: "In use") : String(localized: "Selected, not downloaded"))
-        } else if status.asset.recommended {
-            parts.append(String(localized: "Recommended"))
+        let size: String? = status.bytesOnDisk > 0
+            ? ModelRegistry.format(status.bytesOnDisk)
+            : status.asset.advertisedBytes.map(ModelRegistry.format)
+        if damaged {
+            parts.append(String(localized: "Damaged"))
+        } else if status.isPartial {
+            parts.append(String(localized: "Download interrupted"))
+        } else if status.isInstalled {
+            parts.append(inUse ? String(localized: "In use") : String(localized: "Downloaded"))
+        } else {
+            parts.append(inUse ? String(localized: "Selected, not downloaded") : String(localized: "Not downloaded"))
         }
         if status.isPartial {
             parts.append(String(localized: "\(ModelRegistry.format(status.bytesOnDisk)) of a download, can resume"))
-        } else if status.isInstalled {
-            parts.append(status.sizeText)
-        } else if let bytes = status.asset.advertisedBytes {
-            parts.append(String(localized: "\(ModelRegistry.format(bytes)) to download"))
+        } else if let size {
+            parts.append(size)
         }
-        if state.loadFailures[status.asset.id] != nil {
-            parts.append(String(localized: "Damaged"))
+        if !status.isInstalled, !status.isPartial, status.asset.recommended {
+            parts.append(String(localized: "Recommended"))
         }
         return parts.joined(separator: " · ")
     }

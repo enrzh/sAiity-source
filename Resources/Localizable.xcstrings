@@ -1,6 +1,141 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Download interrupted": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Download unterbrochen" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Téléchargement interrompu" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Descarga interrumpida" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "ダウンロード中断" } }
+      }
+    },
+    "Not downloaded": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Nicht geladen" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Non téléchargé" } },
+        "es": { "stringUnit": { "state": "translated", "value": "No descargado" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "未ダウンロード" } }
+      }
+    },
+    "Delete this transcript?": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Dieses Transkript löschen?" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Supprimer cette transcription ?" } },
+        "es": { "stringUnit": { "state": "translated", "value": "¿Eliminar esta transcripción?" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "この文字起こしを削除しますか？" } }
+      }
+    },
+    "It is removed from this Mac. This cannot be undone.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Es wird von diesem Mac entfernt. Das lässt sich nicht widerrufen." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Elle est supprimée de ce Mac. Cette action est irréversible." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Se elimina de este Mac. No se puede deshacer." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "このMacから削除されます。この操作は取り消せません。" } }
+      }
+    },
+    "Check Now": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Jetzt prüfen" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Vérifier maintenant" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Comprobar ahora" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "今すぐ確認" } }
+      }
+    },
+    "Updates": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Updates" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Mises à jour" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Actualizaciones" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "アップデート" } }
+      }
+    },
+    "Keyboard Shortcuts": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Tastaturkurzbefehle" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Raccourcis clavier" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Atajos de teclado" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "キーボードショートカット" } }
+      }
+    },
+    "They work in every app. Start and Hide also show in the menu-bar menu.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Sie funktionieren in jeder App. Starten und Ausblenden stehen auch im Menüleistenmenü." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Ils fonctionnent dans toutes les apps. Démarrer et Masquer figurent aussi dans le menu de la barre des menus." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Funcionan en cualquier app. Iniciar y Ocultar también aparecen en el menú de la barra de menús." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "どのアプリでも使えます。開始と非表示はメニューバーのメニューにも表示されます。" } }
+      }
+    },
+    "Show Advanced": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Erweitert einblenden" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Afficher les options avancées" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Mostrar opciones avanzadas" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "詳細を表示" } }
+      }
+    },
+    "Hide Advanced": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Erweitert ausblenden" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Masquer les options avancées" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Ocultar opciones avanzadas" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "詳細を隠す" } }
+      }
+    },
+    "Bubble behavior": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Verhalten der Blase" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Comportement de la bulle" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Comportamiento de la burbuja" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "バブルの動作" } }
+      }
+    },
+    "Performance": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Leistung" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Performances" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Rendimiento" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "パフォーマンス" } }
+      }
+    },
+    "Listening, bubble behavior and performance": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Zuhören, Verhalten der Blase und Leistung" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Écoute, comportement de la bulle et performances" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Escucha, comportamiento de la burbuja y rendimiento" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "聞き取り、バブルの動作、パフォーマンス" } }
+      }
+    },
+    "Caption preview: %@, %lld pt, with translation": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Untertitelvorschau: %@, %lld pt, mit Übersetzung" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Aperçu des sous-titres : %@, %lld pt, avec traduction" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Vista previa de subtítulos: %@, %lld pt, con traducción" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "字幕プレビュー：%@、%lld pt、翻訳あり" } }
+      }
+    },
+    "Caption preview: %@, %lld pt": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Untertitelvorschau: %@, %lld pt" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Aperçu des sous-titres : %@, %lld pt" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Vista previa de subtítulos: %@, %lld pt" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "字幕プレビュー：%@、%lld pt" } }
+      }
+    },
     "Hide Captions": {
       "extractionState": "manual",
       "localizations": {

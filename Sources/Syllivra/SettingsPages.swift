@@ -141,6 +141,12 @@ struct ShortcutRecorder: NSViewRepresentable {
         v.refresh()
     }
 
+    /// The control's own size; without it a form row offers the full row
+    /// height and the chord floats below the label.
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: RecorderView, context: Context) -> CGSize? {
+        CGSize(width: 130, height: 28)
+    }
+
     final class RecorderView: NSView {
         var action: HotKeyCenter.Action = .toggleCaptions
         var onChange: ((Shortcut?) -> Void)?
@@ -365,9 +371,7 @@ struct TranscriptsView: View {
                         description: Text("Turn on “Save transcripts” and every captioned session appears here."))
                         .frame(maxWidth: .infinity)
                 } else {
-                    TextField(text: $query, prompt: Text("Search all transcripts")) {
-                        Text("Search")
-                    }
+                    SearchField(text: $query, prompt: String(localized: "Search all transcripts"))
                 }
                 if !state.sessions.isEmpty, !trimmedQuery.isEmpty {
                     if isSearching {
@@ -490,16 +494,20 @@ struct TranscriptsView: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 12) {
                 Button { state.openTranscript(s) } label: {
+                    // Every row the same shape: name (or the date when
+                    // unnamed), the date under a name, then size and language.
                     VStack(alignment: .leading, spacing: 2) {
-                        if let title = s.meta.title {
-                            Text(verbatim: title).font(.body.weight(.medium))
-                            Text(s.meta.startedAt.formatted(date: .abbreviated, time: .shortened))
+                        let date = s.meta.startedAt.formatted(date: .abbreviated, time: .shortened)
+                        Text(verbatim: s.meta.title ?? date)
+                            .font(.body.weight(.medium))
+                            .lineLimit(1).truncationMode(.tail)
+                        if s.meta.title != nil {
+                            Text(verbatim: date)
                                 .font(.callout).foregroundStyle(.secondary)
-                        } else {
-                            Text(s.meta.startedAt.formatted(date: .abbreviated, time: .shortened))
                         }
-                        Text("\(s.meta.lineCount) lines · \(s.meta.locale)")
-                            .font(.caption).foregroundStyle(.secondary)
+                        Text("\(s.meta.lineCount) lines · \(Self.languageName(s.meta.locale))")
+                            .font(.callout).foregroundStyle(.secondary)
+                            .lineLimit(1)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
@@ -526,8 +534,15 @@ struct TranscriptsView: View {
                     .disabled(CaptionSession.shared.isRunning || CaptionSession.shared.isProcessingTranscript)
                     Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([s.url]) }
                     Divider()
-                    Button("Delete", role: .destructive) {
+                    Button("Delete…", role: .destructive) {
                         guard retranslating?.id != s.id else { return }
+                        let a = NSAlert()
+                        a.messageText = String(localized: "Delete this transcript?")
+                        a.informativeText = String(localized: "It is removed from this Mac. This cannot be undone.")
+                        a.alertStyle = .warning
+                        a.addButton(withTitle: String(localized: "Delete"))
+                        a.addButton(withTitle: String(localized: "Cancel"))
+                        guard a.runModal() == .alertFirstButtonReturn else { return }
                         guard TranscriptStore.delete(s) else {
                             retranslateNote = String(localized: "Could not delete this transcript.")
                             Task { await state.refreshLibraryAsync(force: true) }
@@ -543,6 +558,7 @@ struct TranscriptsView: View {
                         .frame(minWidth: 28, minHeight: 28)
                 }
                 .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
                 .fixedSize()
                 .help("Session actions")
             }
@@ -553,6 +569,12 @@ struct TranscriptsView: View {
                     cancel: { Task { await retranslator.cancelAndWait() } })
             }
         }
+    }
+
+    /// "en-US" → "English (United States)", in the interface language. A
+    /// code the system does not know is shown as stored.
+    static func languageName(_ code: String) -> String {
+        Locale.current.localizedString(forIdentifier: code) ?? code
     }
 
     private var trimmedQuery: String {

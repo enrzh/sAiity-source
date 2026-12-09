@@ -418,7 +418,7 @@ extension SavedTranscriptOperationTests {
 
     @Test("settings keeps the everyday destinations separate")
     func settingsNavigationIsCompact() {
-        #expect(SettingsPane.allCases == [.setup, .captions, .library, .transcripts])
+        #expect(SettingsPane.allCases == [.captions, .transcripts, .library, .setup])
         #expect(SettingsPane.setup.windowTitle == "General")
     }
 

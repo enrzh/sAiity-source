@@ -38,12 +38,42 @@ struct GeneralView: View {
                     Text(state.launchAtLoginNote)
                         .foregroundStyle(.orange)
                 }
+                Toggle(isOn: Bindable(state.preferences).automaticUpdateChecks) {
+                    Text("Check for updates automatically")
+                }
+                LabeledContent("Updates") {
+                    Button("Check Now") {
+                        NotificationCenter.default.post(name: .syllivraCheckForUpdates, object: nil)
+                    }
+                }
                 LabeledContent("Setup") {
                     Button("Run Setup Again…") {
                         Onboarding.reset()
                         OnboardingWindowController.shared.show(state: state)
                     }
                 }
+            }
+
+            Section {
+                ForEach(HotKeyCenter.Action.allCases, id: \.self) { action in
+                    // An HStack centred on the control, not LabeledContent:
+                    // an NSView has no text baseline SwiftUI can align, so
+                    // the label sat at the top of a tall row.
+                    HStack {
+                        Text(verbatim: action.title)
+                        Spacer()
+                        ShortcutRecorder(action: action, state: state)
+                    }
+                    .accessibilityElement(children: .contain)
+                }
+                if let e = state.shortcutError {
+                    Text(e).foregroundStyle(.orange)
+                }
+            } header: {
+                Text("Keyboard Shortcuts")
+            } footer: {
+                Text("They work in every app. Start and Hide also show in the menu-bar menu.")
+                    .foregroundStyle(.secondary)
             }
 
             troubleshooting
@@ -72,13 +102,17 @@ struct GeneralView: View {
         let _ = diagnosticsRevision
         Section {
             if let failure = Diagnostics.latestFailure {
-                LabeledContent {
-                    EmptyView()
-                } label: {
-                    Text("Last problem")
-                    Text(verbatim: failure.reason)
-                        .textSelection(.enabled)
+                // The reason on its own lines at body size, the time beside
+                // the label: a long message used to be squeezed into a
+                // subtitle under "Last problem".
+                LabeledContent("Last problem") {
+                    Text(failure.date, format: .relative(presentation: .named))
+                        .foregroundStyle(.secondary)
                 }
+                Text(verbatim: failure.reason)
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 LabeledContent("Last problem") {
                     Text("None")

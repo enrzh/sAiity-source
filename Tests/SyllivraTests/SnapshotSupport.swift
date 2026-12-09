@@ -142,12 +142,37 @@ enum Snapshot {
         window.ignoresMouseEvents = true
         window.orderFront(nil)
         window.layoutIfNeeded()
+        flattenSelectionMaterials(in: window.contentView?.superview ?? view)
         let target: NSView = includeChrome ? (window.contentView?.superview ?? view) : view
         let rep = bitmap(of: target)
         window.orderOut(nil)
         window.contentView = nil
         window.close()
         return rep
+    }
+
+    /// A selected sidebar row is an `NSVisualEffectView` with the
+    /// `.selection` material, which `cacheDisplay` draws as solid black. Swap
+    /// it for the flat colour the system uses for the same row, so the shot
+    /// shows a selection rather than a hole.
+    static func flattenSelectionMaterials(in root: NSView) {
+        for sub in root.subviews {
+            if let effect = sub as? NSVisualEffectView, effect.material == .selection {
+                effect.isHidden = true
+                let flat = NSView(frame: effect.frame)
+                flat.autoresizingMask = effect.autoresizingMask
+                flat.wantsLayer = true
+                flat.layer?.cornerRadius = max(effect.layer?.cornerRadius ?? 0, 6)
+                var color = NSColor.black
+                (root.window?.effectiveAppearance ?? NSAppearance.currentDrawing()).performAsCurrentDrawingAppearance {
+                    color = NSColor.unemphasizedSelectedContentBackgroundColor.usingColorSpace(.sRGB) ?? .gray
+                }
+                flat.layer?.backgroundColor = color.cgColor
+                root.addSubview(flat, positioned: .below, relativeTo: effect)
+            } else {
+                flattenSelectionMaterials(in: sub)
+            }
+        }
     }
 
     static func host<V: View>(_ root: V, size: CGSize) -> NSHostingView<V> {

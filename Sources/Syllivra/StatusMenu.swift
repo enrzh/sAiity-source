@@ -32,6 +32,11 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         self.statusItem = statusItem
         updateIcon()
+        // Settings → General has its own Check Now button; the updater lives here.
+        NotificationCenter.default.addObserver(forName: .syllivraCheckForUpdates, object: nil,
+                                               queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.updater.checkForUpdates(nil) }
+        }
         // Deliberately not localised: a two-glyph fallback that only appears if
         // icon rendering fails, and a stable marker beats a per-locale one.
         if statusItem.button?.image == nil { statusItem.button?.title = "CC" }

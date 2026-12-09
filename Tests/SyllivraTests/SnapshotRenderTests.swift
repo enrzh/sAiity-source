@@ -194,16 +194,19 @@ struct SnapshotRenderTests {
     // MARK: 2 and 5. Settings window
 
     private func settingsShot(_ pane: SettingsPane, _ mode: Snapshot.Mode, name: String,
-                              sessions: Bool = false) throws {
+                              sessions: Bool = false, advanced: Bool = false,
+                              height: CGFloat? = nil) throws {
         try withTemporaryLibrary { library in
             try withIsolatedPreferences { preferences in
                 Snapshot.prepare()
                 let state = fakeState(preferences)
                 state.sessions = sessions ? try fakeSessions(in: library) : []
-                let root = SettingsRootView(state: state, initialPane: pane)
+                let root = SettingsRootView(state: state, initialPane: pane, captionsShowsAdvanced: advanced)
                     .frame(minWidth: 760, minHeight: 480)
                     .background(VibrantBackground())
-                let view = Snapshot.host(root, size: SettingsWindowController.defaultSize)
+                var size = SettingsWindowController.defaultSize
+                if let height { size.height = height }
+                let view = Snapshot.host(root, size: size)
                 let delegate = ToolbarDelegate()
                 let toolbar = NSToolbar(identifier: "snapshot.settings")
                 toolbar.delegate = delegate
@@ -220,6 +223,7 @@ struct SnapshotRenderTests {
     func settingsPages(_ mode: Snapshot.Mode) throws {
         try settingsShot(.setup, mode, name: "settings-general")
         try settingsShot(.captions, mode, name: "settings-captions")
+        try settingsShot(.captions, mode, name: "settings-captions-advanced", advanced: true, height: 1700)
         try settingsShot(.library, mode, name: "settings-models")
         try settingsShot(.transcripts, mode, name: "settings-transcripts-empty")
     }
