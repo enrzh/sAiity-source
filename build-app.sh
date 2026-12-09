@@ -119,11 +119,10 @@ FW_SRC=$(swift build --scratch-path "$SWIFT_SCRATCH" --cache-path "$PWD/.build" 
 
 
 
-# Bundle any frameworks the dependencies ship as binary targets. LLM.swift
-# vendors llama.framework this way, and a hand-assembled .app does not pick it
-# up — the app builds and signs fine, then dies at launch with
-# "Library not loaded: @rpath/llama.framework/...". Copy them in and point the
-# binary's rpath at Contents/Frameworks.
+# Bundle any frameworks the dependencies ship as binary targets. A
+# hand-assembled .app does not pick them up — the app builds and signs fine,
+# then dies at launch with "Library not loaded: @rpath/...". Copy them in and
+# point the binary's rpath at Contents/Frameworks.
 frameworks=()
 for fw in "$FW_SRC"/*.framework; do
     [ -d "$fw" ] || continue
@@ -136,10 +135,6 @@ fi
 mkdir -p "$APP/Contents/Frameworks"
 for fw in "${frameworks[@]}"; do
     ditto "$fw" "$APP/Contents/Frameworks/$(basename "$fw")"
-done
-for library in Vendor/CTranscribe/lib/*.dylib; do
-    [ -f "$library" ] || { echo "FATAL: Granite runtime is missing." >&2; exit 1; }
-    cp "$library" "$APP/Contents/Frameworks/"
 done
 install_name_tool -add_rpath "@executable_path/../Frameworks" \
     "$APP/Contents/MacOS/$NAME" 2>/dev/null || true
@@ -203,8 +198,7 @@ if [ -n "$GIT_VERSION" ]; then
 fi
 
 # Third-party notices. The binary statically links Apache-2.0 code (FluidAudio,
-# MLX, swift-transformers, speech-swift) and MIT code (WhisperKit, LLM.swift,
-# and the vendored llama.framework). Apache-2.0 section 4 and the MIT notice
+# MLX, swift-transformers, speech-swift). Apache-2.0 section 4 and the MIT notice
 # clause both require these to travel with the binary — so they are assembled
 # from the actual checkouts rather than transcribed by hand, which would go
 # stale the first time a dependency changed.
@@ -224,9 +218,7 @@ CREDITS="$APP/Contents/Resources/Credits.txt"
         cat "$lic"
     done
     echo
-    for lic in Vendor/SaiityLLM/LICENSE Vendor/SaiityMADLAD/LICENSE Vendor/CTranscribe/licenses/LICENSE \
-               Vendor/CTranscribe/licenses/ggml/LICENSE Vendor/CTranscribe/licenses/src/third_party/miniz/LICENSE \
-               Vendor/CTranscribe/licenses/src/third_party/silero_vad/LICENSE; do
+    for lic in Vendor/SaiityMADLAD/LICENSE; do
         [ -f "$lic" ] || { echo "FATAL: missing native runtime license $lic" >&2; exit 1; }
         printf '\n--- %s ---\n' "$lic"
         cat "$lic"
@@ -289,8 +281,8 @@ sign_code() {   # $1 = bundle or Mach-O to sign
 # Signing runs INSIDE-OUT, and that ordering is the whole point.
 #
 # Nested code must be signed before the bundle containing it, or codesign
-# rejects the outer one with "code object is not signed at all". The vendored
-# llama.framework arrives unsigned, and Sparkle.framework arrives carrying
+# rejects the outer one with "code object is not signed at all".
+# Sparkle.framework arrives carrying
 # Sparkle's own signature on four *separate* nested executables — an
 # Updater.app, two XPC services, and a bare Autoupdate helper. Signing the
 # framework does not reach any of them: they keep whatever signature they

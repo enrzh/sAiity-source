@@ -48,7 +48,6 @@
        on. There is deliberately NO camera entry — the app has no camera call
        site, and declaring intent it does not have is both untrue and an
        automatic App Store 5.1.1 rejection. -->
-  <key>NSMicrophoneUsageDescription</key><string>Used while dictating, and optionally to include your voice in captions. Audio stays on this Mac.</string>
-  <key>NSSpeechRecognitionUsageDescription</key><string>Speech is transcribed entirely on this Mac. Nothing is uploaded.</string>
+  <key>NSMicrophoneUsageDescription</key><string>Used to include your voice in captions when you turn that on. Audio stays on this Mac.</string>
 </dict>
 </plist>
