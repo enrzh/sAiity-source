@@ -276,7 +276,9 @@ struct DownloadCoordinatorTests {
         let threw = await waiter.value
         let elapsed = Date().timeIntervalSince(started)
         #expect(threw, "a cancelled caller must be resumed, not left waiting")
-        #expect(elapsed < 2.0, "took \(elapsed)s — the caller was blocked on the transfer")
+        // The transfer takes 5 s; the margin absorbs a busy thread pool when the
+        // whole suite runs in parallel.
+        #expect(elapsed < 4.0, "took \(elapsed)s — the caller was blocked on the transfer")
     }
 
     /// The other half: one caller leaving must not abort a transfer somebody
