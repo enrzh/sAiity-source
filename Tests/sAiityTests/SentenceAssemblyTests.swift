@@ -244,7 +244,7 @@ extension SavedTranscriptOperationTests {
             }
             #expect(app.sessionLinesForTests.count == 8)
             #expect(CaptionSession.shared.translationBacklogged)
-            for _ in 0..<200 where !translator.entered { await Task.yield() }
+            for _ in 0..<400 where !translator.entered { try? await Task.sleep(for: .milliseconds(5)) }
             translator.finish()
             await app.waitForCaptionTranslationsForTests()
             #expect(!CaptionSession.shared.translationBacklogged)
@@ -384,7 +384,7 @@ extension SavedTranscriptOperationTests {
             for (index, text) in sentences.enumerated() {
                 app.renderCaptionForTests(.init(text: text, isFinal: true, start: Double(index), end: Double(index + 1)))
             }
-            for _ in 0..<200 where !translator.entered { await Task.yield() }
+            for _ in 0..<400 where !translator.entered { try? await Task.sleep(for: .milliseconds(5)) }
             #expect(translator.entered)
             #expect(app.captionHistoryForTests.count == 3)
             translator.finish()

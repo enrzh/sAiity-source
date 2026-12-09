@@ -37,7 +37,9 @@ enum SpeechGap {
     static let range = 400...2000
 
     /// Frames of quiet at `rate` that make up the threshold.
-    static func holdFrames(at rate: Double) -> Int {
+    static func holdFrames(at rate: Double) -> Int { frames(holdMs: holdMs, at: rate) }
+
+    static func frames(holdMs: Int, at rate: Double) -> Int {
         Int(Double(holdMs) * rate / 1000)   // multiply first: x / 1000 * rate loses a frame at 1150 ms
     }
 }
