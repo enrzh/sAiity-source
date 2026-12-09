@@ -100,9 +100,8 @@ enum MemoryPolicy {
     ///
     /// Touching any of these APIs constructs the Metal device and its allocator,
     /// so applying the limit at launch would make every user pay for a GPU
-    /// context — including the ones who only ever run the llama.cpp translator,
-    /// or no translator at all. Nothing here fires until an MLX model is about
-    /// to load.
+    /// context — including the ones who never run a translator. Nothing here
+    /// fires until an MLX model is about to load.
     private static let engagedLock = NSLock()
     nonisolated(unsafe) private static var engaged = false
 

@@ -439,8 +439,7 @@ public enum Diagnostics {
         out.append("")
         out.append("recognition: \(ASREngine.selected?.rawValue ?? "none selected")"
                    + " · nemotron captions tier \(NemotronEngine.selectedChunkMs) ms")
-        out.append("translation: \(TranslationEngine.selected?.rawValue ?? "none selected")"
-                   + " · cleanup model \(LocalModel.cleanupSelected?.file ?? "—")")
+        out.append("translation: \(TranslationEngine.selected?.rawValue ?? "none selected")")
         out.append("mlx metallib: \(MADLADTranslator.hasBundledMetalLibrary ? "present" : "missing")")
         out.append("translate to: \(UserDefaults.standard.string(forKey: "translateTo") ?? "off")"
                    + " · timing \(TranslationTiming.current.rawValue)")

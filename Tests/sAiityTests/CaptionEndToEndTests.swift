@@ -7,12 +7,12 @@ import Testing
 /// The whole caption path with real models: speech in, subtitles out.
 ///
 /// Everything here is the production code and the real weights — Nemotron for
-/// recognition, Hy-MT2 for translation, `Export` for the subtitle file. It is
+/// recognition, MADLAD for translation, `Export` for the subtitle file. It is
 /// the closest this environment gets to running the app, and it covers the
 /// chain that a unit test cannot: a recogniser's actual wording, fed through
 /// real timings, translated for real, and written as a real SRT.
 ///
-/// Opt in — it needs the installed Nemotron tier and the Hy-MT2 weights:
+/// Opt in — it needs the installed Nemotron tier and the MADLAD weights:
 ///
 ///   SAIITY_E2E_DIR=/fixtures SAIITY_E2E_SMOKE=1 swift test -c release \
 ///     -Xswiftc -enable-testing -Xswiftc -DSAIITY_TEST_HOOKS --filter E2E
@@ -100,9 +100,13 @@ struct CaptionEndToEndTests {
         // The real translation, on the real wording. `prepare` is also what
         // checks the weights are present, so reaching a translation at all is
         // the download check.
-        let translator = HyMT2Translator()
-        try #require(HyMT2Translator.isDownloaded,
-                     "installed Hy-MT2 weights required; downloads disabled")
+        MADLADTranslator.metalLibraryRootOverride = URL(fileURLWithPath:
+            ProcessInfo.processInfo.environment["SAIITY_BENCHMARK_RESOURCE_ROOT"]
+            ?? "\(FileManager.default.currentDirectoryPath)/.build/release/sAiityTests.xctest/Contents/MacOS")
+        defer { MADLADTranslator.metalLibraryRootOverride = nil }
+        let translator = MADLADTranslator()
+        try #require(MADLADTranslator.isDownloaded() && MADLADTranslator.hasBundledMetalLibrary,
+                     "installed MADLAD weights and test-bundle Metal resources required; downloads disabled")
         try await translator.prepare(from: "en", to: "de") { _ in }
         let translated = try await translator.translate(text, from: "en", to: "de")
         await translator.stop()

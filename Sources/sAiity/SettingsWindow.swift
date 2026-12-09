@@ -205,9 +205,6 @@ final class AppState {
     /// Measured with the same inventory pass as `ownedTotal`, so the storage
     /// button does not rescan the model tree on every SwiftUI update.
     var ownedBytes: Int64 = 0
-    /// Incomplete files from retired engines, kept out of the visible model
-    /// catalogue but included in the safe interrupted-download cleanup.
-    var retiredPartialBytes: Int64 = 0
     /// Bytes under our models root that belong to no known asset.
     var strayTotal: String?
     /// The single in-flight download started by this settings state, by
@@ -309,7 +306,6 @@ final class AppState {
         loadFailures = LoadHealth.all
         let total = inventory.ownedBytes
         ownedBytes = total
-        retiredPartialBytes = inventory.retiredPartialBytes
         ownedTotal = total > 0 ? ModelRegistry.format(total) : String(localized: "nothing downloaded")
         let stray = inventory.strayBytes
         // Only worth mentioning once it is a real amount; a few KB of cache
@@ -496,7 +492,7 @@ final class AppState {
     }
 
     /// Close admission through native drain, unlink and metadata updates. Selection
-    /// is not ownership: an unselected cleanup model can still be warm and mapped.
+    /// is not ownership: an unselected model can still be warm and mapped.
     @discardableResult
     private func withModelRemoval(prepareForCleanup: (@MainActor () async -> Bool)? = nil,
                                   _ remove: () async -> Void) async -> Bool {
@@ -558,33 +554,14 @@ final class AppState {
         }
     }
 
-    func forgetCustomModel(_ model: LocalModel) async {
-        guard LocalModel.custom.contains(where: { $0.file == model.file }),
-              let asset = ModelRegistry.assets().first(where: { $0.id == AssetID.llm(file: model.file) }) else { return }
-        await withModelRemoval {
-            guard ModelRegistry.remove(asset) else {
-                modelError = String(localized: "Could not delete \(asset.title).")
-                return
-            }
-            LocalModel.custom.removeAll { $0.file == model.file }
-            if llmModel?.file == model.file || LocalModel.cleanupSelected?.file == model.file {
-                llmModel = nil
-            }
-            await refreshModelsAsync(force: true)
-        }
-    }
-
     /// Remove only interrupted download state, leaving completed models alone.
     /// For each known incomplete asset this removes its incomplete destination
     /// plus `.part` and `.part.etag`; an installed asset is never included.
     /// Returns the approximate bytes reclaimed, or nil if the operation was
     /// refused or any partial could not be removed.
     @discardableResult
-    func clearInterruptedDownloads(includeRetired: Bool = true) async -> Int64? {
+    func clearInterruptedDownloads() async -> Int64? {
         let partials: [AssetStatus] = assets.filter(\.isPartial)
-            + (includeRetired
-                ? ModelRegistry.retiredPartialAssets().map { ModelRegistry.status(of: $0) }
-                : [])
         var freed: Int64?
         await withModelRemoval {
             var removed: Int64 = 0
@@ -636,7 +613,6 @@ final class AppState {
         translateTo = code
         applyingRemoteTarget = false
     }
-    var showLocalModels = false
     /// The searchable target-language sheet. Also raised from the menu bar's
     /// "All languages…" item, which is why it lives on shared state.
     var showTranslationPicker = false
@@ -652,20 +628,6 @@ final class AppState {
         // translate into English" — from an engine the user had not picked.
         let asked = translationEngine ?? .recommended
         targetSupportedByEngine = LanguageCatalog.supportedCodes(for: asked).contains(t)
-    }
-    var llmModel: LocalModel? = LocalModel.cleanupSelected {
-        didSet {
-            guard llmModel != oldValue else { return }
-            enforceSettingsHonesty()
-            LocalModel.cleanupSelected = llmModel
-            // Writing the preference is not enough: the translator holds an LLM
-            // built from the *old* file, so without this the app kept using —
-            // and kept several gigabytes of — the model the user just switched
-            // away from, and the new selection took effect only after a restart.
-            // The same notification the engine picker posts rebuilds it.
-            NotificationCenter.default.post(name: .saiityTranslateTargetChanged, object: nil,
-                                            userInfo: ["target": translateTo as Any])
-        }
     }
 
     func refresh() async {
@@ -690,7 +652,6 @@ final class AppState {
         // is one of the ways "selecting a model appears to do nothing".
         engine = ASREngine.selected
         translationEngine = TranslationEngine.visibleSelection(TranslationEngine.selected)
-        llmModel = LocalModel.cleanupSelected
         // Was missing, so a target picked from the menu bar never appeared here.
         adoptTarget(UserDefaults.standard.string(forKey: "translateTo"))
         await refreshTargetSupport()

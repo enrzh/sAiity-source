@@ -4,7 +4,7 @@ import NaturalLanguage
 /// The last line of defence before model output reaches a caption.
 ///
 /// A missing translation leaves the source caption intact. An invented answer,
-/// an echo, or a response in the wrong language is worse, so every local LLM
+/// an echo, or a response in the wrong language is worse, so every local
 /// translator uses the same verdict and retry policy.
 enum TranslationOutputValidator {
     /// The languages `NLLanguageRecognizer` can identify reliably enough for a

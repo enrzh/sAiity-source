@@ -196,7 +196,7 @@ enum TranslationLanguage {
     }
 }
 
-/// Native MLX/llama calls are not safe to overlap, even when they belong to
+/// Native MLX calls are not safe to overlap, even when they belong to
 /// different Swift tasks. Keep one FIFO gate for every translation operation so
 /// a live caption cannot enter while a retranslation is loading or decoding.
 actor TranslationInferenceGate {
@@ -254,45 +254,21 @@ enum TranslationTiming: String, CaseIterable, Sendable {
 
 /// Which translator to use.
 ///
-/// MADLAD is the recommendation; Hy-MT2 is a selectable alternative. The raw
-/// local-LLM case remains internal for old preferences and cleanup models.
+/// MADLAD is the supported translator. A stored value naming a removed engine
+/// has no case and reads as unset.
 enum TranslationEngine: String, CaseIterable, Sendable, Codable {
     case madlad
-    case hyMT2
-    case translateGemma
-    case qwen
 
-    /// MADLAD and Hy-MT2 are the user-facing translation catalogue. The local
-    /// LLM case below remains representable only for old raw preferences and
-    /// cleanup compatibility; it is intentionally absent from `allCases`.
-    static var allCases: [TranslationEngine] { [.madlad, .hyMT2, .translateGemma] }
-
-    /// Keep the normal path deliberately small. The other engines remain
-    /// available internally for old preferences and cleanup compatibility, but
-    /// never enter a product picker.
-    static let primaryCases: [TranslationEngine] = [.madlad]
-    /// Not a fallback and not a default: a second opinion for the 37 languages
-    /// Hy-MT2 was trained on, at 40% less disk than MADLAD. It covers far fewer
-    /// languages, so it belongs behind the advanced disclosure rather than
-    /// beside the recommended engine.
-    static let advancedCases: [TranslationEngine] = [.hyMT2, .translateGemma]
-    /// The engines a user may pick. MADLAD for coverage, Hy-MT2 for the
-    /// languages it specialises in. The legacy LLM case remains available
-    /// internally for old preferences and cleanup compatibility, but never
-    /// appears in a picker.
-    static let userSelectableCases: [TranslationEngine] = [.madlad, .hyMT2, .translateGemma]
+    static let userSelectableCases: [TranslationEngine] = [.madlad]
 
     static func visibleSelection(_ engine: TranslationEngine?) -> TranslationEngine? {
         guard let engine, userSelectableCases.contains(engine) else { return nil }
         return engine
     }
 
-    var isAdvanced: Bool { self != .madlad }
-
     /// The chosen translator, or nothing. Same reasoning as `ASREngine.selected`:
     /// defaulting to MADLAD badged a 1.86 GB model "in use" on a Mac that had
-    /// never downloaded it and had translation switched off. Legacy Hy-MT2 and
-    /// local-LLM preferences normalize to no selection.
+    /// never downloaded it and had translation switched off.
     static var selected: TranslationEngine? {
         get {
             visibleSelection(UserDefaults.standard.string(forKey: "translationEngine")
@@ -307,8 +283,7 @@ enum TranslationEngine: String, CaseIterable, Sendable, Codable {
         }
     }
 
-    /// Suggested when nothing is chosen: the measured fast path and the broad
-    /// coverage default. Legacy alternatives are compatibility-only.
+    /// Suggested when nothing is chosen.
     static let recommended: TranslationEngine = .madlad
 
     /// The translator to build once one is needed. Guarded by `selected` at the
@@ -320,9 +295,6 @@ enum TranslationEngine: String, CaseIterable, Sendable, Codable {
     var displayName: String {
         switch self {
         case .madlad: return String(localized: "MADLAD")
-        case .hyMT2: return HyMT2Translator.displayName
-        case .translateGemma: return "TranslateGemma 4B"
-        case .qwen: return String(localized: "Local LLM")
         }
     }
 
@@ -330,52 +302,31 @@ enum TranslationEngine: String, CaseIterable, Sendable, Codable {
         switch self {
         case .madlad:
             return String(localized: "MADLAD-400-3B, a dedicated translation model on MLX. Best quality of the local options and Apache-2.0, so it can ship. 1.86 GB, and about 0.2 seconds per sentence once loaded, measured — the fastest of the downloadable engines, and it only ever translates, so it cannot wander off answering the speaker.")
-        case .hyMT2:
-            return String(localized: "Hy-MT2-1.8B, a translation specialist that runs on CPU. A second opinion for the 37 languages it was trained on, at 1.1 GB instead of 1.9 GB. Fewer languages than MADLAD, so reach for it when you want the smaller download or prefer its phrasing.")
-        case .qwen:
-            return String(localized: "Experimental local LLM translation. Useful for cleanup and language experiments, but less predictable than a dedicated translation model. Choose a Qwen, Gemma, or custom GGUF in Models.")
-        case .translateGemma:
-            return String(localized: "Optional Gemma 3-based translation specialist. 2.49 GB, with declared language variants and a dedicated translation prompt. Local quality and speed qualification is pending.")
         }
     }
 
     /// The weights' own terms. Shown per model on the Models page — this is the
     /// summary for the engine picker.
-    ///
-    /// Deliberately specific: "Apache-2.0" alone was doing a lot of work here,
-    /// covering both a Google model and a set of community requantisations.
     var licence: String {
         switch self {
         case .madlad: return String(localized: "Apache-2.0 (Google MADLAD-400)")
-        case .hyMT2: return String(localized: "Apache-2.0 (Tencent Hy-MT2)")
-        case .translateGemma: return "Gemma Terms of Use (Google) · GGUF: mradermacher"
-        case .qwen: return String(localized: "Per model — shown on each row under Models")
         }
     }
 
     func makeTranslator() -> Translating? {
         switch self {
         case .madlad: return MADLADTranslator()
-        case .hyMT2: return HyMT2Translator()
-        case .translateGemma: return TranslateGemmaTranslator()
-        case .qwen: return LocalLLMTranslator()
         }
     }
 
-    /// The registry id of the files this engine would load right now — nil
-    /// for the LLM path when no model is selected, in which case there is no
-    /// asset whose health could be in question.
+    /// The registry id of the files this engine would load right now.
     var activeAssetID: String? {
         switch self {
         case .madlad: return AssetID.madlad
-        case .hyMT2: return AssetID.hyMT2
-        case .translateGemma: return AssetID.translateGemma
-        case .qwen: return LocalModel.cleanupSelected.map { AssetID.llm(file: $0.file) }
         }
     }
 
-    /// This engine's registry entries. Plural because Qwen offers several model
-    /// sizes, each a separate download.
+    /// This engine's registry entries.
     var assetDescriptors: [ModelAsset] {
         switch self {
         case .madlad:
@@ -395,60 +346,6 @@ enum TranslationEngine: String, CaseIterable, Sendable, Codable {
                 removal: .remove(MADLADTranslator.modelsDirectory),
                 use: .whenTranslator(.madlad),
                 install: { sink in try await MADLADTranslator.downloadWeights(progress: sink) })]
-
-        case .hyMT2:
-            return [ModelAsset(
-                id: AssetID.hyMT2,
-                family: .translation,
-                title: "Hy-MT2-1.8B Q4_K_M",
-                detail: summary,
-                recommended: false,
-                licence: "Apache-2.0 (Tencent Hy-MT2)",
-                advertisedBytes: HyMT2Translator.modelBytes,
-                storage: .file(HyMT2Translator.localURL,
-                               expectedBytes: HyMT2Translator.modelBytes),
-                removal: .remove(HyMT2Translator.localURL),
-                use: .whenTranslator(.hyMT2),
-                install: { sink in try await HyMT2Translator.download(progress: sink) })]
-
-        case .translateGemma:
-            return [ModelAsset(id: AssetID.translateGemma, family: .translation,
-                title: "TranslateGemma 4B Q4_K_M", detail: summary, recommended: false,
-                licence: licence, advertisedBytes: TranslateGemmaTranslator.modelBytes,
-                storage: .file(TranslateGemmaTranslator.localURL, expectedBytes: TranslateGemmaTranslator.modelBytes),
-                removal: .remove(TranslateGemmaTranslator.localURL), use: .whenTranslator(.translateGemma),
-                install: { sink in try await TranslateGemmaTranslator.download(progress: sink) })]
-        case .qwen:
-            return LocalModel.all.map { m in
-                ModelAsset(
-                    id: AssetID.llm(file: m.file),
-                    family: .cleanup,
-                    title: m.label,
-                    detail: m.note,
-                    // The one line where the catalogue's own recommendation
-                    // used to die on the way to the Models page.
-                    recommended: m.recommended,
-                    licence: m.licence,
-                    advertisedBytes: m.bytes,
-                    storage: .file(m.localURL, expectedBytes: m.bytes),
-                    removal: .remove(m.localURL),
-                    use: .whenCleanupModel(file: m.file),
-                    // An imported file has nothing to download — it is already
-                    // in place, so it gets no install path at all.
-                    install: m.downloadURL.map { url in
-                        let destination = m.localURL
-                        let expectedBytes = m.bytes
-                        let checksum = m.sha256
-                        return { @Sendable sink in
-                            try await FileDownloader.download(from: url,
-                                                              to: destination,
-                                                              expectedBytes: expectedBytes,
-                                                              requireMagic: FileDownloader.ggufMagic,
-                                                              expectedSHA256: checksum,
-                                                              progress: sink)
-                        }
-                    })
-            }
         }
     }
 }

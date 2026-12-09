@@ -3,26 +3,6 @@ import Testing
 
 @testable import sAiity
 
-extension LanguageTests {
-    @Test("TranslateGemma target UI retains declared regional variants")
-    func translateGemmaUIUsesDeclaredVariants() async {
-        let supported = LanguageCatalog.supportedCodes(for: .translateGemma)
-        #expect(supported == TranslateGemmaTranslator.canonicalCodes)
-        for code in ["de-DE", "fr-CA", "pt-BR", "zh-Hant"] {
-            #expect(supported.contains(code))
-            #expect(LanguageCatalog.all.contains { $0.code == code })
-        }
-        for code in ["fr-BE", "de-Latn-US", "auto", "und"] {
-            #expect(!supported.contains(code))
-        }
-        #expect(await LanguageCatalog.engines(supporting: "fr-CA").contains(.translateGemma))
-    }
-}
-// Existing languageCatalogMatchesMADLAD asserts the OLD exact union of MADLAD
-// codes and popular codes. If MAIN admits TranslateGemma's declared region rows
-// into the common picker, update that existing expectation to the new intended
-// union; do not weaken this new test or keep contradictory catalog contracts.
-
 /// Language codes fail silently. A code an engine does not recognise produces no
 /// translation and no error message — the caption simply stays untranslated —
 /// so these are the assertions that would have caught it.
@@ -107,24 +87,6 @@ struct LanguageTests {
                 "\(unnamed) of \(LanguageCatalog.all.count) languages have no name")
     }
 
-    @Test("Qwen is told an English language name, whatever the Mac's language is")
-    func qwenPromptNameIsAlwaysEnglish() {
-        // The prompt and all its few-shot examples are English. Feeding it
-        // "Chinesisch" on a German Mac mixes languages inside one instruction,
-        // which is what a small model handles worst.
-        #expect(LLMLanguageProvider.nativeCode(for: "zh-Hans")?.contains("Chinese") == true)
-        #expect(LLMLanguageProvider.nativeCode(for: "de") == "German")
-        #expect(LLMLanguageProvider.nativeCode(for: "sw") == "Swahili")
-    }
-
-    @Test("Qwen separates its stronger languages from the experimental long tail")
-    func qwenQualityTiersAreExplicit() {
-        #expect(LLMLanguageProvider.isStrong("de"))
-        #expect(LLMLanguageProvider.isStrong("de-DE"))
-        #expect(LLMLanguageProvider.isStrong("zh-Hans"))
-        #expect(!LLMLanguageProvider.isStrong("sw"))
-    }
-
     @Test("A language no engine can do is never offered as if it could be")
     func everyOfferedLanguageHasAnEngine() async {
         for lang in LanguageCatalog.all.prefix(60) {
@@ -136,8 +98,7 @@ struct LanguageTests {
     @Test("The language catalog matches the translation catalog")
     func languageCatalogMatchesMADLAD() {
         #expect(Set(LanguageCatalog.all.map(\.code)) ==
-                Set(MADLADLanguages.canonicalCodes).union(LanguageCatalog.popular)
-                    .union(TranslateGemmaTranslator.canonicalCodes))
+                Set(MADLADLanguages.canonicalCodes).union(LanguageCatalog.popular))
     }
 
     @Test("Caption source detection can change per complete sentence")

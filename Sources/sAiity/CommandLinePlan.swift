@@ -38,7 +38,7 @@ enum CommandLinePlan: Equatable {
     static let appVerbs: Set<String> = ["--toggle", "--start", "--stop", "--copy"]
 
     /// `--selftest` gives up after this long. Long enough for a cold first
-    /// launch (dyld resolving Sparkle, MLX and llama, reading the transcript
+    /// launch (dyld resolving Sparkle and MLX, reading the transcript
     /// index) and short enough that a wedged launch fails the job instead of
     /// running until the runner's own timeout.
     static let defaultSmokeTimeout: TimeInterval = 90

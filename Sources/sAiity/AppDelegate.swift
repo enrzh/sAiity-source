@@ -118,7 +118,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var captionHistoryForTests: [CaptionHistoryEntry] { overlay.historyEntriesForTests }
     func configureCaptionTranslatorForTests(_ translator: any Translating, target: String) {
         translationRuntime.active = translator
-        translationRuntime.engine = .hyMT2
+        translationRuntime.engine = .madlad
         translationRuntime.ready = true
         translateTo = target
     }
@@ -297,8 +297,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// Serialises translator replacement, and lets a superseded swap bow out.
     ///
     /// Replacing the translator means releasing gigabytes and loading gigabytes.
-    /// Every change — menu-bar target, Settings target, translation engine, GGUF
-    /// selection — used to fire that off immediately and unserialised, so
+    /// Every change — menu-bar target, Settings target, translation engine —
+    /// used to fire that off immediately and unserialised, so
     /// clicking through a few languages while one load was in flight started a
     /// fresh multi-gigabyte load per click, each holding its own copy alive.
 
@@ -340,7 +340,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 attempted.insert(selected)
                 self.translationRuntime.engine = selected
                 self.translationRuntime.active = selected.makeTranslator()
-                _ = await self.prepareTranslatorIfNeeded(allowRuntimeFallback: false)
+                _ = await self.prepareTranslatorIfNeeded()
                 if self.translationRuntime.ready || self.translationRuntime.active != nil { return }
             }
         }
@@ -420,9 +420,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         requestedTarget ?? captionsTarget
     }
 
-    /// The engine to run, after quarantine. `target` narrows the fallback: an
-    /// engine that cannot translate into it is not a fallback, it is a different
-    /// failure. See `TranslationRuntimeFallback.resolve`.
+    /// The engine to run, or nil once it has been quarantined this session.
     private func selectedTranslationEngine(target: String? = nil) -> TranslationEngine? {
         // Captions historically use the recommended engine when a target
         // is enabled before the user has persisted a picker choice. Keep
@@ -430,7 +428,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // a broken engine for this session.
         let preferred = TranslationEngine.visibleSelection(TranslationEngine.selected)
             ?? .recommended
-        return translationRuntime.fallback.resolve(preferred, for: target)
+        return translationRuntime.quarantined.contains(preferred) ? nil : preferred
     }
 
     private func translationTarget(requestedTarget: String?) -> String? {
@@ -440,14 +438,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     /// Load (and if necessary download) the selected translator. This was the
     /// missing link: the translator object was constructed but `prepare()` was
-    /// never called, so MADLAD and Qwen never downloaded their weights and
+    /// never called, so MADLAD never downloaded its weights and
     /// `translate()` quietly returned nil forever.
     @MainActor
     @discardableResult
     private func prepareTranslatorIfNeeded(requestedTarget: String? = nil,
                                            allowWithoutCaptions: Bool = false,
-                                           sourceLanguage: String? = nil,
-                                           allowRuntimeFallback: Bool = true) async -> Bool {
+                                           sourceLanguage: String? = nil) async -> Bool {
         guard !CaptionSession.shared.isRemovingModels else { return false }
         translationRuntime.idleEviction.cancel()
         guard let target = translationTarget(requestedTarget: requestedTarget) else {
@@ -464,7 +461,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             // state during inference.
             return false
         }
-        // Preparation also crosses into MLX/llama native state. Hold the same
+        // Preparation also crosses into MLX native state. Hold the same
         // lifetime lease as inference so a target/engine swap cannot release
         // the object while its async load is suspended.
         translationRuntime.beginUse()
@@ -480,7 +477,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         // Loading is deferred until a session is actually running, deliberately.
         // Choosing a target used to load the model there and then — 1.9 GB for
-        // MADLAD, up to 2.5 GB for a large GGUF — and hold it for as long as the
+        // MADLAD — and hold it for as long as the
         // app was open, with captions stopped and nothing to translate. That was
         // the largest block of memory this app held for no reason at all.
         // start() calls this again once the session is up.
@@ -493,7 +490,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let src = sourceLanguage ?? detectedLanguage ?? locale.identifier(.bcp47)
         NSLog("sAiity translator: selected=\(selectedEngine.rawValue) object=\(engine.name) src=\(src) dst=\(target)")
         // Frozen BEFORE the await, like `target` above and for the same
-        // reason: the user can switch translator — or Qwen model — while
+        // reason: the user can switch translator while
         // prepare() runs, and reading `.effective` again at the end would
         // pin this load's outcome on whichever asset happens to be selected
         // then. A health record against a model that never ran is worse than
@@ -524,10 +521,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             translationRuntime.ready = false
             // A native loader can leave a partially constructed model object
             // behind before throwing. Drop it before the next attempt; keeping
-            // that object alive is both wasted memory and unsafe for llama/MLX.
+            // that object alive is both wasted memory and unsafe for MLX.
             let failed = translationRuntime.take()
             await translationRuntime.stop(failed)
-            translationRuntime.fallback.quarantine(selectedEngine)
+            translationRuntime.quarantined.insert(selectedEngine)
             // Bytes on disk that refuse to load are damage worth remembering —
             // the Models page turns this into a "Re-download" the user can
             // actually connect to the error, instead of the same status-line
@@ -541,22 +538,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                                                         reason: DiagnosticsRedactor.redact(error.localizedDescription))
                 }
             }
-            let fallback = selectedTranslationEngine(target: target)
-            if allowRuntimeFallback, let fallback, fallback != selectedEngine,
-               translationRuntime.swap == nil {
-                translationRuntime.engine = fallback
-                translationRuntime.active = fallback.makeTranslator()
-                setStatus("\(selectedEngine.displayName) unavailable — trying \(fallback.displayName)")
-                return await prepareTranslatorIfNeeded(requestedTarget: requestedTarget,
-                                                       allowWithoutCaptions: allowWithoutCaptions,
-                                                       sourceLanguage: sourceLanguage,
-                                                       allowRuntimeFallback: false)
-            }
-            if let fallback {
-                setStatus("\(selectedEngine.displayName) unavailable — will use \(fallback.displayName)")
-            } else {
-                setStatus("Translation unavailable: \(error.localizedDescription)")
-            }
+            setStatus("Translation unavailable: \(error.localizedDescription)")
             NSLog("sAiity translator prepare failed: \(error.localizedDescription)")
             return false
         }
@@ -588,8 +570,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// The previous shape was `try? await … , !out.isEmpty`, which flattened
     /// "threw" and "returned nothing" into one branch and retired the engine for
     /// both. That is the harshest possible response to a routine result:
-    /// `TranslationRuntimeFallback.resolve` has no fallback to offer once MADLAD
-    /// is quarantined, and MADLAD is the only selectable engine — so a caption
+    /// there is nothing to switch to once MADLAD is quarantined, and MADLAD is
+    /// the only selectable engine — so a caption
     /// like "Hello." that the model declines to translate ends translation for
     /// the whole app lifetime, while the status line still claims it is running.
     private func runCaptionTranslation(_ text: String,
@@ -634,7 +616,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     /// Retire a translator after repeated native inference failures. The
     /// current caller still holds its use lease, so teardown waits for that
-    /// lease rather than releasing MLX/llama state from inside inference.
+    /// lease rather than releasing MLX state from inside inference.
     private func retireFailedTranslator(_ engine: TranslationEngine,
                                          reason: String) {
         guard translationRuntime.failureBudget.recordFailure() else {
@@ -643,7 +625,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                   translationRuntime.failureBudget.threshold, reason)
             return
         }
-        translationRuntime.fallback.quarantine(engine)
+        translationRuntime.quarantined.insert(engine)
         guard translationRuntime.engine == engine else { return }
         let outgoing = translationRuntime.take()
         NSLog("sAiity translator retired: engine=%@ reason=%@", engine.rawValue, reason)
@@ -990,9 +972,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // Lets the Settings window stop the session and drop loaded models
         // before it deletes their files.
         CaptionSession.shared.releaseModels = { [weak self] in await self?.releaseModels() }
-        // Leftovers from an interrupted download; nothing else cleans these up.
-        FileDownloader.sweepPartials(in: ModelRegistry.root)
-
         NSLog("sAiity launch: screenCapture=\(CGPreflightScreenCaptureAccess())")
 
         NotificationCenter.default.addObserver(forName: .saiityResetBubble, object: nil,

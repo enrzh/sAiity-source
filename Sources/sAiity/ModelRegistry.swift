@@ -53,18 +53,6 @@ enum AssetUse: Sendable {
     /// in use — the other is just bytes that can be deleted freely.
     case whenNemotronTier(chunkMs: Int)
     case whenTranslator(TranslationEngine)
-    case whenQwenVariant(file: String)
-    case whenCleanupModel(file: String)
-
-    var isAdvanced: Bool {
-        switch self {
-        case .captionSpeakers: return false
-        case .whenTranslator(let engine): return engine.isAdvanced
-        case .whenQwenVariant: return true
-        case .whenCleanupModel: return false
-        case .never, .whenNemotronTier: return false
-        }
-    }
 
     /// True when this asset is the one currently selected to do its job.
     var isSelected: Bool {
@@ -76,12 +64,6 @@ enum AssetUse: Sendable {
             return (ASREngine.selected == .nemotron && NemotronEngine.selectedChunkMs == ms)
         case .whenTranslator(let t):
             return TranslationEngine.selected == t
-        case .whenQwenVariant(let f):
-            // `selected?.file == f`, never `selected!` and never `?? ""` — with
-            // nothing chosen this has to be false, not "matches the empty name".
-            return TranslationEngine.selected == .qwen && LocalModel.cleanupSelected?.file == f
-        case .whenCleanupModel(let f):
-            return LocalModel.cleanupSelected?.file == f
         }
     }
 }
@@ -89,7 +71,7 @@ enum AssetUse: Sendable {
 /// One downloadable thing, described once so every surface agrees about it.
 struct ModelAsset: Identifiable, Sendable {
     enum Family: Int, Sendable, Comparable {
-        case recognition, translation, cleanup
+        case recognition, translation
         static func < (a: Family, b: Family) -> Bool { a.rawValue < b.rawValue }
     }
 
@@ -118,7 +100,6 @@ struct ModelAsset: Identifiable, Sendable {
     let removal: AssetRemoval
     let use: AssetUse
 
-    var isAdvanced: Bool { use.isAdvanced }
     /// Nil for assets only macOS can install (Apple speech locales and
     /// translation pairs are requested through their own framework flows).
     let install: (@Sendable (@escaping ProgressSink) async throws -> Void)?
@@ -161,10 +142,6 @@ struct ModelInventory: Sendable {
     let assets: [AssetStatus]
     let ownedBytes: Int64
     let strayBytes: Int64
-    /// Incomplete files belonging to retired engines. They stay out of the
-    /// product catalogue, but the cleanup action must still be able to reach
-    /// them without making the user remove every current model.
-    let retiredPartialBytes: Int64
 }
 
 /// The one place that knows about every model on disk.
@@ -215,29 +192,9 @@ enum ModelRegistry {
     // MARK: - The catalogue
 
     static func assets() -> [ModelAsset] {
-        // Translation is MADLAD-only in the product. Keep the local GGUF
-        // catalogue, but do not expose retired Hy-MT2 or Qwen translation
-        // downloads in the Models page.
         ASREngine.allCases.flatMap(\.assetDescriptors)
             + TranslationEngine.userSelectableCases.flatMap(\.assetDescriptors)
-            + TranslationEngine.qwen.assetDescriptors
             + [CaptionSpeakerTracker.asset]
-    }
-
-    /// Descriptors for weights that an older build could have downloaded. They
-    /// are deliberately not part of `assets()` and never appear as selectable
-    /// rows; this list exists only so an interrupted transfer can be cleaned
-    /// without deleting the user's current models.
-    static func retiredAssets() -> [ModelAsset] {
-        TranslationEngine.hyMT2.assetDescriptors
-    }
-
-    static func retiredPartialAssets() -> [ModelAsset] {
-        retiredAssets().filter { status(of: $0).isPartial }
-    }
-
-    static func retiredPartialBytes() -> Int64 {
-        retiredPartialAssets().reduce(Int64(0)) { $0 + status(of: $1).bytesOnDisk }
     }
 
     /// Fast readiness check for failure bookkeeping. It deliberately avoids
@@ -276,9 +233,8 @@ enum ModelRegistry {
             let bytes = Int64((try? fm.attributesOfItem(
                 atPath: url.path)[.size] as? Int) ?? 0)
             let complete = isInstalled(asset)
-            // Resume state counts. FileDownloader now keeps `<file>.part` and
-            // its validator across a cancel or a quit, deliberately — but a
-            // row that says "not downloaded" while gigabytes sit beside it is
+            // Resume state counts. A `<file>.part` can outlive a cancel or a
+            // quit — and a row that says "not downloaded" while gigabytes sit beside it is
             // the same dishonesty this page was built to end. Reported as a
             // partial, which is exactly what it is, and what gives the row
             // its Resume/Remove controls.
@@ -300,15 +256,11 @@ enum ModelRegistry {
 
     static func inventorySnapshot() -> ModelInventory {
         let statuses = assets().map(status(of:))
-        let retiredPartials = retiredPartialAssets().map(status(of:))
         let owned = byteSize(of: root)
         let known = statuses.reduce(Int64(0)) { $0 + $1.bytesOnDisk }
-            + retiredPartials.reduce(Int64(0)) { $0 + $1.bytesOnDisk }
-        let retiredBytes = retiredPartials.reduce(Int64(0)) { $0 + $1.bytesOnDisk }
         return ModelInventory(assets: statuses,
                               ownedBytes: owned,
-                              strayBytes: max(0, owned - known),
-                              retiredPartialBytes: retiredBytes)
+                              strayBytes: max(0, owned - known))
     }
 
     // MARK: - Totals
@@ -340,9 +292,7 @@ enum ModelRegistry {
         LoadHealth.clear(asset.id)
         // Resume state goes with the asset it belongs to. Deleting a model
         // and leaving a multi-gigabyte `.part` behind — invisible to every
-        // per-asset control, swept by nothing since sweepPartials now
-        // deliberately preserves validator-backed partials — is a leak the
-        // user has no way to find.
+        // per-asset control — is a leak the user has no way to find.
         try? FileManager.default.removeItem(at: url.appendingPathExtension("part"))
         try? FileManager.default.removeItem(at: url.appendingPathExtension("part.etag"))
         do {

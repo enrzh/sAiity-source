@@ -26,11 +26,11 @@ struct ModelRegistryTests {
     @Test("No asset can delete the models root")
     func removalNeverTargetsTheRoot() {
         // The bug this locks down: Nemotron's directory constant WAS the shared
-        // models root, so "delete Nemotron" resolved to the parent of qwen,
+        // models root, so "delete Nemotron" resolved to the parent of
         // madlad and the other models — 6.9 GB, one click, no confirmation. It was
         // unreachable only because the engine picker had a single case.
         let root = ModelRegistry.root.standardizedFileURL
-        for asset in ModelRegistry.assets() + ModelRegistry.retiredAssets() {
+        for asset in ModelRegistry.assets() {
             guard case .remove(let url) = asset.removal else {
                 Issue.record("\(asset.id) has no removal path"); continue
             }
@@ -52,9 +52,6 @@ struct ModelRegistryTests {
         for expected in ["asr.nemotron", "asr.nemotron.fast", "mt.madlad"] {
             #expect(ids.contains(expected), "missing asset \(expected)")
         }
-        // Listed again: Hy-MT2 is a selectable engine, so its 1.1 GB download
-        // belongs on the Models page next to MADLAD's 1.9 GB one.
-        #expect(ids.contains("mt.hymt2.1.8b.q4"))
         #expect(ids.filter { $0 == CaptionSpeakerTracker.assetID }.count == 1,
                 "the optional local speaker model must be represented exactly once")
         #expect(!ids.contains { $0.contains("diarization") }, "a retired diarization asset remains")
@@ -62,34 +59,12 @@ struct ModelRegistryTests {
         // only reach the pairs macOS had, and it kept a whole second code path
         // alive for one engine.
         #expect(!ids.contains { $0.contains("apple") }, "Apple was removed; a stale asset remains")
-        // Cleanup models are catalogued separately from translation engines.
-        #expect(ids.filter { $0.hasPrefix("mt.llm.") }.count == LocalModel.all.count)
-    }
-
-    @Test("Translation assets keep advanced models out of the primary group")
-    func translationAssetsHaveClearTiers() {
-        let madlad = TranslationEngine.madlad.assetDescriptors
-        let specialist = TranslationEngine.hyMT2.assetDescriptors
-        let local = TranslationEngine.qwen.assetDescriptors
-
-        #expect(madlad.allSatisfy { !$0.isAdvanced })
-        #expect(specialist.allSatisfy { $0.isAdvanced })
-        #expect(local.allSatisfy { $0.family == .cleanup })
-        #expect(!local.contains { $0.title.lowercased().contains("qwen") })
     }
 
     @Test("Everything the app downloads can be downloaded and deleted from the UI")
     func ourAssetsAreFullyManageable() {
-        let imported = Set(LocalModel.custom.compactMap {
-            if case .importedFile = $0.source { return "mt.llm.\($0.file)" }
-            return nil
-        })
         for asset in ModelRegistry.assets() {
-            // An imported file has no source to download from — by design its
-            // only action is Delete.
-            if !imported.contains(asset.id) {
-                #expect(asset.install != nil, "\(asset.id) has no download path")
-            }
+            #expect(asset.install != nil, "\(asset.id) has no download path")
             guard case .remove = asset.removal else {
                 Issue.record("\(asset.id) has no delete path")
                 continue
@@ -178,8 +153,7 @@ struct DownloadCoordinatorTests {
     }
 
     /// The defect: two callers wanting the same model each ran their own
-    /// transfer, and for a GGUF that means each deleting the other's staging
-    /// file. One run, two callers.
+    /// transfer. One run, two callers.
     @Test("A second caller joins the transfer instead of starting another")
     func secondCallerJoins() async throws {
         let counter = Counter()
@@ -266,11 +240,8 @@ struct DownloadCoordinatorTests {
     @Test("Asset ids match the descriptors that carry them")
     func idsAgreeWithDescriptors() {
         #expect(AssetID.madlad == "mt.madlad")
-        #expect(AssetID.hyMT2 == "mt.hymt2.1.8b.q4")
-        #expect(AssetID.llm(file: "x.gguf") == "mt.llm.x.gguf")
         let ids = Set(ModelRegistry.snapshot().map(\.asset.id))
         #expect(ids.contains(AssetID.madlad))
-        #expect(ids.contains(AssetID.hyMT2))
     }
 }
 

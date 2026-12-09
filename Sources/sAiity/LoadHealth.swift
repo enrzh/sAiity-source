@@ -3,7 +3,7 @@ import Foundation
 /// Records "the bytes are on disk, but they did not load" per asset.
 ///
 /// Presence checks are marker-file-thin — Nemotron's `isDownloaded()` is a
-/// single metadata.json existence test, a GGUF just has to exist — so a
+/// single metadata.json existence test — so a
 /// corrupted tree passes them forever: every Start repeats the same load
 /// error in the status line while the Models page shows the asset as
 /// installed, with only a generic Delete nobody has a reason to connect to

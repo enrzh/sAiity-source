@@ -1,5 +1,4 @@
 import Foundation
-import SaiityLLM
 import Testing
 
 @testable import sAiity
@@ -84,65 +83,6 @@ extension LocalGenerationTests {
         #expect(timing?.runID == nil && timing?.cold == true && timing?.modelLoadCount == 1)
         #expect(timing?.modelCallCount == nil)
         #expect(timing.map { $0.seconds.isFinite && $0.seconds >= 0 } == true)
-    }
-
-    @Test("installed native model enforces budgets and acknowledges cancellation",
-          .enabled(if: ProcessInfo.processInfo.environment["SAIITY_NATIVE_GENERATION_BENCHMARK"] == "1"))
-    func nativeLimits() async throws {
-        guard FileManager.default.fileExists(atPath: HyMT2Translator.localURL.path) else {
-            Issue.record("Installed Hy-MT2 weights required; downloads are disabled")
-            return
-        }
-        let loadedAt = ContinuousClock.now
-        let model = try #require(LLM(from: HyMT2Translator.localURL,
-            template: HyMT2Translator.template, temp: 0.1, maxTokenCount: 2048))
-        model.update = { _ in }
-        model.postprocess = { _ in }
-        print("SAIITY_NATIVE_BENCHMARK prepareSeconds=\(seconds(loadedAt)) memoryBytes=\(MemoryPolicy.physicalFootprint())")
-        let prompt = "Translate into German: " + String(repeating: "The project will ship tomorrow. ", count: 15)
-        await model.core.setGenerationBudget(maximumGeneratedTokens: 4, maximumDuration: 15)
-        await model.respond(to: prompt)
-        #expect(await model.core.generationWasLimited)
-        #expect(await model.core.generatedTokenCount == 4)
-        model.history = []
-        await model.core.setGenerationBudget(maximumGeneratedTokens: 512, maximumDuration: 0)
-        await model.respond(to: prompt)
-        #expect(await model.core.generationWasLimited)
-        #expect(await model.core.generatedTokenCount == 0)
-        model.history = []
-        await model.core.setGenerationBudget(maximumGeneratedTokens: 512, maximumDuration: 15)
-        let task = Task { await model.respond(to: prompt) }
-        let waiting = ContinuousClock.now
-        while await model.core.generatedTokenCount == 0, waiting.duration(to: .now) < .seconds(10) {
-            await Task.yield()
-        }
-        let cancelledAt = ContinuousClock.now
-        task.cancel()
-        await task.value
-        await model.core.waitForGeneration()
-        #expect(seconds(cancelledAt) < 5)
-        print("SAIITY_NATIVE_BENCHMARK cancelSeconds=\(seconds(cancelledAt))")
-        // The cancelled request must not stop a subsequent generation.
-        model.history = []
-        let result = try await LocalGeneration.run(model,
-            user: "Translate into German: Please send the invoice today.",
-            payload: "Please send the invoice today.")
-        #expect(result != nil)
-        #expect(await model.core.generatedTokenCount > 0)
-        #expect(!(await model.core.generationWasLimited))
-    }
-
-    private func seconds(_ start: ContinuousClock.Instant) -> Double {
-        let duration = start.duration(to: .now).components
-        return Double(duration.seconds) + Double(duration.attoseconds) / 1e18
-    }
-    @Test("output budget reserves context and never silently truncates an oversized request")
-    func outputBudget() {
-        #expect(LocalGeneration.outputLimit(inputTokens: 5, promptTokens: 100) == 96)
-        #expect(LocalGeneration.outputLimit(inputTokens: 300, promptTokens: 700) == 932)
-        #expect(LocalGeneration.outputLimit(inputTokens: 700, promptTokens: 1_600) == nil)
-        #expect(LocalGeneration.fixedOutputLimit(promptTokens: 400, outputTokens: 320) == 320)
-        #expect(LocalGeneration.fixedOutputLimit(promptTokens: 1_800, outputTokens: 320) == nil)
     }
 
     @Test("benchmark scoring distinguishes missing words and CJK character errors")

@@ -7,7 +7,9 @@ final class TranslationRuntime {
     var engine: TranslationEngine?
     var preparedTarget: String?
     var ready = false
-    var fallback = TranslationRuntimeFallback()
+    /// Engines written off for this app session. In memory on purpose: a new
+    /// build or a repaired model gets a fresh chance.
+    var quarantined: Set<TranslationEngine> = []
     var failureBudget = TranslationFailureBudget()
     let gate = TranslationInferenceGate()
     let idleEviction = IdleEviction()

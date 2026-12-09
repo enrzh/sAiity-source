@@ -19,7 +19,7 @@ struct ModelsView: View {
     }
 
     private var interruptedBytes: Int64 {
-        state.assets.filter(\.isPartial).reduce(0) { $0 + $1.bytesOnDisk } + state.retiredPartialBytes
+        state.assets.filter(\.isPartial).reduce(0) { $0 + $1.bytesOnDisk }
     }
 
     var body: some View {
@@ -46,9 +46,6 @@ struct ModelsView: View {
 
             familySection("Speech recognition", family: .recognition)
             familySection("Translation", family: .translation)
-            if !assets(.cleanup).isEmpty {
-                familySection("Dictation cleanup", family: .cleanup)
-            }
 
             Section {
                 if interruptedBytes > 0 {
@@ -59,12 +56,6 @@ struct ModelsView: View {
                         Text("Interrupted downloads")
                         Text(verbatim: ModelRegistry.format(interruptedBytes))
                     }
-                }
-                LabeledContent {
-                    Button("Manage…") { state.showLocalModels = true }
-                } label: {
-                    Text("Other cleanup models")
-                    Text("Add or forget your own local models.")
                 }
                 if state.ownedBytes > 0 {
                     LabeledContent("All models") {
@@ -81,7 +72,6 @@ struct ModelsView: View {
         }
         .formStyle(.grouped)
         .task { await state.refreshModelsAsync() }
-        .sheet(isPresented: $state.showLocalModels) { LocalModelsView(state: state) }
     }
 
     @ViewBuilder

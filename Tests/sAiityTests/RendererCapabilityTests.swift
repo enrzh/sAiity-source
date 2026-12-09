@@ -85,7 +85,7 @@ struct RendererCapabilityTests {
         for asset in assets {
             print("REGISTRY   \(asset.id)  \(asset.family == .recognition ? "recognition" : "translation")  recommended=\(asset.recommended)")
         }
-        #expect(assets.count >= 5,
+        #expect(assets.count >= 4,
                 "the registry produced \(assets.count) rows; the Models page would be empty")
         #expect(assets.contains { $0.family == .recognition },
                 "nothing recognisable to download")

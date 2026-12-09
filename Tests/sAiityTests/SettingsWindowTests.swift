@@ -36,56 +36,6 @@ extension SavedTranscriptOperationTests.SettingsWindowTests {
         try await coordinator.run("after") { await MainActor.run { calls += 1 } }
         #expect(calls == 1)
     }
-
-    @Test("load health uses the frozen asset, clears only on a real load, and ignores absent files")
-    func loadHealthBindsFrozenSyntheticAsset() async throws {
-        let defaults = UserDefaults.standard
-        let keys = ["customLLMModels", "cleanupModelFile", "qwenModelFile", "assetLoadFailures"]
-        let previous = keys.map { ($0, defaults.object(forKey: $0)) }
-        defer { for (key, value) in previous { defaults.set(value, forKey: key) } }
-        let model = LocalModel(source: .importedFile, file: "gemma-health-\(UUID().uuidString).gguf",
-            label: "Synthetic cleanup fixture", bytes: 4, recommended: false, note: "", licence: "test")
-        let id = AssetID.llm(file: model.file) // Frozen before any loader await/selection change.
-        try FileManager.default.createDirectory(at: LocalModel.directory, withIntermediateDirectories: true)
-        try Data("fake".utf8).write(to: model.localURL)
-        defer { try? FileManager.default.removeItem(at: model.localURL) }
-        LocalModel.custom = LocalModel.custom + [model]
-        LocalModel.cleanupSelected = model
-        let otherHealth = LoadHealth.all
-        var calls = 0
-        do {
-            let _: Int = try await LocalGeneration.loadModel(assetID: id, {
-                calls += 1
-                await Task.yield()
-                LocalModel.cleanupSelected = nil // An asset selected later must not inherit this failure.
-                throw CocoaError(.fileReadCorruptFile)
-            }, onTiming: { _ in })
-            Issue.record("synthetic loader failure became success")
-        } catch { #expect(error is CocoaError) }
-        #expect(calls == 1 && LoadHealth.reason(for: id) != nil)
-        #expect(LoadHealth.all.filter { $0.key != id } == otherHealth.filter { $0.key != id })
-
-        LoadHealth.recordFailureIfInstalled(id, reason: "synthetic prior fault")
-        for error in [CancellationError() as any Error, URLError(.cancelled),
-                      TranslationEngineError.runtimeUnavailable("synthetic resource shortage")] {
-            let before = LoadHealth.all
-            do {
-                let _: Int = try await LocalGeneration.loadModel(assetID: id, { throw error }, onTiming: { _ in })
-                Issue.record("throwing loader became success")
-            } catch {}
-            #expect(LoadHealth.all == before) // No new damage and no clearing of an earlier fault.
-        }
-        let value = try await LocalGeneration.loadModel(assetID: id, { calls += 1; return 42 }, onTiming: { _ in })
-        #expect(value == 42 && calls == 2 && LoadHealth.reason(for: id) == nil)
-
-        try FileManager.default.removeItem(at: model.localURL)
-        let beforeMissing = LoadHealth.all
-        do {
-            let _: Int = try await LocalGeneration.loadModel(assetID: id, { calls += 1; throw CocoaError(.fileReadCorruptFile) },
-                onTiming: { _ in })
-        } catch {}
-        #expect(calls == 3 && LoadHealth.all == beforeMissing) // Not installed, even though loader threw.
-    }
 }
 
 extension SavedTranscriptOperationTests.SettingsWindowTests {
@@ -101,54 +51,13 @@ extension SavedTranscriptOperationTests.SettingsWindowTests {
         defer { session.releaseModels = saved; session.setRemovingModels(removing) }
         var releases = 0
         session.releaseModels = { releases += 1 }
-        let asset = ModelAsset(id: "test.busy", family: .cleanup, title: "Synthetic", detail: "",
+        let asset = ModelAsset(id: "test.busy", family: .translation, title: "Synthetic", detail: "",
             recommended: false, licence: nil, advertisedBytes: 4, storage: .file(file, expectedBytes: 4),
             removal: .remove(file), use: .never, install: nil)
         let state = AppState()
         await state.delete(asset, prepareForCleanup: { false })
         #expect(FileManager.default.fileExists(atPath: file.path))
         #expect(state.modelError != nil && releases == 0 && !session.isRemovingModels)
-    }
-
-    @Test("Forget keeps custom metadata until native release and uses the guarded removal path")
-    func forgetWaitsForNativeBeforeMetadata() async throws {
-        let defaults = UserDefaults.standard
-        let keys = ["customLLMModels", "cleanupModelFile", "qwenModelFile", "assetLoadFailures", "translationEngine"]
-        let previous = keys.map { ($0, defaults.object(forKey: $0)) }
-        defer { for (key, value) in previous { defaults.set(value, forKey: key) } }
-        let model = LocalModel(source: .importedFile, file: "gemma-forget-\(UUID().uuidString).gguf",
-            label: "Synthetic", bytes: 4, recommended: false, note: "", licence: "test")
-        try FileManager.default.createDirectory(at: LocalModel.directory, withIntermediateDirectories: true)
-        try Data("fake".utf8).write(to: model.localURL)
-        defer { try? FileManager.default.removeItem(at: model.localURL) }
-        LocalModel.custom += [model]
-        let state = AppState()
-        state.llmModel = model
-        let session = CaptionSession.shared
-        let saved = session.releaseModels, removing = session.isRemovingModels
-        defer { session.releaseModels = saved; session.setRemovingModels(removing) }
-        let gate = AsyncStream<Void>.makeStream()
-        defer { gate.continuation.yield(()); gate.continuation.finish() }
-        var releaseEntered = false, finished = false
-        session.releaseModels = {
-            releaseEntered = true
-            #expect(session.isRemovingModels)
-            #expect(LocalModel.custom.contains { $0.file == model.file })
-            #expect(state.llmModel?.file == model.file)
-            for await _ in gate.stream { break }
-        }
-        let forget = Task { await state.forgetCustomModel(model); finished = true }
-        let deadline = ContinuousClock.now + .seconds(2)
-        while !releaseEntered, !finished, ContinuousClock.now < deadline { await Task.yield() }
-        #expect(releaseEntered && !finished)
-        if releaseEntered { #expect(FileManager.default.fileExists(atPath: model.localURL.path)) }
-        gate.continuation.yield(())
-        gate.continuation.finish()
-        await forget.value
-        #expect(state.modelError == nil && !session.isRemovingModels)
-        #expect(!LocalModel.custom.contains { $0.file == model.file })
-        #expect(state.llmModel == nil && LocalModel.cleanupSelected == nil)
-        #expect(!FileManager.default.fileExists(atPath: model.localURL.path))
     }
 
     @Test("unselected old warm owner drains before unlink and keeps removal admission closed")
@@ -163,7 +72,7 @@ extension SavedTranscriptOperationTests.SettingsWindowTests {
         let keys = ["asrEngine", "translationEngine",
                     "translateTo",
                     CaptionStyle.key,
-                    "cleanupModelFile", "qwenModelFile", "assetLoadFailures"]
+                    "assetLoadFailures"]
         let previous = keys.map { ($0, defaults.object(forKey: $0)) }
         let session = CaptionSession.shared
         let previousRelease = session.releaseModels
@@ -191,7 +100,7 @@ extension SavedTranscriptOperationTests.SettingsWindowTests {
             releaseFinished = true
             events.append("release-exit")
         }
-        let asset = ModelAsset(id: "test.old-warm.\(UUID().uuidString)", family: .cleanup,
+        let asset = ModelAsset(id: "test.old-warm.\(UUID().uuidString)", family: .translation,
             title: "Synthetic old warm owner", detail: "", recommended: false, licence: nil,
             advertisedBytes: 4, storage: .file(file, expectedBytes: 4),
             removal: .remove(file), use: .never, install: nil,
@@ -391,15 +300,15 @@ extension SavedTranscriptOperationTests {
 
         let state = AppState()
         state.assets = [ModelRegistry.status(of: partial), ModelRegistry.status(of: complete)]
-        let freed = await state.clearInterruptedDownloads(includeRetired: false)
+        let freed = await state.clearInterruptedDownloads()
 
         #expect(freed == 2048)
         #expect(!FileManager.default.fileExists(atPath: partialURL.path))
         #expect(FileManager.default.fileExists(atPath: completeURL.path))
     }
 
-    @Test("legacy Qwen translation selections fall back to MADLAD")
-    func legacyQwenSelectionDoesNotRemainInVisiblePicker() {
+    @Test("legacy translation selections fall back to MADLAD")
+    func legacySelectionDoesNotRemainInVisiblePicker() {
         let defaults = UserDefaults.standard
         let keys = ["translationEngine"]
         let snapshot = keys.map { ($0, defaults.object(forKey: $0)) }
@@ -409,9 +318,11 @@ extension SavedTranscriptOperationTests {
                 else { defaults.removeObject(forKey: key) }
             }
         }
-        defaults.set(TranslationEngine.qwen.rawValue, forKey: "translationEngine")
-        #expect(TranslationEngine.visibleSelection(TranslationEngine.selected) == nil)
-        #expect(TranslationEngine.effective == .madlad)
+        for legacy in ["hyMT2", "translateGemma", "qwen"] {
+            defaults.set(legacy, forKey: "translationEngine")
+            #expect(TranslationEngine.visibleSelection(TranslationEngine.selected) == nil)
+            #expect(TranslationEngine.effective == .madlad)
+        }
     }
 
     @Test("an explicitly requested translation target wins over the captions target")

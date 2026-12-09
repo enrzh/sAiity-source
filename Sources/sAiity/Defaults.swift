@@ -5,10 +5,9 @@ import Foundation
 /// The read-with-fallback / write-back pair was hand-rolled per setting across
 /// six files, each with its own small differences — which is exactly how new
 /// settings kept re-inventing the pattern and one of them ended up posting a
-/// notification the others did not. Two deliberately keep custom accessors and
-/// say why: `CaptionStyle.current` posts a change notification so the live
-/// bubble follows the sliders, and `LocalModel.cleanupSelected` resolves against a
-/// catalogue rather than storing the value itself.
+/// notification the others did not. `CaptionStyle.current` deliberately keeps a
+/// custom accessor: it posts a change notification so the live bubble follows
+/// the sliders.
 @propertyWrapper
 struct Defaults<Value>: Sendable where Value: Sendable {
     private let key: String

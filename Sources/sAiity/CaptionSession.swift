@@ -4,7 +4,7 @@ import Observation
 /// A thin bridge between the running caption session and the Settings window.
 ///
 /// Deleting a model is only safe when nothing is holding it open. Unlinking a
-/// file that CoreML or llama.cpp has mmap'd *succeeds* — the engine keeps
+/// file that CoreML or MLX has mmap'd *succeeds* — the engine keeps
 /// running from the now-nameless inode and the blocks are not returned until the
 /// last descriptor closes. So an app that deletes under a live session reports
 /// "removed" while the disk does not move an inch. Nothing in the Settings

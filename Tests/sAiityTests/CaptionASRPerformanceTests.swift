@@ -441,11 +441,6 @@ struct CaptionASRPerformanceTests {
         defer { MADLADTranslator.metalLibraryRootOverride = nil }
         switch ProcessInfo.processInfo.environment["SAIITY_CAPTION_BENCHMARK_TRANSLATION"] ?? "off" {
         case "off": translator = nil
-        case "hy-mt2":
-            guard HyMT2Translator.isDownloaded else {
-                throw BenchmarkError("Installed Hy-MT2 required; downloads disabled")
-            }
-            translator = HyMT2Translator()
         case "madlad":
             guard MADLADTranslator.isDownloaded(), MADLADTranslator.hasBundledMetalLibrary else {
                 throw BenchmarkError("Installed MADLAD and test-bundle Metal resources required; downloads disabled")

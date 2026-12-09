@@ -70,7 +70,7 @@ enum MoveToApplications {
         // Always stage, then install — including the fresh-install case, which
         // used to copy straight to the destination. FileManager does not clean
         // up a partially written destination, so a copy that died mid-way (a
-        // full disk is the realistic cause; this bundle carries llama and MLX)
+        // full disk is the realistic cause; this bundle carries MLX)
         // left a truncated sAiity.app in /Applications that launches to a
         // crash. Staging inside /Applications, not /tmp, keeps the final step
         // a same-volume rename rather than a second full copy.

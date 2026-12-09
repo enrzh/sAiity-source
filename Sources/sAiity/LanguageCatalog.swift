@@ -71,7 +71,6 @@ enum LanguageCatalog {
     static let all: [AppLanguage] = {
         var codes = MADLADLanguages.canonicalCodes
         codes.formUnion(popular)
-        codes.formUnion(TranslateGemmaTranslator.canonicalCodes)
         return codes.map(AppLanguage.init(code:))
             .sorted { $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending }
     }()
@@ -83,9 +82,6 @@ enum LanguageCatalog {
     /// spawning async tasks or rescanning every engine for every row.
     private static let supportedCodesByEngine: [TranslationEngine: Set<String>] = [
         .madlad: MADLADLanguageProvider.canonicalCodes,
-        .hyMT2: HyMT2LanguageProvider.canonicalCodes,
-        .translateGemma: TranslateGemmaTranslator.canonicalCodes,
-        .qwen: LLMLanguageProvider.canonicalCodes,
     ]
 
     static func supportedCodes(for engine: TranslationEngine) -> Set<String> {

@@ -150,4 +150,31 @@ import Testing
             Issue.record("changed number accepted"); return
         }
     }
+
+    @Test("Shared validator rejects unsafe translation output")
+    func validatorRejectsEmptyAndEchoedOutput() {
+        let empty = TranslationOutputValidator.sanitize("", input: "hello", target: "en")
+        let echoed = TranslationOutputValidator.sanitize("hello", input: "hello", target: "en")
+
+        guard case .rejected(let emptyWhy, let emptyRetryable) = empty else {
+            Issue.record("empty output was accepted")
+            return
+        }
+        #expect(emptyWhy == "empty")
+        #expect(!emptyRetryable)
+
+        guard case .rejected(let echoWhy, let echoRetryable) = echoed else {
+            Issue.record("echoed input was accepted")
+            return
+        }
+        #expect(echoWhy == "echoed input")
+        #expect(echoRetryable)
+
+        guard case .ok(let valid) = TranslationOutputValidator.sanitize(
+            "Good morning", input: "guten morgen", target: "en") else {
+            Issue.record("valid English translation was rejected")
+            return
+        }
+        #expect(valid == "Good morning")
+    }
 }

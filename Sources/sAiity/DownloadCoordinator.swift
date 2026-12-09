@@ -2,19 +2,11 @@ import Foundation
 
 /// One fetch per model, however many callers want it.
 ///
-/// Four places pull model bytes, and only one of them — `AppState.download`,
-/// behind Settings' `activeDownload == nil` guard — knew about any of the
-/// others: `NemotronEngine.load`, `MADLADTranslator.prepare` and `LocalLLMTranslator.prepare` all fetch on the
-/// caption path, where a session start is what triggers them.
-///
-/// That is not merely wasteful. `FileDownloader.download` stages into
-/// `<destination>.part` and begins with an unconditional `try? removeItem(at:)`
-/// of it, so two transfers of the same GGUF delete each other's staged bytes:
-/// press Start with a translation target set, then press Download on the same
-/// row in Settings — which is still offered, because `activeDownload` is nil —
-/// and the two races end with one throwing, the other's `catch` removing what
-/// is left, and up to twice the bytes pulled to install nothing. The three
-/// directory-tree assets collide the same way inside their own downloaders.
+/// Three places pull model bytes, and only one of them — `AppState.download`,
+/// behind Settings' `activeDownload == nil` guard — knew about the others:
+/// `NemotronEngine.load` and `MADLADTranslator.prepare` both fetch on the
+/// caption path, where a session start is what triggers them. Two transfers of
+/// the same directory-tree asset collide inside its downloader.
 ///
 /// ## Single-flight per asset, and nothing more
 ///
@@ -134,9 +126,8 @@ actor DownloadCoordinator {
               let continuation = t.waiters.removeValue(forKey: ticket) else { return }
         continuation.resume(throwing: CancellationError())
         // Nobody is waiting for these bytes any more, so stop paying for them.
-        // FileDownloader keeps its `.part` and validator on cancellation and
-        // resumes from them next attempt; the FluidAudio-backed assets manage
-        // their own per-file cache directories.
+        // The FluidAudio-backed assets manage their own per-file cache
+        // directories.
         if t.waiters.isEmpty { t.task?.cancel() }
     }
 }
@@ -154,7 +145,4 @@ enum AssetID {
         chunkMs < NemotronEngine.chunkMs ? "asr.nemotron.fast" : "asr.nemotron"
     }
     static let madlad = "mt.madlad"
-    static let hyMT2 = "mt.hymt2.1.8b.q4"
-    static let translateGemma = "mt.translategemma.4b.q4"
-    static func llm(file: String) -> String { "mt.llm.\(file)" }
 }

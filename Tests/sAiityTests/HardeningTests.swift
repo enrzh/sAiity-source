@@ -70,17 +70,6 @@ import Testing
         #expect(retired)
     }
 
-    @Test("a failed specialist translator falls back once and does not loop")
-    func translationRuntimeFallback() {
-        var state = TranslationRuntimeFallback()
-        #expect(state.resolve(.hyMT2) == .hyMT2)
-        state.quarantine(.hyMT2)
-        #expect(state.resolve(.hyMT2) == .madlad)
-        state.quarantine(.madlad)
-        #expect(state.resolve(.hyMT2) == nil)
-        #expect(state.resolve(.madlad) == nil)
-    }
-
     @Test("benchmark scorer reports WER and preserves language order")
     func benchmarkScoring() {
         #expect(CaptionBenchmarkScorer.wordErrorRate(

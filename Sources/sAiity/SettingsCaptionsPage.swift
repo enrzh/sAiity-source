@@ -27,7 +27,6 @@ struct CaptionsView: View {
         .onReceive(NotificationCenter.default.publisher(for: Diagnostics.changed)) { _ in
             diagnosticsRevision += 1
         }
-        .sheet(isPresented: $state.showLocalModels) { LocalModelsView(state: state) }
         .sheet(isPresented: $state.showTranslationPicker) {
             TranslationTargetPicker(state: state,
                                     target: $state.translateTo,

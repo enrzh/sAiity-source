@@ -624,7 +624,7 @@ extension SavedTranscriptOperationTests {
 
             CaptionSession.shared.beginRetranslation()
             await state.delete(asset)
-            let cleared = await state.clearInterruptedDownloads(includeRetired: false)
+            let cleared = await state.clearInterruptedDownloads()
             let removed = await state.removeAllDownloads()
             let quiesced = await app.prepareForModelCleanup()
             CaptionSession.shared.endRetranslation()
