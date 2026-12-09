@@ -135,6 +135,14 @@ struct AssetStatus: Identifiable, Sendable {
     }
 }
 
+/// A top-level entry under the models root that no current asset owns, such
+/// as the weights of an engine this build no longer has.
+struct OrphanedModelFiles: Identifiable, Sendable, Equatable {
+    let name: String
+    let bytes: Int64
+    var id: String { name }
+}
+
 /// One coherent filesystem read used by the model settings page. Keeping the
 /// totals beside the per-asset statuses prevents three independent directory
 /// scans from disagreeing during a download.
@@ -142,6 +150,7 @@ struct ModelInventory: Sendable {
     let assets: [AssetStatus]
     let ownedBytes: Int64
     let strayBytes: Int64
+    let orphans: [OrphanedModelFiles]
 }
 
 /// The one place that knows about every model on disk.
@@ -260,7 +269,8 @@ enum ModelRegistry {
         let known = statuses.reduce(Int64(0)) { $0 + $1.bytesOnDisk }
         return ModelInventory(assets: statuses,
                               ownedBytes: owned,
-                              strayBytes: max(0, owned - known))
+                              strayBytes: max(0, owned - known),
+                              orphans: orphanedFiles())
     }
 
     // MARK: - Totals
@@ -277,6 +287,72 @@ enum ModelRegistry {
     /// overstating it.
     static func strayBytes() -> Int64 {
         inventorySnapshot().strayBytes
+    }
+
+    // MARK: - Old files
+
+    /// Top-level names under `root` that the given assets own, including a
+    /// top-level file's `.part` and `.part.etag`.
+    static func ownedTopLevelNames(of assets: [ModelAsset], in root: URL) -> Set<String> {
+        let base = root.standardizedFileURL.pathComponents
+        var names: Set<String> = []
+        for asset in assets {
+            let url: URL
+            switch asset.storage {
+            case .directory(let u, _): url = u
+            case .file(let u, _): url = u
+            }
+            let parts = url.standardizedFileURL.pathComponents
+            guard parts.count > base.count, Array(parts.prefix(base.count)) == base else { continue }
+            let name = parts[base.count]
+            names.insert(name)
+            if parts.count == base.count + 1 {
+                names.formUnion([name + ".part", name + ".part.etag"])
+            }
+        }
+        return names
+    }
+
+    /// Entries directly under `root` that no asset owns. Hidden entries (which
+    /// include in-flight staging) and `Sessions` are never listed. Sizes do not
+    /// follow symlinks.
+    static func orphanedFiles(in root: URL = root, assets: [ModelAsset]? = nil) -> [OrphanedModelFiles] {
+        let owned = ownedTopLevelNames(of: assets ?? Self.assets(), in: root)
+        guard let names = try? FileManager.default.contentsOfDirectory(atPath: root.path) else { return [] }
+        return names.sorted().compactMap { name in
+            guard !name.hasPrefix("."), name != "Sessions", !owned.contains(name) else { return nil }
+            return OrphanedModelFiles(name: name, bytes: entryBytes(root.appendingPathComponent(name)))
+        }
+    }
+
+    private static func entryBytes(_ url: URL) -> Int64 {
+        guard let attributes = try? FileManager.default.attributesOfItem(atPath: url.path) else { return 0 }
+        switch attributes[.type] as? FileAttributeType {
+        case .typeDirectory?: return byteSize(of: url)
+        case .typeRegular?: return (attributes[.size] as? NSNumber)?.int64Value ?? 0
+        default: return 0
+        }
+    }
+
+    /// Delete one old entry. The target is re-derived from a fresh listing, so
+    /// only a single, currently unowned child of `root` can go; a symlink is
+    /// removed as a link.
+    @discardableResult
+    static func removeOrphan(named name: String, in root: URL = root, assets: [ModelAsset]? = nil) -> Bool {
+        guard !name.isEmpty, name != ".", name != "..", !name.contains("/"),
+              orphanedFiles(in: root, assets: assets).contains(where: { $0.name == name }) else { return false }
+        let target = root.appendingPathComponent(name)
+        guard target.deletingLastPathComponent().standardizedFileURL.path == root.standardizedFileURL.path,
+              target.standardizedFileURL.path != root.standardizedFileURL.path else { return false }
+        do {
+            try FileManager.default.removeItem(at: target)
+            return true
+        } catch {
+            let e = error as NSError
+            if e.domain == NSCocoaErrorDomain && e.code == NSFileNoSuchFileError { return true }
+            NSLog("sAiity remove failed for old model files \(name): \(error.localizedDescription)")
+            return false
+        }
     }
 
     // MARK: - Removing

@@ -1,6 +1,24 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Delete…": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Löschen …" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Supprimer…" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Eliminar…" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "削除…" } }
+      }
+    },
+    "Delete old model files?": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Alte Modelldateien löschen?" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Supprimer les anciens fichiers de modèles ?" } },
+        "es": { "stringUnit": { "state": "translated", "value": "¿Eliminar los archivos de modelos antiguos?" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "古いモデルファイルを削除しますか？" } }
+      }
+    },
     "Model files are being removed. Wait for that to finish.": {
       "extractionState": "manual",
       "localizations": {
@@ -46,6 +64,33 @@
             "value": "コピー済み — 貼り付けを要求しました"
           }
         }
+      }
+    },
+    "Old model files": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Alte Modelldateien" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Anciens fichiers de modèles" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Archivos de modelos antiguos" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "古いモデルファイル" } }
+      }
+    },
+    "These belong to engines this version no longer uses. This frees %@. Current models stay installed.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Sie gehören zu Engines, die diese Version nicht mehr verwendet. Dadurch werden %@ frei. Aktuelle Modelle bleiben installiert." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Ils appartiennent à des moteurs que cette version n’utilise plus. Cela libère %@. Les modèles actuels restent installés." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Pertenecen a motores que esta versión ya no usa. Esto libera %@. Los modelos actuales siguen instalados." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "このバージョンでは使用しなくなったエンジンのファイルです。%@が解放されます。現在のモデルはインストールされたままです。" } }
+      }
+    },
+    "Some old model files could not be deleted.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Einige alte Modelldateien konnten nicht gelöscht werden." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Certains anciens fichiers de modèles n’ont pas pu être supprimés." } },
+        "es": { "stringUnit": { "state": "translated", "value": "No se pudieron eliminar algunos archivos de modelos antiguos." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "一部の古いモデルファイルを削除できませんでした。" } }
       }
     },
     "Translated and copied — paste requested": {

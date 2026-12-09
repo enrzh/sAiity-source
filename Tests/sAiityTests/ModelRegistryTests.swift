@@ -132,6 +132,71 @@ struct ModelRegistryTests {
                 == FileManager.default.fileExists(
                     atPath: NemotronEngine.completionMarkerURL().path))
     }
+
+    private func orphanFixture() throws -> (root: URL, outside: URL, assets: [ModelAsset]) {
+        let scratch = URL(fileURLWithPath: NSTemporaryDirectory())
+            .appendingPathComponent("saiity-orphans-\(UUID().uuidString)")
+        let root = scratch.appendingPathComponent("Models")
+        let outside = scratch.appendingPathComponent("outside")
+        let fm = FileManager.default
+        for dir in ["madlad/int4", "nemotron-multilingual/multilingual", "retired-a", "retired-b", "Sessions", ".incomplete"] {
+            try fm.createDirectory(at: root.appendingPathComponent(dir), withIntermediateDirectories: true)
+        }
+        try fm.createDirectory(at: outside, withIntermediateDirectories: true)
+        try Data(count: 10).write(to: root.appendingPathComponent("retired-a/old.gguf"))
+        try Data(count: 5).write(to: root.appendingPathComponent("stray.gguf"))
+        try Data(count: 3).write(to: root.appendingPathComponent("kept.bin.part"))
+        try Data(count: 100).write(to: outside.appendingPathComponent("keep.bin"))
+        try fm.createSymbolicLink(at: root.appendingPathComponent("link"), withDestinationURL: outside)
+        func asset(_ id: String, _ storage: AssetStorage, _ url: URL) -> ModelAsset {
+            ModelAsset(id: id, family: .translation, title: id, detail: "", recommended: false, licence: nil,
+                       advertisedBytes: nil, storage: storage, removal: .remove(url), use: .never, install: nil)
+        }
+        let madlad = root.appendingPathComponent("madlad")
+        let nemotron = root.appendingPathComponent("nemotron-multilingual/multilingual/2240ms")
+        let kept = root.appendingPathComponent("kept.bin")
+        return (root, outside, [asset("m", .directory(madlad, markers: []), madlad),
+                                asset("n", .directory(nemotron, markers: []), nemotron),
+                                asset("k", .file(kept, expectedBytes: nil), kept)])
+    }
+
+    @Test("Entries under the models root that no current asset owns are listed as old files")
+    func orphansAreListed() throws {
+        let fixture = try orphanFixture()
+        defer { try? FileManager.default.removeItem(at: fixture.root.deletingLastPathComponent()) }
+        let orphans = ModelRegistry.orphanedFiles(in: fixture.root, assets: fixture.assets)
+        #expect(orphans.map(\.name) == ["link", "retired-a", "retired-b", "stray.gguf"])
+        #expect(orphans.first { $0.name == "retired-a" }?.bytes == 10)
+        #expect(orphans.first { $0.name == "stray.gguf" }?.bytes == 5)
+        #expect(orphans.first { $0.name == "link" }?.bytes == 0, "a symlink is sized as the link")
+        let owned = ModelRegistry.ownedTopLevelNames(of: ModelRegistry.assets(), in: ModelRegistry.root)
+        #expect(owned.isSuperset(of: ["madlad", "nemotron-multilingual", "caption-speakers"]))
+    }
+
+    @Test("Deleting an old entry never reaches the root, a kept asset, Sessions or a symlink target")
+    func orphanRemovalIsConfined() throws {
+        let fixture = try orphanFixture()
+        defer { try? FileManager.default.removeItem(at: fixture.root.deletingLastPathComponent()) }
+        let fm = FileManager.default
+        for name in ["", ".", "..", "../outside", "madlad", "nemotron-multilingual", "kept.bin.part",
+                     "Sessions", ".incomplete", "missing"] {
+            #expect(!ModelRegistry.removeOrphan(named: name, in: fixture.root, assets: fixture.assets), "\(name)")
+        }
+        #expect(fm.fileExists(atPath: fixture.root.appendingPathComponent("madlad/int4").path))
+        #expect(fm.fileExists(atPath: fixture.root.appendingPathComponent("Sessions").path))
+        #expect(fm.fileExists(atPath: fixture.root.appendingPathComponent("kept.bin.part").path))
+        #expect(fm.fileExists(atPath: fixture.outside.path))
+
+        #expect(ModelRegistry.removeOrphan(named: "link", in: fixture.root, assets: fixture.assets))
+        #expect((try? fm.destinationOfSymbolicLink(atPath: fixture.root.appendingPathComponent("link").path)) == nil)
+        #expect(fm.fileExists(atPath: fixture.outside.appendingPathComponent("keep.bin").path))
+        for name in ["retired-a", "retired-b", "stray.gguf"] {
+            #expect(ModelRegistry.removeOrphan(named: name, in: fixture.root, assets: fixture.assets))
+            #expect(!fm.fileExists(atPath: fixture.root.appendingPathComponent(name).path))
+        }
+        #expect(ModelRegistry.orphanedFiles(in: fixture.root, assets: fixture.assets).isEmpty)
+        #expect(fm.fileExists(atPath: fixture.root.path))
+    }
 }
 
 @Suite("Download coordination")

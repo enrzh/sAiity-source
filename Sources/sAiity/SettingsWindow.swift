@@ -207,6 +207,8 @@ final class AppState {
     var ownedBytes: Int64 = 0
     /// Bytes under our models root that belong to no known asset.
     var strayTotal: String?
+    /// Top-level entries under the models root that no current model owns.
+    var orphans: [OrphanedModelFiles] = []
     /// The single in-flight download started by this settings state, by
     /// `ModelAsset.id`. Engine preparation also uses the shared coordinator;
     /// destructive actions re-check that coordinator before touching files.
@@ -306,6 +308,7 @@ final class AppState {
         loadFailures = LoadHealth.all
         let total = inventory.ownedBytes
         ownedBytes = total
+        orphans = inventory.orphans
         ownedTotal = total > 0 ? ModelRegistry.format(total) : String(localized: "nothing downloaded")
         let stray = inventory.strayBytes
         // Only worth mentioning once it is a real amount; a few KB of cache
@@ -575,6 +578,22 @@ final class AppState {
             else { freed = removed }
         }
         return freed
+    }
+
+    /// Delete every listed old entry under the models root; current models
+    /// stay. False when refused or when any entry could not be removed.
+    @discardableResult
+    func deleteOrphans() async -> Bool {
+        let names = orphans.map(\.name)
+        var removedAll = false
+        await withModelRemoval {
+            var failed = false
+            for name in names where !ModelRegistry.removeOrphan(named: name) { failed = true }
+            await refreshModelsAsync(force: true)
+            if failed { modelError = String(localized: "Some old model files could not be deleted.") }
+            removedAll = !failed
+        }
+        return removedAll
     }
 
     /// Remove every model the app downloaded. Returns the bytes freed, or nil if

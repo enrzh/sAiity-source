@@ -22,6 +22,10 @@ struct ModelsView: View {
         state.assets.filter(\.isPartial).reduce(0) { $0 + $1.bytesOnDisk }
     }
 
+    private var orphanBytes: Int64 {
+        state.orphans.reduce(0) { $0 + $1.bytes }
+    }
+
     var body: some View {
         Form {
             Section {
@@ -56,6 +60,16 @@ struct ModelsView: View {
                         Text("Interrupted downloads")
                         Text(verbatim: ModelRegistry.format(interruptedBytes))
                     }
+                }
+                if !state.orphans.isEmpty {
+                    LabeledContent {
+                        Button("Delete…", action: confirmDeleteOrphans)
+                            .disabled(state.isModelsLoading || state.hasActiveDownloads)
+                    } label: {
+                        Text("Old model files")
+                        Text(verbatim: ModelRegistry.format(orphanBytes))
+                    }
+                    .help(state.orphans.map(\.name).joined(separator: "\n"))
                 }
                 if state.ownedBytes > 0 {
                     LabeledContent("All models") {
@@ -133,6 +147,18 @@ struct ModelsView: View {
         a.addButton(withTitle: String(localized: "Cancel"))
         guard a.runModal() == .alertFirstButtonReturn else { return }
         Task { _ = await state.clearInterruptedDownloads() }
+    }
+
+    private func confirmDeleteOrphans() {
+        let total = ModelRegistry.format(orphanBytes)
+        let a = NSAlert()
+        a.messageText = String(localized: "Delete old model files?")
+        a.informativeText = String(localized: "These belong to engines this version no longer uses. This frees \(total). Current models stay installed.")
+        a.alertStyle = .warning
+        a.addButton(withTitle: String(localized: "Delete"))
+        a.addButton(withTitle: String(localized: "Cancel"))
+        guard a.runModal() == .alertFirstButtonReturn else { return }
+        Task { _ = await state.deleteOrphans() }
     }
 
     private func confirmRemoveAll() {
