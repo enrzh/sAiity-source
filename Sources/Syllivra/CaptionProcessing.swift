@@ -615,9 +615,14 @@ struct CaptionTranscriptReconciler {
         let earliest = overLong
             ? text.index(text.startIndex, offsetBy: min(count - keep, max(1, count - configuration.maximumVolatileCharacters + 1)))
             : text.index(after: text.startIndex)
-        if let boundary = head.lastIndex(where: { "、，,;；:：…".contains($0) }),
-           text.index(after: boundary) >= earliest {
-            return text.index(after: boundary)
+        // "10:30", "3,5", "1,000" and "2.5" are one token: a separator
+        // between two digits is never a boundary.
+        var boundarySearchEnd = head.endIndex
+        while let boundary = head[..<boundarySearchEnd].lastIndex(where: { "、，,;；:：…".contains($0) }) {
+            boundarySearchEnd = boundary
+            if isNumberSeparator(text, at: boundary) { continue }
+            if text.index(after: boundary) >= earliest { return text.index(after: boundary) }
+            break
         }
         var searchEnd = head.endIndex
         while let space = head[..<searchEnd].lastIndex(of: " ") {
@@ -636,9 +641,46 @@ struct CaptionTranscriptReconciler {
             while text[text.index(before: cut)] == ".", text.index(before: cut) >= earliest {
                 cut = text.index(before: cut)
             }
-            return cut
+            return keepingNumbersWhole(text, cut: cut, earliest: earliest)
         }
         return nil
+    }
+
+    /// Separators that join digits into one token: "10:30", "3,5", "2.5".
+    private static let numberSeparators: Set<Character> = [":", ",", ".", "：", "，"]
+
+    /// A decimal digit in any script ("0"–"9", "０"–"９", "٣"). Not
+    /// `isNumber`: that also holds for ideographs such as 一 and 三, which are
+    /// words, not digits.
+    static func isDigit(_ character: Character) -> Bool {
+        character.unicodeScalars.count == 1
+            && character.unicodeScalars.first!.properties.numericType == .decimal
+    }
+
+    /// True when `text[index]` is a separator with a digit on both sides.
+    static func isNumberSeparator(_ text: String, at index: String.Index) -> Bool {
+        guard numberSeparators.contains(text[index]), index > text.startIndex else { return false }
+        let after = text.index(after: index)
+        return after < text.endIndex && isDigit(text[text.index(before: index)]) && isDigit(text[after])
+    }
+
+    /// A forced cut that would land inside a number such as "10:30" moves to
+    /// before it, or, when that is too early, to after it. Nil when neither
+    /// leaves a cut that the caller may use. Digit runs without a separator
+    /// count too: the "1" of "10" may be followed by ":30" one callback later.
+    private static func keepingNumbersWhole(_ text: String, cut: String.Index,
+                                            earliest: String.Index) -> String.Index? {
+        guard cut > text.startIndex, cut < text.endIndex else { return cut }
+        func joins(_ index: String.Index) -> Bool {
+            isDigit(text[index]) || isNumberSeparator(text, at: index)
+        }
+        guard joins(text.index(before: cut)), joins(cut) else { return cut }
+        var start = cut
+        while start > text.startIndex, joins(text.index(before: start)) { start = text.index(before: start) }
+        var end = cut
+        while end < text.endIndex, joins(end) { end = text.index(after: end) }
+        if start >= earliest { return start }
+        return end < text.endIndex ? end : nil
     }
 
     /// The end of the last sentence in `text`: after 。！？…, or after .!? and
