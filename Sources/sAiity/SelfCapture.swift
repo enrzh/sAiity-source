@@ -120,8 +120,7 @@ enum SelfCapture {
         if everyday, !trials { exit(EXIT_SUCCESS) }
         do {
             let model = OnboardingModel(state: SettingsWindowController.state)
-            model.step = .finish
-            model.trialStatus = "Setup trial preview"
+            model.phase = .done
             let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 640, height: 600),
                                   styleMask: [.titled, .closable], backing: .buffered, defer: false)
             window.isReleasedWhenClosed = false

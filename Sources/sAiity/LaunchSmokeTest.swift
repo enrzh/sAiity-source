@@ -315,16 +315,15 @@ final class LaunchSmokeTest {
 
         do {
             let model = OnboardingModel(state: SettingsWindowController.state)
-            model.step = .finish
-            model.trialText = "A trial caption appears here."
+            model.phase = .done
             let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 640, height: 600),
                                   styleMask: [.titled, .closable], backing: .buffered, defer: false)
             window.isReleasedWhenClosed = false
             window.contentViewController = NSHostingController(rootView: OnboardingView(model: model, onFinish: {}))
             window.orderFront(nil)
             window.contentView?.layoutSubtreeIfNeeded()
-            record("setup trial captions", window.isVisible && window.contentView?.subviews.isEmpty == false,
-                   detail: "native setup result and trial controls laid out")
+            record("setup done screen", window.isVisible && window.contentView?.subviews.isEmpty == false,
+                   detail: "native setup result laid out")
             window.close()
         }
     }

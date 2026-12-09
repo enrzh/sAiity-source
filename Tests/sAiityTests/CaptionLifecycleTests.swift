@@ -93,6 +93,8 @@ extension SavedTranscriptOperationTests {
         func missingPermissionStopsBeforeTheModel() async throws {
             let defaults = UserDefaults.standard
             let oldEngine = defaults.object(forKey: "asrEngine")
+            let oldSetup = defaults.object(forKey: "onboardingCompletedVersion")
+            defaults.set(Onboarding.currentVersion, forKey: "onboardingCompletedVersion")
             let oldStyle = CaptionStyle.current
             var style = oldStyle
             style.hidden = true
@@ -106,6 +108,8 @@ extension SavedTranscriptOperationTests {
                 CaptionStyle.current = oldStyle
                 if let oldEngine { defaults.set(oldEngine, forKey: "asrEngine") }
                 else { defaults.removeObject(forKey: "asrEngine") }
+                if let oldSetup { defaults.set(oldSetup, forKey: "onboardingCompletedVersion") }
+                else { defaults.removeObject(forKey: "onboardingCompletedVersion") }
             }
             ASREngine.selected = .nemotron
             let app = AppDelegate()
@@ -145,10 +149,15 @@ extension SavedTranscriptOperationTests {
             CaptionStyle.current = style
             ScreenRecordingPermission.probeOverride = { false }
             ScreenRecordingPermission.requestOverride = {}
+            let defaults = UserDefaults.standard
+            let oldSetup = defaults.object(forKey: "onboardingCompletedVersion")
+            defaults.set(Onboarding.currentVersion, forKey: "onboardingCompletedVersion")
             defer {
                 ScreenRecordingPermission.probeOverride = nil
                 ScreenRecordingPermission.requestOverride = nil
                 CaptionStyle.current = oldStyle
+                if let oldSetup { defaults.set(oldSetup, forKey: "onboardingCompletedVersion") }
+                else { defaults.removeObject(forKey: "onboardingCompletedVersion") }
             }
             let app = AppDelegate()
             let prepared = await app.prepareCaptionTranslatorForTests(FailingTranslator(), target: "de")

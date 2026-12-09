@@ -1,285 +1,236 @@
 import AppKit
 import SwiftUI
 
-/// The first-run wizard.
+/// First run on one screen.
 ///
-/// What it replaces: a fresh install used to open to an idle menu-bar icon with
-/// no explanation. Clicking "Start captions" then began a silent 634 MB download
-/// and finished by failing on a permission the user had never been asked for,
-/// with the error shown only inside a caption bubble.
+/// One button asks macOS for Screen Recording and starts the speech-model
+/// download together, so the download runs while the user is in System
+/// Settings. When both are done, captions start and closing the window
+/// leaves them running.
 @MainActor
 @Observable
 final class OnboardingModel {
-    var step: OnboardingStep = .setup
+    enum Phase { case intro, working, done }
 
+    var phase: Phase = .intro
     var wantsAutoUpdates: Bool
-    var trialBusy = false
-    var trialStatus = ""
-    var trialText = ""
 
-    /// Which way the last step change went, so the transition can match it.
-    var goingBack = false
     let state: AppState
-    init(state: AppState, defaults: UserDefaults = .standard) {
+    @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private let probe: @MainActor () async -> Bool
+    @ObservationIgnored private let requestPermission: @MainActor () -> Void
+    @ObservationIgnored private let isInstalled: @MainActor () -> Bool
+    @ObservationIgnored private let download: @MainActor (ModelAsset) async -> Void
+    @ObservationIgnored private let startCaptions: @MainActor () -> Void
+    @ObservationIgnored private var downloadTask: Task<Void, Never>?
+
+    init(state: AppState,
+         defaults: UserDefaults = .standard,
+         probe: @escaping @MainActor () async -> Bool = { await ScreenRecordingPermission.probe() },
+         requestPermission: @escaping @MainActor () -> Void = { AppPermission.screenRecording.request() },
+         isInstalled: (@MainActor () -> Bool)? = nil,
+         download: (@MainActor (ModelAsset) async -> Void)? = nil,
+         startCaptions: @escaping @MainActor () -> Void = { (NSApp.delegate as? AppDelegate)?.startCaptionsAfterSetup() }) {
         self.state = state
+        self.defaults = defaults
+        self.probe = probe
+        self.requestPermission = requestPermission
+        self.isInstalled = isInstalled ?? { !ASREngine.nemotron.needsDownload }
+        self.download = download ?? { await state.download($0) }
+        self.startCaptions = startCaptions
         wantsAutoUpdates = defaults.bool(forKey: "SUEnableAutomaticChecks")
-        if let resume = defaults.string(forKey: Onboarding.resumeKey).flatMap(OnboardingStep.init(rawValue:)) {
-            switch resume {
-            case .purpose, .models: step = .setup
-            case .welcome: step = .permission
-            default: step = resume
-            }
-            defaults.removeObject(forKey: Onboarding.resumeKey)
+        // Any stored step, including the old wizard's, means setup was under
+        // way, typically before macOS's "Quit & Reopen".
+        if defaults.string(forKey: Onboarding.resumeKey) != nil { phase = .working }
+    }
+
+    /// The speech-model tier this Mac would run.
+    var recognitionAsset: ModelAsset {
+        let all = ASREngine.nemotron.assetDescriptors
+        return all.first { $0.id == ASREngine.nemotron.activeAssetID } ?? all[0]
+    }
+
+    /// "Turn On Captions": ask for the permission and fetch the model at once.
+    func begin() {
+        // Sparkle reads this defaults key itself; no updater API needed.
+        defaults.set(wantsAutoUpdates, forKey: "SUEnableAutomaticChecks")
+        defaults.set("working", forKey: Onboarding.resumeKey)
+        phase = .working
+        requestPermission()
+        resume()
+    }
+
+    /// Fetch the model if it is still missing; a no-op while a fetch runs.
+    func resume() {
+        guard phase == .working, downloadTask == nil, !isInstalled() else { return }
+        let asset = recognitionAsset
+        downloadTask = Task { @MainActor [weak self] in
+            guard let self else { return }
+            await self.download(asset)
+            self.downloadTask = nil
+            await self.finishIfReady()
         }
     }
 
-    /// Write the choices through the same paths Settings uses, so nothing here
-    /// is a special case that can drift.
-    func apply() {
-        ASREngine.selected = ASREngine.nemotron
-        state.engine = ASREngine.nemotron
+    /// Start captions exactly once, when the model is on disk and macOS
+    /// allows the app to hear the Mac.
+    func finishIfReady() async {
+        guard phase == .working, isInstalled() else { return }
+        guard await probe(), phase == .working else { return }
+        phase = .done
+        ASREngine.selected = .nemotron
+        Onboarding.complete(in: defaults)
+        startCaptions()
     }
 
-    /// The asset onboarding offers to download: the engine's currently-selected
-    /// variant, or with no engine chosen yet the recommended (default) tier.
-    var recognitionAsset: ModelAsset {
-        let all = ASREngine.nemotron.assetDescriptors
-        return all.first { $0.use.isSelected }
-            ?? all.first { $0.recommended }
-            ?? all[0]
-    }
-
-    /// First-run keeps the download decision to recognition. Translation is an
-    /// optional follow-up in Settings, so setup stays quick and predictable.
-    var assetsToOffer: [ModelAsset] {
-        [recognitionAsset]
+    /// Polls while working: macOS posts nothing when the user flips the
+    /// switch in System Settings.
+    func watch() async {
+        resume()
+        while !Task.isCancelled, phase == .working {
+            await finishIfReady()
+            try? await Task.sleep(for: .seconds(1))
+        }
     }
 }
 
 struct OnboardingView: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Bindable var model: OnboardingModel
     let onFinish: () -> Void
     @State private var permissions = PermissionMonitor()
 
     var body: some View {
         VStack(spacing: 0) {
-            content
-                .id(model.step)
-                .transition(reduceMotion ? .opacity : .push(from: model.goingBack ? .leading : .trailing))
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                .animation(reduceMotion ? nil : .smooth(duration: 0.28), value: model.step)
+            header
+            Group {
+                switch model.phase {
+                case .intro: intro
+                case .working: working
+                case .done: done
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             Divider()
             footer
         }
-        .frame(width: 620, height: 640)
+        .frame(width: 560, height: 480)
         .task { await permissions.watch() }
+        .task(id: model.phase == .working) { await model.watch() }
     }
 
-    @ViewBuilder
-    private var content: some View {
-        switch model.step {
-        case .permission: permission
-        case .setup, .welcome, .purpose, .models: setup
-        case .finish: finish
-        }
-    }
-
-    /// App icon, title and one line: where the user is and why.
-    private func header(_ title: LocalizedStringKey, _ subtitle: LocalizedStringKey) -> some View {
+    private var header: some View {
         VStack(spacing: 6) {
             Image(nsImage: NSApp.applicationIconImage)
                 .resizable()
                 .frame(width: 64, height: 64)
                 .accessibilityHidden(true)
-            Text(title).font(.title2.weight(.semibold))
-            Text(subtitle)
-                .foregroundStyle(.secondary)
+            Text(model.phase == .done ? "Captions are on." : "Live subtitles for anything your Mac is playing.")
+                .font(.title2.weight(.semibold))
                 .multilineTextAlignment(.center)
-                .frame(maxWidth: 440)
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: 460)
         .padding(.top, 24)
         .padding(.bottom, 4)
     }
 
-    // MARK: - Steps
-
-    private var setup: some View {
-        VStack(spacing: 0) {
-            header("Welcome to Syllivra",
-                   "Live captions that run entirely on your Mac.")
-            Form {
-                Section {
-                    ForEach(model.assetsToOffer) { asset in
-                        let status = model.state.assets.first { $0.asset.id == asset.id }
-                        LabeledContent {
-                            if status?.isInstalled == true {
-                                Text("Downloaded").foregroundStyle(.secondary)
-                            } else if let status {
-                                AssetControl(state: model.state, status: status, prominent: true)
-                            } else {
-                                ProgressView().controlSize(.small)
-                            }
-                        } label: {
-                            Text(verbatim: ASREngine.nemotron.displayName)
-                            Text(verbatim: ASREngine.nemotron.shortSummary)
-                        }
-                    }
-                    if let e = model.state.modelError {
-                        Text(verbatim: e).foregroundStyle(.red)
-                    }
-                } header: {
-                    Text("Speech model")
-                } footer: {
-                    Text("Downloaded once from Hugging Face. After that, nothing leaves this Mac.")
-                        .foregroundStyle(.secondary)
+    private var intro: some View {
+        Form {
+            Section {
+                Text("Everything runs on this Mac. No audio ever leaves it.")
+                Text("macOS asks for Screen & System Audio Recording. Syllivra records no video and takes no screenshots.")
+                    .foregroundStyle(.secondary)
+            }
+            Section {
+                Toggle(isOn: $model.wantsAutoUpdates) {
+                    Text("Check for updates automatically")
+                    Text("About once a day. Sends no audio, text or identifiers.")
                 }
             }
-            .formStyle(.grouped)
         }
+        .formStyle(.grouped)
+    }
+
+    private var working: some View {
+        Form {
+            Section {
+                PermissionRow(permission: .screenRecording,
+                              status: permissions.status(.screenRecording))
+                let asset = model.recognitionAsset
+                let status = model.state.assets.first { $0.asset.id == asset.id }
+                LabeledContent {
+                    if status?.isInstalled == true {
+                        Text("Downloaded").foregroundStyle(.secondary)
+                    } else if let status {
+                        AssetControl(state: model.state, status: status, prominent: true)
+                    } else {
+                        ProgressView().controlSize(.small)
+                    }
+                } label: {
+                    Text("Speech model")
+                    Text(verbatim: ModelRegistry.format(asset.advertisedBytes ?? 0))
+                }
+                if let e = model.state.modelError {
+                    Text(verbatim: e).foregroundStyle(.red)
+                }
+            }
+        }
+        .formStyle(.grouped)
         .task { await model.state.refreshModelsAsync(force: true) }
     }
 
-    private var neededPermissions: [AppPermission] {
-        AppPermission.requiredForCaptions
-    }
-
-    private var permissionsGranted: Bool {
-        neededPermissions.allSatisfy { permissions.status($0) == .granted }
-    }
-
-    private var permission: some View {
-        VStack(spacing: 0) {
-            header("Allow access",
-                   "macOS asks you to confirm each one. Syllivra uses them only for what is written here.")
-            Form {
-                Section {
-                    ForEach(neededPermissions) { permission in
-                        PermissionRow(permission: permission, status: permissions.status(permission))
-                    }
-                } footer: {
-                    if !permissionsGranted {
-                        Text("After you switch Syllivra on in System Settings, come back here. Each row updates by itself.")
-                            .foregroundStyle(.secondary)
-                    }
+    private var done: some View {
+        Form {
+            Section {
+                if let shortcut = HotKeyCenter.shortcut(for: .toggleCaptions)?.displayString {
+                    Text("Start captions from the Syllivra icon in the menu bar, or press \(shortcut).")
+                } else {
+                    Text("Start captions from the Syllivra icon in the menu bar.")
                 }
             }
-            .formStyle(.grouped)
         }
-        .onChange(of: permissionsGranted) { _, granted in
-            guard granted, model.step == .permission else { return }
-            NSApp.activate()
-        }
+        .formStyle(.grouped)
     }
-
-    private var finish: some View {
-        VStack(spacing: 0) {
-            header("Try it",
-                   "A quick check before you start.")
-            Form {
-                Section {
-                    LabeledContent {
-                        Button(model.trialBusy
-                               ? String(localized: "Stop Captions")
-                               : String(localized: "Try Captions")) {
-                            Task { await (NSApp.delegate as? AppDelegate)?.tryOnboarding(model: model) }
-                        }
-                    } label: {
-                        Text("Play a video with speech, then start captions.")
-                        if let shortcut = HotKeyCenter.shortcut(for: .toggleCaptions)?.displayString {
-                            Text("Later, start them from the menu bar or with \(shortcut).")
-                        } else {
-                            Text("Later, start them from the menu bar.")
-                        }
-                    }
-                    if !model.trialStatus.isEmpty {
-                        Text(model.trialStatus).foregroundStyle(.secondary)
-                    }
-                } header: {
-                    Text("Captions")
-                }
-                Section {
-                    Toggle(isOn: $model.wantsAutoUpdates) {
-                        Text("Check for updates automatically")
-                        Text("About once a day. Sends no audio, text or identifiers.")
-                    }
-                }
-            }
-            .formStyle(.grouped)
-        }
-    }
-
-    // MARK: - Chrome
 
     private var footer: some View {
-        let steps = OnboardingStep.allCases
-        let index = (steps.firstIndex(of: model.step) ?? 0) + 1
-        return HStack {
-            Text("Step \(index) of \(steps.count)")
-                .foregroundStyle(.secondary)
-            Spacer()
-            if model.step != steps.first {
-                Button("Back") { back() }
+        HStack {
+            if model.phase == .intro {
+                Text("Downloads a \(ModelRegistry.format(model.recognitionAsset.advertisedBytes ?? 0)) speech model once.")
+                    .foregroundStyle(.secondary)
             }
-            Button(primaryTitle) { advance() }
-                .buttonStyle(.borderedProminent)
-                .keyboardShortcut(.defaultAction)
+            Spacer()
+            switch model.phase {
+            case .intro:
+                Button("Turn On Captions") { model.begin() }
+                    .buttonStyle(.borderedProminent)
+                    .keyboardShortcut(.defaultAction)
+            case .working:
+                EmptyView()
+            case .done:
+                Button("Done") { onFinish() }
+                    .buttonStyle(.borderedProminent)
+                    .keyboardShortcut(.defaultAction)
+            }
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 14)
     }
-
-    private var primaryTitle: LocalizedStringKey {
-        switch model.step {
-        case .finish: "Done"
-        case .permission where !permissionsGranted: "Skip for Now"
-        default: "Continue"
-        }
-    }
-
-    private func advance() {
-        let steps = OnboardingStep.allCases
-        guard let i = steps.firstIndex(of: model.step) else { return }
-        model.goingBack = false
-        if model.step == .setup { model.apply() }
-        if model.step == .finish {
-            // Sparkle reads this defaults key itself; no updater API needed.
-            UserDefaults.standard.set(model.wantsAutoUpdates, forKey: "SUEnableAutomaticChecks")
-            Onboarding.complete()
-            onFinish()
-            return
-        }
-        model.step = steps[min(i + 1, steps.count - 1)]
-    }
-
-    private func back() {
-        let steps = OnboardingStep.allCases
-        guard let i = steps.firstIndex(of: model.step), i > 0 else { return }
-        model.goingBack = true
-        model.step = steps[i - 1]
-    }
 }
 
-/// Hosts the wizard in a real window, and puts the app in the Dock while it is
+/// Hosts setup in a real window, and puts the app in the Dock while it is
 /// up — see `ForegroundActivation` for why an agent app has to.
 @MainActor
 final class OnboardingWindowController: NSObject, NSWindowDelegate {
     static let shared = OnboardingWindowController()
     private var window: NSWindow?
-    private var model: OnboardingModel?
 
-    func show(state: AppState, initialStep: OnboardingStep? = nil) {
+    func show(state: AppState) {
         if let w = window {
-            if let initialStep, model?.trialBusy != true { model?.step = initialStep }
             NSApp.activate()
             w.makeKeyAndOrderFront(nil)
             return
         }
         let model = OnboardingModel(state: state)
-        if let initialStep { model.step = initialStep }
-        self.model = model
-        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 620, height: 640),
+        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 560, height: 480),
                          styleMask: [.titled, .closable],
                          backing: .buffered, defer: false)
         w.title = String(localized: "Set up Syllivra")
@@ -289,21 +240,24 @@ final class OnboardingWindowController: NSObject, NSWindowDelegate {
         w.isReleasedWhenClosed = false
         w.delegate = self
         w.contentViewController = NSHostingController(
-            rootView: OnboardingView(model: model) { [weak self] in self?.close() })
+            rootView: OnboardingView(model: model) { [weak self] in self?.window?.close() })
         window = w
         ForegroundActivation.begin()
         w.makeKeyAndOrderFront(nil)
     }
 
-    private func close() {
-        window?.close()
+    /// Only a close the user asked for; quitting (as macOS's "Quit & Reopen"
+    /// does) leaves the resume marker so setup picks up after the relaunch.
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        UserDefaults.standard.removeObject(forKey: Onboarding.resumeKey)
+        return true
     }
 
     func windowWillClose(_ notification: Notification) {
-        // Closing without finishing is a decision, not a completion.
+        // Closing without finishing is a decision, not a completion. Closing
+        // never stops captions that setup started.
         if Onboarding.needsRun { Onboarding.dismiss() }
         ForegroundActivation.end()
-        model = nil
         window = nil
     }
 }

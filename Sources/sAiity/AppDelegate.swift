@@ -34,49 +34,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let pool = self?.captionResources.pool
         return AppDelegate.makeActiveBackend(metricScope: { [weak pool] in pool?.metricScope ?? .captions })
     })
-    private weak var onboardingTrialModel: OnboardingModel?
     private var engine = ASREngine.effective
 
-    func tryOnboarding(model: OnboardingModel) async {
-        if onboardingTrialModel === model, model.trialBusy {
-            await stopAsync()
-            model.trialBusy = false
-            onboardingTrialModel = nil
-            return
-        }
-        guard !model.trialBusy else { return }
-        guard state == .idle, !CaptionSession.shared.isProcessingTranscript else {
-            model.trialStatus = String(localized: "Stop the current session before trying setup.")
-            return
-        }
-        model.trialText = ""
-        guard !(ASREngine.selected?.needsDownload ?? true) else {
-            model.trialStatus = String(localized: "Download the selected recognition model under Setup or Models, then try again.")
-            return
-        }
-        model.trialBusy = true
-        onboardingTrialModel = model
-        guard await ScreenRecordingPermission.probe(), onboardingTrialModel === model else {
-            model.trialBusy = false
-            model.trialStatus = String(localized: "Allow Screen Recording in the Permission step, then try captions again.")
-            if onboardingTrialModel === model { onboardingTrialModel = nil }
-            return
-        }
-        guard state == .idle,
-              !CaptionSession.shared.isProcessingTranscript else {
-            model.trialBusy = false
-            model.trialStatus = String(localized: "Stop the current session before trying setup.")
-            onboardingTrialModel = nil
-            return
-        }
-        guard !(ASREngine.selected?.needsDownload ?? true) else {
-            model.trialBusy = false
-            model.trialStatus = String(localized: "Download the selected recognition model under Setup or Models, then try again.")
-            onboardingTrialModel = nil
-            return
-        }
-        model.trialStatus = String(localized: "Starting captions — play speech on your Mac.")
-        start()
+    /// Setup has the model and the permission; begin the first session.
+    func startCaptionsAfterSetup() {
+        if state == .idle { start() }
     }
 
     #if SAIITY_TEST_HOOKS
@@ -714,13 +676,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var state: SessionState = .idle {
         didSet {
             guard state != oldValue else { return }
-            if state == .idle, let model = onboardingTrialModel {
-                model.trialBusy = false
-                model.trialStatus = model.trialText.isEmpty
-                    ? String(localized: "No speech captured yet. Play speech on your Mac and try again.")
-                    : String(localized: "Captions worked. The trial has stopped.")
-                onboardingTrialModel = nil
-            }
             // The Settings window gates model deletion on this: deleting weights
             // out from under a loading engine is exactly as bad as under a
             // running one, so `starting` counts as busy.
@@ -1810,9 +1765,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                          isFinal: true)
             return
         }
-        // There is one speech engine. Missing bytes mean Start downloads them,
-        // so say so first.
+        // There is one speech engine. Missing bytes before setup is done mean
+        // setup explains the download first; after setup, Start downloads
+        // them and says so.
         let chosen = ASREngine.effective
+        if chosen.needsDownload, Onboarding.needsRun, !TestHooks.autostart {
+            OnboardingWindowController.shared.show(state: SettingsWindowController.state)
+            return
+        }
         if chosen.needsDownload {
             setStatus("Downloading \(chosen.displayName) before captions can start…")
         }
@@ -2015,7 +1975,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 NSLog("sAiity engine: start cancelled during download")
             } catch {
                 let msg = error.localizedDescription
-                let trial = onboardingTrialModel
                 // Claim the teardown before the first await. `state` is only
                 // touched on the main actor, so this pair is atomic against
                 // stopAsync — whichever gets here first owns it, and the other
@@ -2031,8 +1990,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     await releaseSessionResources()
                     state = .idle
                 }
-                trial?.trialBusy = false
-                trial?.trialStatus = msg
                 // The bubble can be switched off entirely (Settings → Captions),
                 // and a bare "Error" in the menu is then the only thing a failed
                 // first download says. Put the reason where it is always visible.
@@ -2244,10 +2201,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // After committing a sentence the engine often emits a lone "." as the
         // start of the next one; showing that would blank the bar to a dot.
         guard text.rangeOfCharacter(from: .alphanumerics) != nil else { return }
-        if let model = onboardingTrialModel {
-            model.trialText = text
-            model.trialStatus = String(localized: "Captions worked. Keep playing speech or choose Stop Captions.")
-        }
         recordCaptionTimings(chunk)
         if TestHooks.verboseLogging {
             NSLog("sAiity chunk final=%@ chars=%d", chunk.isFinal ? "true" : "false", text.count)

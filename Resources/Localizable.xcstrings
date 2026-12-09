@@ -628,64 +628,6 @@
         }
       }
     },
-    "Try it out": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ausprobieren"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pruébalo"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Essayez"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "試してみる"
-          }
-        }
-      }
-    },
-    "Try Captions": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Untertitel ausprobieren"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Probar subtítulos"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Essayer les sous-titres"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "字幕を試す"
-          }
-        }
-      }
-    },
     "Stop Captions": {
       "extractionState": "manual",
       "localizations": {
@@ -711,209 +653,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "字幕を停止"
-          }
-        }
-      }
-    },
-    "Stop the current session before trying setup.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Beende die laufende Sitzung, bevor du die Einrichtung testest."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Detén la sesión actual antes de probar la configuración."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Arrêtez la session en cours avant de tester la configuration."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "現在のセッションを停止してから設定を試してください。"
-          }
-        }
-      }
-    },
-    "Download the selected recognition model under Setup or Models, then try again.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lade das gewählte Erkennungsmodell unter Einrichtung oder Modelle herunter und versuche es erneut."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Descarga el modelo de reconocimiento seleccionado en Configuración o Modelos y vuelve a intentarlo."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Téléchargez le modèle de reconnaissance choisi dans Configuration ou Modèles, puis réessayez."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "設定またはモデルで選択した音声認識モデルをダウンロードして、もう一度お試しください。"
-          }
-        }
-      }
-    },
-    "Allow Screen Recording in the Permission step, then try captions again.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Erlaube Bildschirmaufnahme im Schritt Berechtigung und teste die Untertitel erneut."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Permite la grabación de pantalla en el paso Permisos y vuelve a probar los subtítulos."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Autorisez l’enregistrement de l’écran à l’étape Autorisation, puis réessayez les sous-titres."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "アクセス許可の手順で画面収録を許可して、字幕をもう一度お試しください。"
-          }
-        }
-      }
-    },
-    "Starting captions — play speech on your Mac.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Untertitel werden gestartet — spiele Sprache auf deinem Mac ab."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Iniciando subtítulos: reproduce voz en tu Mac."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Démarrage des sous-titres — lancez un contenu parlé sur votre Mac."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "字幕を開始しています。Macで音声を再生してください。"
-          }
-        }
-      }
-    },
-    "No speech captured yet. Play speech on your Mac and try again.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Noch keine Sprache erfasst. Spiele Sprache auf deinem Mac ab und versuche es erneut."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aún no se ha capturado voz. Reproduce voz en tu Mac y vuelve a intentarlo."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aucune parole captée. Lancez un contenu parlé sur votre Mac et réessayez."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "音声はまだ認識されていません。Macで音声を再生して、もう一度お試しください。"
-          }
-        }
-      }
-    },
-    "Captions worked. The trial has stopped.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Die Untertitel funktionieren. Der Test ist beendet."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Los subtítulos funcionan. La prueba se ha detenido."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Les sous-titres fonctionnent. L’essai est arrêté."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "字幕が動作しました。テストは停止しました。"
-          }
-        }
-      }
-    },
-    "Captions worked. Keep playing speech or choose Stop Captions.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Die Untertitel funktionieren. Spiele weiter Sprache ab oder wähle Untertitel stoppen."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Los subtítulos funcionan. Sigue reproduciendo voz o elige Detener subtítulos."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Les sous-titres fonctionnent. Continuez la lecture ou choisissez Arrêter les sous-titres."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "字幕が動作しました。音声の再生を続けるか「字幕を停止」を選んでください。"
           }
         }
       }
@@ -2078,34 +1817,6 @@
         }
       }
     },
-    "Back": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zurück"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Atrás"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Retour"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "戻る"
-          }
-        }
-      }
-    },
     "Backend used before prepare() finished.": {
       "extractionState": "manual",
       "localizations": {
@@ -2971,34 +2682,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "閉じる"
-          }
-        }
-      }
-    },
-    "Continue": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Weiter"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Continuar"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Continuer"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "続ける"
           }
         }
       }
@@ -5770,34 +5453,6 @@
         }
       }
     },
-    "Permission": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Berechtigung"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Permiso"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Autorisation"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "権限"
-          }
-        }
-      }
-    },
     "Plain text": {
       "extractionState": "manual",
       "localizations": {
@@ -6694,35 +6349,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "開始中…"
-          }
-        }
-      }
-    },
-    "Step %lld of %lld": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Schritt %lld von %lld"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Paso %lld de %lld"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Étape %lld sur %lld"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ステップ %lld/%lld"
           }
         }
       }
@@ -7648,34 +7274,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "太さ"
-          }
-        }
-      }
-    },
-    "Welcome": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Willkommen"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Te damos la bienvenida"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bienvenue"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ようこそ"
           }
         }
       }
@@ -9130,51 +8728,6 @@
         "ja": { "stringUnit": { "state": "translated", "value": "音声モデル" } }
       }
     },
-    "Downloaded once from Hugging Face. After that, nothing leaves this Mac.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Wird einmal von Hugging Face geladen. Danach verlässt nichts diesen Mac." } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Téléchargé une fois depuis Hugging Face. Ensuite, rien ne quitte ce Mac." } },
-        "es": { "stringUnit": { "state": "translated", "value": "Se descarga una vez desde Hugging Face. Después, nada sale de este Mac." } },
-        "ja": { "stringUnit": { "state": "translated", "value": "Hugging Faceから一度だけダウンロードします。その後は何もこのMacの外に送信されません。" } }
-      }
-    },
-    "After you switch Syllivra on in System Settings, come back here. Each row updates by itself.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Nachdem du Syllivra in den Systemeinstellungen eingeschaltet hast, komm hierher zurück. Jede Zeile aktualisiert sich von selbst." } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Après avoir activé Syllivra dans Réglages Système, revenez ici. Chaque ligne se met à jour toute seule." } },
-        "es": { "stringUnit": { "state": "translated", "value": "Después de activar Syllivra en Ajustes del Sistema, vuelve aquí. Cada fila se actualiza sola." } },
-        "ja": { "stringUnit": { "state": "translated", "value": "システム設定でSyllivraをオンにしたら、ここに戻ってください。各行は自動で更新されます。" } }
-      }
-    },
-    "Play a video with speech, then start captions.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Spiele ein Video mit Sprache ab und starte dann die Untertitel." } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Lancez une vidéo parlée, puis démarrez les sous-titres." } },
-        "es": { "stringUnit": { "state": "translated", "value": "Reproduce un vídeo con voz y luego inicia los subtítulos." } },
-        "ja": { "stringUnit": { "state": "translated", "value": "音声のある動画を再生してから字幕を開始してください。" } }
-      }
-    },
-    "Later, start them from the menu bar or with %@.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Später startest du sie über die Menüleiste oder mit %@." } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Plus tard, démarrez-les depuis la barre des menus ou avec %@." } },
-        "es": { "stringUnit": { "state": "translated", "value": "Más adelante, inícialos desde la barra de menús o con %@." } },
-        "ja": { "stringUnit": { "state": "translated", "value": "あとでメニューバーまたは%@で開始できます。" } }
-      }
-    },
-    "Later, start them from the menu bar.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Später startest du sie über die Menüleiste." } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Plus tard, démarrez-les depuis la barre des menus." } },
-        "es": { "stringUnit": { "state": "translated", "value": "Más adelante, inícialos desde la barra de menús." } },
-        "ja": { "stringUnit": { "state": "translated", "value": "あとでメニューバーから開始できます。" } }
-      }
-    },
     "About once a day. Sends no audio, text or identifiers.": {
       "extractionState": "manual",
       "localizations": {
@@ -9182,69 +8735,6 @@
         "fr": { "stringUnit": { "state": "translated", "value": "Environ une fois par jour. N’envoie ni audio, ni texte, ni identifiant." } },
         "es": { "stringUnit": { "state": "translated", "value": "Aproximadamente una vez al día. No envía audio, texto ni identificadores." } },
         "ja": { "stringUnit": { "state": "translated", "value": "1日に1回程度。音声、テキスト、識別子は送信しません。" } }
-      }
-    },
-    "Welcome to Syllivra": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Willkommen bei Syllivra" } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Bienvenue dans Syllivra" } },
-        "es": { "stringUnit": { "state": "translated", "value": "Te damos la bienvenida a Syllivra" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "Syllivraへようこそ" } }
-      }
-    },
-    "Live captions that run entirely on your Mac.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Live-Untertitel, die vollständig auf deinem Mac laufen." } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Sous-titres en direct, entièrement sur votre Mac." } },
-        "es": { "stringUnit": { "state": "translated", "value": "Subtítulos en directo que funcionan por completo en tu Mac." } },
-        "ja": { "stringUnit": { "state": "translated", "value": "完全にMac上で動作するライブ字幕。" } }
-      }
-    },
-    "Allow access": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Zugriff erlauben" } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Autoriser l’accès" } },
-        "es": { "stringUnit": { "state": "translated", "value": "Permitir acceso" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "アクセスを許可" } }
-      }
-    },
-    "macOS asks you to confirm each one. Syllivra uses them only for what is written here.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "macOS fragt bei jedem nach. Syllivra nutzt sie nur für das, was hier steht." } },
-        "fr": { "stringUnit": { "state": "translated", "value": "macOS vous demande de confirmer chacun. Syllivra ne les utilise que pour ce qui est indiqué ici." } },
-        "es": { "stringUnit": { "state": "translated", "value": "macOS te pide confirmar cada uno. Syllivra solo los usa para lo que se indica aquí." } },
-        "ja": { "stringUnit": { "state": "translated", "value": "macOSがそれぞれ確認を求めます。Syllivraはここに書かれた目的にのみ使用します。" } }
-      }
-    },
-    "Try it": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Ausprobieren" } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Essayer" } },
-        "es": { "stringUnit": { "state": "translated", "value": "Pruébalo" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "試してみる" } }
-      }
-    },
-    "A quick check before you start.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Ein kurzer Test, bevor es losgeht." } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Une vérification rapide avant de commencer." } },
-        "es": { "stringUnit": { "state": "translated", "value": "Una comprobación rápida antes de empezar." } },
-        "ja": { "stringUnit": { "state": "translated", "value": "始める前の簡単なチェックです。" } }
-      }
-    },
-    "Skip for Now": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Vorerst überspringen" } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Ignorer pour l’instant" } },
-        "es": { "stringUnit": { "state": "translated", "value": "Omitir por ahora" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "今はスキップ" } }
       }
     },
     "Screen & System Audio Recording": {
@@ -9857,6 +9347,78 @@
         "fr": { "stringUnit": { "state": "translated", "value": "Syllivra, sous-titres activés" } },
         "es": { "stringUnit": { "state": "translated", "value": "Syllivra, subtítulos activados" } },
         "ja": { "stringUnit": { "state": "translated", "value": "Syllivra、字幕オン" } }
+      }
+    },
+    "Live subtitles for anything your Mac is playing.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Live-Untertitel für alles, was dein Mac abspielt." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Des sous-titres en direct pour tout ce que lit votre Mac." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Subtítulos en directo para todo lo que reproduce tu Mac." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "Macで再生しているあらゆる音声にライブ字幕を。" } }
+      }
+    },
+    "Everything runs on this Mac. No audio ever leaves it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Alles läuft auf diesem Mac. Kein Ton verlässt ihn." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Tout fonctionne sur ce Mac. Aucun son n’en sort jamais." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Todo funciona en este Mac. Ningún audio sale de él." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "すべてこのMac上で動作します。音声が外部に送られることはありません。" } }
+      }
+    },
+    "macOS asks for Screen & System Audio Recording. Syllivra records no video and takes no screenshots.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "macOS fragt nach „Bildschirm- & Systemaudioaufnahme“. Syllivra nimmt kein Video auf und macht keine Bildschirmfotos." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "macOS demande l’accès « Enregistrement de l’écran et de l’audio du système ». Syllivra n’enregistre aucune vidéo et ne prend aucune capture d’écran." } },
+        "es": { "stringUnit": { "state": "translated", "value": "macOS pedirá «Grabación de pantalla y audio del sistema». Syllivra no graba vídeo ni hace capturas de pantalla." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "macOSが「画面収録とシステムオーディオ録音」の許可を求めます。Syllivraは映像を録画せず、スクリーンショットも撮りません。" } }
+      }
+    },
+    "Turn On Captions": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Untertitel einschalten" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Activer les sous-titres" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Activar subtítulos" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "字幕をオンにする" } }
+      }
+    },
+    "Downloads a %@ speech model once.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Lädt einmalig ein Sprachmodell (%@)." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Télécharge une seule fois un modèle vocal de %@." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Descarga una sola vez un modelo de voz de %@." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "音声モデル（%@）を一度だけダウンロードします。" } }
+      }
+    },
+    "Captions are on.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Die Untertitel sind an." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Les sous-titres sont activés." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Los subtítulos están activados." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "字幕はオンです。" } }
+      }
+    },
+    "Start captions from the Syllivra icon in the menu bar, or press %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Starte die Untertitel über das Syllivra-Symbol in der Menüleiste oder mit %@." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Lancez les sous-titres depuis l’icône Syllivra dans la barre des menus, ou appuyez sur %@." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Inicia los subtítulos desde el icono de Syllivra en la barra de menús o pulsa %@." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "メニューバーのSyllivraアイコンから、または%@で字幕を開始できます。" } }
+      }
+    },
+    "Start captions from the Syllivra icon in the menu bar.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Starte die Untertitel über das Syllivra-Symbol in der Menüleiste." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Lancez les sous-titres depuis l’icône Syllivra dans la barre des menus." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Inicia los subtítulos desde el icono de Syllivra en la barra de menús." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "メニューバーのSyllivraアイコンから字幕を開始できます。" } }
       }
     }
   },
