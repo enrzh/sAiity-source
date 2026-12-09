@@ -586,7 +586,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         do {
             let out = try await translationRuntime.gate.run {
-                try await self.translateCaptionText(text,
+                try await Self.translateCaptionText(text,
                                                      fallbackSource: fallbackSource,
                                                      target: target,
                                                      engine: engine)
@@ -653,8 +653,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
               !liveTranslationBusy,
               pendingTranslations == 0,
               translationRuntime.users == 0 else { return }
+        // The translator holds about 2 GB. A restart within half a minute stays
+        // warm; after that the memory matters more than the reload.
         translationRuntime.idleEviction.schedule(
-            after: .seconds(300),
+            after: .seconds(30),
             shouldEvict: { [weak self] in
                 guard let self else { return false }
                 return self.translationRuntime.ready
@@ -2496,10 +2498,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// Translate a mixed-language caption span by span. A dominant language is
     /// still useful for short, single-language lines, but it must never be
     /// passed as the source for an obviously mixed sentence.
-    private func translateCaptionText(_ text: String,
-                                      fallbackSource: String,
-                                      target: String,
-                                      engine: any Translating) async throws -> String? {
+    ///
+    /// Nonisolated: span analysis costs ~20 ms a sentence and must not run on
+    /// the main thread, which is drawing the captions.
+    nonisolated private static func translateCaptionText(_ text: String,
+                                                         fallbackSource: String,
+                                                         target: String,
+                                                         engine: any Translating) async throws -> String? {
         let spans = CaptionLanguageSpanDetector.analyze(
             text,
             fallbackLanguage: fallbackSource)

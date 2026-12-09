@@ -64,7 +64,8 @@ extension SavedTranscriptOperationTests {
                 await app.beginRecordingForTests()
                 app.renderCaptionForTests(.init(text: "A complete sentence about shipping the project today.",
                                                isFinal: true, start: 0, end: 1))
-                for _ in 0..<200 where !translator.entered { await Task.yield() }
+                // Translation starts off the main actor, so wait on time, not on yields.
+                for _ in 0..<400 where !translator.entered { try await Task.sleep(for: .milliseconds(5)) }
                 #expect(translator.entered)
                 let saving = Task { await app.saveSubtitlesForTests() }
                 await Task.yield()
