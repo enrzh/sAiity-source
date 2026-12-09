@@ -259,42 +259,12 @@ The release test command is:
 A plain debug test run is not the supported verification path on this
 toolchain.
 
-For a local real-model regression run, keep recordings outside the repository
-and provide a `manifest.json` beside 1...12 mono Float32 16 kHz WAV fixtures:
+Release bundles are checked with `scripts/verify-release.sh`; generated
+Sparkle feeds are checked against their ZIP with `scripts/validate-appcast.sh`.
 
-    SAIITY_ASR_BENCHMARK_DIR=/absolute/fixtures scripts/model-matrix.sh
-
-The matrix records cold model preparation, sequential segmented latency, real-
-time factor, WER, and language-span preservation. It never downloads weights
-and fails when the benchmark test is skipped. Release bundles are checked with
-`scripts/verify-release.sh`; generated Sparkle feeds are checked against their
-ZIP with `scripts/validate-appcast.sh`.
-
-The release workflow requires a verified local corpus and checks accuracy,
-language preservation and warm latency budgets before notarizing or tagging:
-
-    SAIITY_RELEASE_FIXTURES=/absolute/verified-fixtures scripts/quality-matrix.sh
-
-`scripts/release.sh <version>` runs this gate automatically. Missing recordings,
-reference text, required model weights, speech categories or benchmark records
-fail the gate. Rows in `futureTier` (12-language reviewed provenance, Whisper
-base, model cleanup, Hy-MT2, and translated MADLAD) log
-`SKIP (optional future tier): <case> — <reason>` when their weights or reviewed
-references are absent. That skip does not block 2.7.0. When those inputs exist,
-the same budgets gate the row. See [the corpus and acceptance criteria](docs/benchmarks/README.md) and
-[the signed-app checklist](docs/release-checklist.md). These checks are local;
-they do not download models or send recordings anywhere.
-
-The [release policy](docs/benchmarks/release-quality.json) required tier covers
-Nemotron 2240 segmented decode, untranslated Nemotron 1120/2240 live captions,
-and rules-cleanup insertion at both chunk sizes. Model cleanup and
-Hy-MT2/MADLAD translation remain in `futureTier`. Translated runs that do
-execute score raw recognition against reviewed source text and translated
-output against a separate reviewed target reference. See [the PRR gates](docs/release-checklist.md) for exact settings
-and outstanding device/corpus acceptance; deterministic tests alone are a partial
-check, not a full release pass or evidence of improved accuracy/performance.
-
-For a real-time live-caption regression run, use the same fixture format with
+For a real-time live-caption regression run, keep recordings outside the
+repository and provide a `manifest.json` beside 1...12 mono Float32 16 kHz WAV
+fixtures, then use
 `scripts/caption-matrix.sh`. It records first volatile/final caption latency,
 backlog, dropped audio, and real-time factor without downloading model weights:
 

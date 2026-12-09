@@ -7,9 +7,8 @@ extension SavedTranscriptOperationTests {
 
 /// Re-translating a saved transcript used to be the one inference path in the
 /// app that ran outside `TranslationInferenceGate`. It loads and decodes the
-/// same model the live caption path and dictation's own translation use, and
-/// all three can be alive at once — the gate is the only thing standing between
-/// two of them and one Metal runtime.
+/// same model the live caption path uses, and both can be alive at once — the
+/// gate is the only thing standing between them and one Metal runtime.
 ///
 /// The other half is what may not happen *around* a run: deleting the model it
 /// is decoding from, or the files it would fetch again.
@@ -337,9 +336,7 @@ extension SavedTranscriptOperationTests {
     /// native failure arrived as a nil. On the caption path that meant a Metal
     /// or decode error surfaced as "the model declined to translate this line" —
     /// the user saw their untranslated caption with no explanation and no log
-    /// line, and the engine was never charged against the failure budget. On
-    /// the dictation path the mirror image happened: one declined line retired
-    /// the translator, and retiring MADLAD is terminal.
+    /// line, and the engine was never charged against the failure budget.
     @Test("an engine that declines one line still completes the run")
     func declinedLineCompletesTheRun() async throws {
         try await TranscriptTestLibrary.withTemporaryDirectory { _ in

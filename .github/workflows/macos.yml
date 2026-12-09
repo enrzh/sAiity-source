@@ -5,7 +5,6 @@ on:
     paths:
       - "Sources/**"
       - "Vendor/**"
-      - "docs/benchmarks/release-quality.json"
       - "Tests/**"
       - "Resources/**"
       - "Package.swift"
@@ -17,7 +16,6 @@ on:
     paths:
       - "Sources/**"
       - "Vendor/**"
-      - "docs/benchmarks/release-quality.json"
       - "Tests/**"
       - "Resources/**"
       - "Package.swift"
@@ -88,10 +86,8 @@ jobs:
       - name: Run release tests
         run: xcrun swift test -c release -Xswiftc -enable-testing -Xswiftc -DSAIITY_TEST_HOOKS
 
-      - name: Check release quality gate
-        run: |
-          python3 Tests/release_quality_test.py
-          python3 Tests/benchmark_evidence_test.py
+      - name: Check benchmark evidence
+        run: python3 Tests/benchmark_evidence_test.py
 
       - name: Assemble signed app bundle
         run: ./build-app.sh --no-test-hooks
@@ -113,9 +109,6 @@ jobs:
 
       - name: Verify release bundle hardening
         run: ./scripts/verify-release.sh build/Syllivra.app
-
-      - name: Check model matrix harness
-        run: ./scripts/model-matrix.sh --check-only
 
       - name: Check caption matrix harness
         run: ./scripts/caption-matrix.sh --check-only

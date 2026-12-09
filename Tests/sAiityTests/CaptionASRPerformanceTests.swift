@@ -297,7 +297,6 @@ struct CaptionASRPerformanceTests {
         return buffer
     }
 
-    static func audioBufferForDictation(_ samples: ArraySlice<Float>) -> AVAudioPCMBuffer { audioBuffer(samples) }
 
     private static func durationSeconds(_ duration: Duration) -> Double {
         let components = duration.components
@@ -518,53 +517,24 @@ struct CaptionASRPerformanceTests {
     }
 
     static func benchmarkConfiguration(profile: String, environment env: [String: String] = ProcessInfo.processInfo.environment) throws -> [String: Any] {
-        let product = try productMetadata(environment: env)
-        guard product == nil || profile == "pipeline" else { throw BenchmarkError("Product collection requires the pipeline profile") }
-        let prefix = profile == "captions" ? "SAIITY_CAPTION_BENCHMARK_" : "SAIITY_DICTATION_BENCHMARK_"
-        guard let chunk = Int(profile == "asr" ? "2240" : env[prefix + "CHUNK_MS"] ?? "2240"),
+        guard profile == "captions" else { throw BenchmarkError("Unsupported benchmark profile") }
+        let prefix = "SAIITY_CAPTION_BENCHMARK_"
+        guard let chunk = Int(env[prefix + "CHUNK_MS"] ?? "2240"),
               [1120, 2240].contains(chunk),
-              let runs = Int(profile == "captions" ? env[prefix + "RUNS"] ?? "3" : product != nil ? env[prefix + "RUNS"] ?? "5" : "5"),
-              (1...(product == nil ? 10 : 50)).contains(runs), ["0", "1"].contains(env[prefix + "REALTIME"] ?? "1") else {
+              let runs = Int(env[prefix + "RUNS"] ?? "3"),
+              (1...10).contains(runs), ["0", "1"].contains(env[prefix + "REALTIME"] ?? "1") else {
             throw BenchmarkError("Unsupported benchmark tier, runs or realtime setting")
         }
-        let cleanup = profile == "pipeline" ? env[prefix + "CLEANUP"] ?? "rules" : "off"
-        let translation = profile == "asr" ? "off" : env[prefix + "TRANSLATION"] ?? "off"
-        let model = cleanup == "model" ? env[prefix + "CLEANUP_MODEL"] : nil
+        let translation = env[prefix + "TRANSLATION"] ?? "off"
         let target = translation == "off" ? nil : env[prefix + "TARGET"] ?? "de"
-        let validModel = model.map { $0.hasSuffix(".gguf") && URL(fileURLWithPath: $0).lastPathComponent == $0 } ?? false
-        guard ["off", "rules", "model"].contains(cleanup), ["off", "hy-mt2", "madlad"].contains(translation),
-              cleanup != "model" || validModel,
+        guard ["off", "madlad"].contains(translation),
               target == nil || (!target!.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !["auto", "und", "unknown"].contains(target!)) else {
-            throw BenchmarkError("Explicit cleanup model and translation target are required")
+            throw BenchmarkError("Explicit translation target is required")
         }
-        var configuration: [String: Any] = ["profile": profile, "language": "auto", "chunkMs": chunk, "runs": runs,
-                "realtime": profile == "captions" ? (env[prefix + "REALTIME"] != "0") as Any : NSNull(),
-                "preview": profile == "pipeline" ? [false, true] as Any : NSNull(),
-                "cleanup": cleanup, "cleanupModel": model as Any? ?? NSNull(),
+        return ["profile": profile, "language": "auto", "chunkMs": chunk, "runs": runs,
+                "realtime": (env[prefix + "REALTIME"] != "0") as Any,
+                "preview": NSNull(), "cleanup": "off", "cleanupModel": NSNull(),
                 "translation": translation, "target": target as Any? ?? NSNull()]
-        if let product {
-            for key in ["powerMode", "thermalState", "memoryPressure"] { configuration[key] = product[key]! }
-        }
-        return configuration
-    }
-
-    static func productMetadata(environment env: [String: String] = ProcessInfo.processInfo.environment) throws -> [String: String]? {
-        guard env["SAIITY_PRODUCT_BENCHMARK"] == "1" else { return nil }
-        let fields = ["binary": "BINARY", "version": "VERSION", "build": "BUILD", "revision": "REVISION",
-                      "machineID": "MACHINE_ID", "powerMode": "POWER_MODE", "thermalState": "THERMAL_STATE", "memoryPressure": "MEMORY_PRESSURE"]
-        var result: [String: String] = [:]
-        for (key, suffix) in fields {
-            guard let value = env["SAIITY_PRODUCT_" + suffix], !value.isEmpty else { throw BenchmarkError("Missing explicit product metadata") }
-            let valid: Bool
-            switch key {
-            case "binary": valid = value.hasPrefix("/") && !value.unicodeScalars.contains(where: { $0.value < 32 })
-            case "revision": valid = value.count == 40 && value.allSatisfy { "0123456789abcdef".contains($0) }
-            default: valid = value.range(of: #"^[A-Za-z0-9][A-Za-z0-9._-]*$"#, options: .regularExpression) != nil
-            }
-            guard valid else { throw BenchmarkError("Malformed product metadata") }
-            result[key] = value
-        }
-        return result
     }
 
     static func outputHash(_ text: String) -> String {
@@ -717,14 +687,12 @@ struct CaptionASRPerformanceTests {
 
     @Test("canonical benchmark configuration preserves tier and installed processing selection")
     func benchmarkConfigurationFields() throws {
-        let pipeline = try Self.benchmarkConfiguration(profile: "pipeline", environment: [
-            "SAIITY_DICTATION_BENCHMARK_CHUNK_MS": "1120", "SAIITY_DICTATION_BENCHMARK_CLEANUP": "model",
-            "SAIITY_DICTATION_BENCHMARK_CLEANUP_MODEL": "gemma-3-1b-it-Q4_K_M.gguf",
-            "SAIITY_DICTATION_BENCHMARK_TRANSLATION": "hy-mt2", "SAIITY_DICTATION_BENCHMARK_TARGET": "en"])
-        #expect(pipeline["chunkMs"] as? Int == 1120)
-        #expect(pipeline["preview"] as? [Bool] == [false, true])
-        #expect(pipeline["cleanupModel"] as? String == "gemma-3-1b-it-Q4_K_M.gguf")
-        #expect(pipeline["target"] as? String == "en")
+        let translated = try Self.benchmarkConfiguration(profile: "captions", environment: [
+            "SAIITY_CAPTION_BENCHMARK_CHUNK_MS": "1120",
+            "SAIITY_CAPTION_BENCHMARK_TRANSLATION": "madlad", "SAIITY_CAPTION_BENCHMARK_TARGET": "en"])
+        #expect(translated["chunkMs"] as? Int == 1120)
+        #expect(translated["translation"] as? String == "madlad")
+        #expect(translated["target"] as? String == "en")
         let caption = try Self.benchmarkConfiguration(profile: "captions", environment: [:])
         #expect(caption["chunkMs"] as? Int == 2240)
         #expect(caption["runs"] as? Int == 3)
@@ -735,7 +703,7 @@ struct CaptionASRPerformanceTests {
             try Self.benchmarkConfiguration(profile: "captions", environment: ["SAIITY_CAPTION_BENCHMARK_RUNS": "11"])
         }
         #expect(throws: BenchmarkError.self) {
-            try Self.benchmarkConfiguration(profile: "pipeline", environment: ["SAIITY_DICTATION_BENCHMARK_CLEANUP": "model"])
+            try Self.benchmarkConfiguration(profile: "pipeline", environment: [:])
         }
     }
 }

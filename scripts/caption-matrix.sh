@@ -14,8 +14,8 @@ Usage:
 The fixture directory must contain 1...12 mono Float32 16 kHz WAV files and
 manifest.json. Set SAIITY_CAPTION_MATRIX_REQUIRE_MACOS27=1 to require macOS 27
 and Apple Silicon for a release-device run.
-SAIITY_CAPTION_BENCHMARK_MODELS accepts a comma-separated list of nemotron,
-qwen-small, qwen-large, whisper (default: nemotron). Missing weights fail.
+SAIITY_CAPTION_BENCHMARK_MODELS accepts nemotron (the default). Missing
+weights fail.
 SAIITY_BENCHMARK_INCLUDE_TEXT=1 explicitly enables transcript logging.
 USAGE
 }
@@ -89,7 +89,7 @@ esac
 IFS=',' read -r -a selected_models <<< "$models"
 for model in "${selected_models[@]}"; do
     case "$model" in
-        nemotron|qwen-small|qwen-large|whisper) ;;
+        nemotron) ;;
         *) echo "FATAL: unknown caption benchmark model: $model" >&2; exit 1 ;;
     esac
 done
@@ -97,7 +97,7 @@ done
 # MLX resolves shaders beside the image containing its native code, which in
 # Swift Testing is the xctest image. A preflight override alone cannot fix that.
 skip_build=0
-if [[ ",$models," == *",qwen-"* ]] || [ "${SAIITY_CAPTION_BENCHMARK_TRANSLATION:-off}" = "madlad" ]; then
+if [ "${SAIITY_CAPTION_BENCHMARK_TRANSLATION:-off}" = "madlad" ]; then
     # Use the test build mode once, then preserve the staged resources. Switching
     # from swift build --build-tests to swift test rebuilds dependencies on Xcode 27.
     xcrun swift test -c release -Xswiftc -enable-testing -Xswiftc -DSAIITY_TEST_HOOKS --list-tests >/dev/null
@@ -159,7 +159,6 @@ result_count=$(grep -c '^SAIITY_CAPTION_BENCHMARK ' "$log" || true)
 for model in "${selected_models[@]}"; do
     case "$model" in
         nemotron) model_prefix="nemotron-" ;;
-        whisper) model_prefix="whisper-" ;;
         *) model_prefix="$model" ;;
     esac
     grep -q "\"model\":\"$model_prefix" "$log" || {

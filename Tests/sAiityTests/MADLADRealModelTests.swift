@@ -20,7 +20,7 @@ import Testing
     }
 
     private static var appResources: URL {
-        repoRoot.appendingPathComponent("build/sAiity.app/Contents/Resources")
+        repoRoot.appendingPathComponent("build/Syllivra.app/Contents/Resources")
     }
 
     @Test("MADLAD weights are fetched through the app's own downloader",
@@ -46,7 +46,7 @@ import Testing
     @Test("the built app bundle carries a non-empty MLX Metal library")
     func shippedBundleHasMetalLibrary() throws {
         try #require(FileManager.default.fileExists(atPath: Self.appResources.path),
-                     "build/sAiity.app is missing — run ./build-app.sh first")
+                     "build/Syllivra.app is missing — run ./build-app.sh first")
         #expect(TranslationPreflight.hasBundledMetalLibrary(resourceRoot: Self.appResources),
                 "the app bundle would refuse to translate at runtime")
     }
@@ -77,7 +77,7 @@ import Testing
     func translatesACaption() async throws {
         #expect(MADLADTranslator.isDownloaded(), "run the download test first")
         try #require(FileManager.default.fileExists(atPath: Self.appResources.path),
-                     "build/sAiity.app is missing — run ./build-app.sh first")
+                     "build/Syllivra.app is missing — run ./build-app.sh first")
         MADLADTranslator.metalLibraryRootOverride = Self.appResources
         defer { MADLADTranslator.metalLibraryRootOverride = nil }
         let translator = MADLADTranslator()
