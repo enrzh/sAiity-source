@@ -769,11 +769,6 @@ struct TranscriptViewerSheet: View {
                 // A full read plus a JSON decode per line, off the main actor.
                 // The viewer is a sheet the user can leave open, so a long
                 // session must not freeze the UI on first open.
-                #if SYLLIVRA_TEST_HOOKS
-                if ProcessInfo.processInfo.environment["SYLLIVRA_CAPTURE_READER_LARGE"] == "1" {
-                    readingSize = 26
-                }
-                #endif
                 await reload {
                     await Task.yield()
                     guard !Task.isCancelled else { return }

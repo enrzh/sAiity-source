@@ -106,53 +106,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // First run: explain, get the permission, and download deliberately —
         // rather than the old behaviour of doing all three silently behind a
         // "Start captions" click and then failing.
-        //
-        // Skipped under SYLLIVRA_AUTOSTART, which is the headless/e2e path and
-        // must not put a window on screen.
-        let autostart = TestHooks.autostart
-        if Onboarding.needsRun && !autostart {
+        if Onboarding.needsRun {
             OnboardingWindowController.shared.show(state: SettingsWindowController.state)
-        }
-        if autostart { captions.start() }
-        // Sibling of SYLLIVRA_AUTOSTART: this is a menu-bar app, so there is no
-        // way to reach the settings window from a script, which makes checking
-        // its layout after a change needlessly manual.
-        if TestHooks.openSettings {
-            SettingsWindowController.show()
-        }
-        // Photographs the settings window from inside the app, which is the only
-        // way to see it without Screen Recording permission. See SelfCapture for
-        // why `screencapture` and `ImageRenderer` are both unusable here. Guarded
-        // because SelfCapture does not exist in a release build.
-        #if SYLLIVRA_TEST_HOOKS
-        if SelfCapture.directory != nil {
-            Self.scheduleAfterLaunch { SelfCapture.runAfterLaunch() }
-        }
-        #endif
-        if TestHooks.preview {
-            // The window server can drop an order request made in the first
-            // applicationDidFinishLaunching pass. Use the settled-launch
-            // boundary so the preview exercises the real overlay rather than
-            // a window that exists but is not drawn.
-            Self.scheduleAfterLaunch { [weak self] in
-                self?.overlay.showPreview()
-            }
         }
         launchFinished = true
         let pending = pendingOpenURLs
         pendingOpenURLs.removeAll(keepingCapacity: true)
         if !pending.isEmpty { handleOpenURLs(pending) }
-    }
-
-    /// AppKit can accept a panel order request during application launch while
-    /// still dropping it before the window server has settled. Run the action
-    /// after a short post-launch grace period.
-    static func scheduleAfterLaunch(_ action: @escaping @MainActor () -> Void) {
-        Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(250))
-            guard !Task.isCancelled else { return }
-            action()
-        }
     }
 
     /// Launching an already-running menu-bar app (double-clicking it in Finder,

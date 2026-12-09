@@ -1114,12 +1114,6 @@ final class OverlayWindow: NSPanel {
             return
         }
 
-        if TestHooks.verboseLogging {
-            // The bubble's stillness cannot be seen from a script, so it is
-            // logged: x and width must not change between captions.
-            NSLog(String(format: "Syllivra bubble: x=%.0f y=%.0f w=%.0f h=%.0f screen=%.0f",
-                         final.origin.x, final.origin.y, final.width, final.height, v.width))
-        }
         setFrameInternal(final)
         layoutHistory()
     }

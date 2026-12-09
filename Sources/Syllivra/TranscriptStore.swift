@@ -272,11 +272,6 @@ actor TranscriptStore {
         if let scoped = TranscriptTestLibrary.sessionsDir { return scoped }
         if let processWide = sessionsDirOverride { return processWide }
         if let unscoped = TranscriptTestLibrary.unscopedDirectory { return unscoped }
-        // Route layout previews before launch retention can touch real sessions.
-        if let capture = SelfCapture.directory,
-           ProcessInfo.processInfo.environment["SYLLIVRA_CAPTURE_TRANSCRIPTS"] == "1" {
-            return capture.appendingPathComponent("fixture-sessions", isDirectory: true)
-        }
         #endif
         return root.appendingPathComponent("Sessions", isDirectory: true)
     }

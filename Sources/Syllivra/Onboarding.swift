@@ -13,7 +13,6 @@ enum Onboarding {
     /// Also true while a setup that was under way is waiting to resume, for
     /// example after macOS's "Quit & Reopen" for Screen Recording.
     static var needsRun: Bool {
-        if TestHooks.forceOnboarding { return true }
         let p = Preferences.shared
         return (p.onboardingCompletedVersion ?? 0) < currentVersion
             && ((p.onboardingDismissedVersion ?? 0) < currentVersion || p.onboardingResumeStep != nil)

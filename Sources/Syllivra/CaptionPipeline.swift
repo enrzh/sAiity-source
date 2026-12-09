@@ -532,7 +532,7 @@ final class CaptionPipeline {
         // setup explains the download first; after setup, Start downloads
         // them and says so.
         let needsDownload = !SpeechModel.isInstalled()
-        if needsDownload, Onboarding.needsRun, !TestHooks.autostart {
+        if needsDownload, Onboarding.needsRun {
             OnboardingWindowController.shared.show(state: SettingsWindowController.state)
             return
         }
@@ -914,9 +914,6 @@ final class CaptionPipeline {
         // session state below — they mean very different things, and the
         // original shadowing hid which one this guard was testing.
         guard state == .running else { return }
-        if TestHooks.verboseLogging {
-            NSLog("Syllivra capture state: \(audio)")
-        }
         switch audio {
         case .audible:
             setListeningStatus()
@@ -946,9 +943,6 @@ final class CaptionPipeline {
         // start of the next one; showing that would blank the bar to a dot.
         guard text.rangeOfCharacter(from: .alphanumerics) != nil else { return }
         recordCaptionTimings(chunk)
-        if TestHooks.verboseLogging {
-            NSLog("Syllivra chunk final=%@ chars=%d", chunk.isFinal ? "true" : "false", text.count)
-        }
         showedAnyCaption = true
 
         renderCaptionText(text, chunk: chunk)
@@ -1095,9 +1089,6 @@ final class CaptionPipeline {
         // Detection runs on the ACCUMULATED transcript, never a single line:
         // one-word lines are noise ("Ja." reads as Finnish, "Okay." as English).
         if let changed = detector.add(text) {
-            if TestHooks.verboseLogging {
-                NSLog("Syllivra detected language: \(changed)")
-            }
             detectedLanguage = changed
             setListeningStatus()
         } else if detectedLanguage == nil {

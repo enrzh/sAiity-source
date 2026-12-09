@@ -162,7 +162,7 @@ import Testing
     func appStateStorage() {
         withIsolatedPreferences { preferences in
             let defaults = preferences.defaults
-            #expect(Onboarding.needsRun || TestHooks.forceOnboarding)
+            #expect(Onboarding.needsRun)
             Onboarding.dismiss()
             #expect(defaults.object(forKey: "onboardingDismissedVersion") as? Int == Onboarding.currentVersion)
             preferences.onboardingResumeStep = "working"

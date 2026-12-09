@@ -664,9 +664,6 @@ final class TranslationCoordinator {
             if cachedTranslation == nil {
                 self.captionTranslationCache[translationKey] = out
             }
-            if TestHooks.verboseLogging, cachedTranslation == nil {
-                NSLog("Syllivra translated chars=%d target=%@", out.count, target)
-            }
             deliver(out, target)
             return out
         }

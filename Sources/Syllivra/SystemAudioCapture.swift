@@ -184,12 +184,6 @@ final class SystemAudioCapture: NSObject, SCStreamOutput, @unchecked Sendable {
     /// stream, not the resampled buffer the recogniser receives.
     static let streamSampleRate: Double = 48_000
 
-    // Diagnostics: audio seconds captured vs audio seconds actually delivered.
-    private var inSeconds = 0.0
-    private var outSeconds = 0.0
-    private var lastReport = 0.0
-    private let debug = TestHooks.verboseLogging
-
     /// Excludes our own process so the app can never transcribe itself.
     func start(targetFormat: AVAudioFormat,
                onBuffer: @escaping @Sendable (AVAudioPCMBuffer) -> Void,
@@ -368,13 +362,8 @@ final class SystemAudioCapture: NSObject, SCStreamOutput, @unchecked Sendable {
         }
         classify(pcm)
 
-        if debug {
-            inSeconds += Double(pcm.frameLength) / pcm.format.sampleRate
-        }
-
         if pcm.format.sampleRate == target.sampleRate,
            pcm.format.channelCount == target.channelCount {
-            if debug { report(out: Double(pcm.frameLength) / target.sampleRate) }
             onBuffer(pcm)
             return
         }
@@ -398,7 +387,6 @@ final class SystemAudioCapture: NSObject, SCStreamOutput, @unchecked Sendable {
             return pcm
         }
         if error == nil, out.frameLength > 0 {
-            if debug { report(out: Double(out.frameLength) / target.sampleRate) }
             onBuffer(out)
         }
     }
@@ -437,27 +425,7 @@ final class SystemAudioCapture: NSObject, SCStreamOutput, @unchecked Sendable {
         let reading = gapGate.consume(rms: rms, frames: frames,
                                       sampleRate: Float(Self.streamSampleRate))
 
-        // Diagnostics for "it only translates when I stop the video". The gap is
-        // measured on the scoped source, so continuously scored material — a
-        // film, most anime — can keep the RMS above the threshold through every
-        // pause in speech, and then no sentence ever closes on a pause. The
-        // floor actually reached says whether that is what is happening; it
-        // feeds the log in verbose builds, rather than leaving it to be guessed at.
-        if debug, let sample = reading.diagnostics {
-            let db = sample.floor > 0 ? 20 * log10(sample.floor) : -.infinity
-            NSLog(String(format:
-                "Syllivra gap: quietest RMS in 5s %.5f (%.1f dBFS), adaptive threshold %.5f (%.1f dBFS) — %@",
-                sample.floor, db, sample.threshold, 20 * log10(sample.threshold),
-                sample.floor < sample.threshold ? "crosses" : "NEVER crosses"))
-        }
-        if let range = reading.speechStarted {
-            if debug { NSLog("Syllivra speech: started samples=%@", "\(range)") }
-        }
         if let range = reading.gap {
-            if debug {
-                NSLog("Syllivra gap: FIRED samples=%@ floor %.6f",
-                      "\(range)", reading.noiseFloor)
-            }
             onSpeechGap?(range)
         }
     }
@@ -485,18 +453,6 @@ final class SystemAudioCapture: NSObject, SCStreamOutput, @unchecked Sendable {
     /// Pauses that closed a sentence since the last `reset`.
     var gapFireCountForTests: Int { gapGate.fireCount }
 #endif
-
-    /// If delivered audio-seconds lag captured audio-seconds, the resampler is
-    /// eating audio and the analyzer's clock runs slow — which shows up as
-    /// captions arriving seconds late.
-    private func report(out seconds: Double) {
-        outSeconds += seconds
-        if inSeconds - lastReport >= 2.0 {
-            lastReport = inSeconds
-            NSLog(String(format: "Syllivra audio: captured %.2fs delivered %.2fs (lag %.2fs)",
-                         inSeconds, outSeconds, inSeconds - outSeconds))
-        }
-    }
 
     /// CMSampleBuffer (interleaved from SCK) -> AVAudioPCMBuffer.
     private static func pcmBuffer(from sampleBuffer: CMSampleBuffer) -> AVAudioPCMBuffer? {
