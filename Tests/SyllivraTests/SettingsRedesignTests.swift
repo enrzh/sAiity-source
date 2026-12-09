@@ -59,7 +59,7 @@ struct ModelRowSubtitleTests {
         #expect(inUse.hasPrefix(String(localized: "In use")))
         #expect(inUse.contains(ModelRegistry.format(634_000_000)))
         #expect(ModelsView.subtitle(installed, inUse: false, damaged: false).hasPrefix(String(localized: "Downloaded")))
-        #expect(ModelsView.subtitle(installed, inUse: true, damaged: true).hasPrefix(String(localized: "Damaged")))
+        #expect(ModelsView.subtitle(installed, inUse: true, damaged: true).hasPrefix(String(localized: "Needs downloading again")))
 
         let missing = AssetStatus(asset: asset, isInstalled: false, isPartial: false, bytesOnDisk: 0)
         #expect(ModelsView.subtitle(missing, inUse: false, damaged: false).hasPrefix(String(localized: "Not downloaded")))

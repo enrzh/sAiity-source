@@ -43,7 +43,7 @@ struct AssetControl: View {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .foregroundStyle(.orange)
                     .help(reason)
-                Text("Damaged").font(.caption).foregroundStyle(.orange)
+                Text("Needs downloading again").font(.caption).foregroundStyle(.orange)
                 Button("Re-download") {
                     Task { await state.redownload(status.asset) }
                 }

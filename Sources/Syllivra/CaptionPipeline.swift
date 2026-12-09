@@ -80,7 +80,8 @@ final class CaptionPipeline {
         if case BackendError.notPrepared = error {
             return (String(localized: "Captions could not start. Try again."), nil)
         }
-        return (String(localized: "Error: \(error.localizedDescription)"), nil)
+        // The specific message, without an "Error:" prefix (ux-plan §6).
+        return (error.localizedDescription, nil)
     }
 
     private static func isOffline(_ error: Error) -> Bool {
@@ -451,7 +452,7 @@ final class CaptionPipeline {
                                   self.state.isActive else { return }
                             Diagnostics.recordFailure(operation: "captions.asr", reason: reason)
                             await self.stopAsync()
-                            self.setStatus("Error: \(reason)")
+                            self.setStatus(localized: reason)
                             self.overlay.show(text: reason, isFinal: true)
                         }
                     }

@@ -55,7 +55,7 @@ struct ModelsView: View {
                         Button("Clear…", action: confirmClearInterrupted)
                             .disabled(state.isModelsLoading || state.hasActiveDownloads)
                     } label: {
-                        Text("Interrupted downloads")
+                        Text("Unfinished downloads")
                         Text(verbatim: ModelRegistry.format(interruptedBytes))
                     }
                 }
@@ -64,7 +64,7 @@ struct ModelsView: View {
                         Button("Delete…", action: confirmDeleteOrphans)
                             .disabled(state.isModelsLoading || state.hasActiveDownloads)
                     } label: {
-                        Text("Old model files")
+                        Text("Files from older versions")
                         Text(verbatim: ModelRegistry.format(orphanBytes))
                     }
                     .help(state.orphans.map(\.name).joined(separator: "\n"))
@@ -125,7 +125,7 @@ struct ModelsView: View {
             ? ModelRegistry.format(status.bytesOnDisk)
             : status.asset.advertisedBytes.map(ModelRegistry.format)
         if damaged {
-            parts.append(String(localized: "Damaged"))
+            parts.append(String(localized: "Needs downloading again"))
         } else if status.isPartial {
             parts.append(String(localized: "Download interrupted"))
         } else if status.isInstalled {
