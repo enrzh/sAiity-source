@@ -1,6 +1,6 @@
 # Syllivra
 
-For compatibility, the app keeps its existing bundle identifier, local data/model directories and `saiity://` links. The Swift module and source/test directory names remain internal; new app bundles and downloads use Syllivra.
+For compatibility, the app keeps its existing bundle identifier, local data/model directories and `saiity://` links. The Swift modules, source directories and internal names use Syllivra, as do new app bundles and downloads.
 
 When upgrading from an older version installed from the DMG, quit it and replace its app bundle with Syllivra. Keep only one installed copy; removing the old app bundle does not remove the separately stored settings, models or transcripts.
 
@@ -139,16 +139,16 @@ It exits 0 on success, 1 if a check failed and 70 if the launch never finished. 
 
 Tests:
 
-    DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}" xcrun swift test -c release -Xswiftc -enable-testing -Xswiftc -DSAIITY_TEST_HOOKS
+    DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}" xcrun swift test -c release -Xswiftc -enable-testing -Xswiftc -DSYLLIVRA_TEST_HOOKS
     python3 Tests/benchmark_evidence_test.py
 
-This is the command CI runs (`.github/workflows/macos.yml`), followed by a hook-free build, `--selftest`, `scripts/verify-release.sh` and `scripts/caption-matrix.sh --check-only`. Tests that load real models are opt-in and skipped by default, for example `SAIITY_MADLAD_SMOKE=1 … --filter MADLADRealModelTests` (needs MADLAD installed and the Metal library, see Troubleshooting).
+This is the command CI runs (`.github/workflows/macos.yml`), followed by a hook-free build, `--selftest`, `scripts/verify-release.sh` and `scripts/caption-matrix.sh --check-only`. Tests that load real models are opt-in and skipped by default, for example `SYLLIVRA_MADLAD_SMOKE=1 … --filter MADLADRealModelTests` (needs MADLAD installed and the Metal library, see Troubleshooting).
 
 `scripts/release.sh <version>` builds, notarizes, verifies, runs `--selftest` and writes the signed Sparkle appcast entry; it requires a clean working tree. `scripts/make-dmg.sh` and `scripts/make-local-dmg.sh` build the disk image.
 
 ## Benchmarks
 
-`scripts/caption-matrix.sh` measures live-caption behaviour with local audio files: time to the first interim and first final caption, backlog, dropped audio and real-time factor. `scripts/caption-quality.sh` runs it on both latency tiers and checks the result against `docs/benchmarks/caption-quality.json`; `scripts/release.sh` runs that gate before it builds, so a release needs a verified fixture set (`SAIITY_RELEASE_FIXTURES`). It never downloads model weights; a missing model fails the run. See [docs/benchmarks/README.md](docs/benchmarks/README.md).
+`scripts/caption-matrix.sh` measures live-caption behaviour with local audio files: time to the first interim and first final caption, backlog, dropped audio and real-time factor. `scripts/caption-quality.sh` runs it on both latency tiers and checks the result against `docs/benchmarks/caption-quality.json`; `scripts/release.sh` runs that gate before it builds, so a release needs a verified fixture set (`SYLLIVRA_RELEASE_FIXTURES`). It never downloads model weights; a missing model fails the run. See [docs/benchmarks/README.md](docs/benchmarks/README.md).
 
 Keep recordings outside the repository. The fixture directory holds 1 to 12 mono Float32 16 kHz WAV files of at most 60 seconds each, and a `manifest.json`:
 
@@ -167,22 +167,22 @@ Keep recordings outside the repository. The fixture directory holds 1 to 12 mono
 
 Only `audio` is required per entry. `expectedText` adds WER, CER and missing-word counts; `maxWER` (0 to 1) fails the run when exceeded; `expectedLanguages` checks the language sequence of the output.
 
-    SAIITY_CAPTION_BENCHMARK_DIR=/absolute/fixtures scripts/caption-matrix.sh
+    SYLLIVRA_CAPTION_BENCHMARK_DIR=/absolute/fixtures scripts/caption-matrix.sh
 
 | Variable | Meaning | Default |
 | --- | --- | --- |
-| `SAIITY_CAPTION_BENCHMARK_DIR` | fixture directory (required) | none |
-| `SAIITY_CAPTION_BENCHMARK_CHUNK_MS` | Nemotron tier, `1120` or `2240` (the tier must be installed) | `2240` |
-| `SAIITY_CAPTION_BENCHMARK_RUNS` | warm repetitions, 1 to 10 | `3` |
-| `SAIITY_CAPTION_BENCHMARK_REALTIME` | `1` feeds audio at real-time pace, `0` as fast as possible | `1` |
-| `SAIITY_CAPTION_BENCHMARK_MODELS` | `nemotron` (the only value) | `nemotron` |
-| `SAIITY_CAPTION_BENCHMARK_TRANSLATION` | `off` or `madlad` | `off` |
-| `SAIITY_CAPTION_BENCHMARK_TARGET` | target language when translation is on | `de` |
-| `SAIITY_CAPTION_MATRIX_OUT` | report directory | `build/caption-matrix` |
-| `SAIITY_CAPTION_MATRIX_REQUIRE_MACOS27` | `1` requires macOS 27 on Apple Silicon | unset |
-| `SAIITY_BENCHMARK_INCLUDE_TEXT` | `1` writes transcript text to the log | unset |
+| `SYLLIVRA_CAPTION_BENCHMARK_DIR` | fixture directory (required) | none |
+| `SYLLIVRA_CAPTION_BENCHMARK_CHUNK_MS` | Nemotron tier, `1120` or `2240` (the tier must be installed) | `2240` |
+| `SYLLIVRA_CAPTION_BENCHMARK_RUNS` | warm repetitions, 1 to 10 | `3` |
+| `SYLLIVRA_CAPTION_BENCHMARK_REALTIME` | `1` feeds audio at real-time pace, `0` as fast as possible | `1` |
+| `SYLLIVRA_CAPTION_BENCHMARK_MODELS` | `nemotron` (the only value) | `nemotron` |
+| `SYLLIVRA_CAPTION_BENCHMARK_TRANSLATION` | `off` or `madlad` | `off` |
+| `SYLLIVRA_CAPTION_BENCHMARK_TARGET` | target language when translation is on | `de` |
+| `SYLLIVRA_CAPTION_MATRIX_OUT` | report directory | `build/caption-matrix` |
+| `SYLLIVRA_CAPTION_MATRIX_REQUIRE_MACOS27` | `1` requires macOS 27 on Apple Silicon | unset |
+| `SYLLIVRA_BENCHMARK_INCLUDE_TEXT` | `1` writes transcript text to the log | unset |
 
-With `madlad`, MADLAD must be installed, every fixture needs a manifest entry `expectedTranslations` for the target (`{"<target>": {"text": "...", "reviewed": true}}`), and `build/Syllivra.app` must exist so the script can stage the Metal library. The script writes `caption-matrix-<time>.log` and `.meta` plus `latest.log` and `latest.meta` to the report directory. The log holds one `SAIITY_CAPTION_BENCHMARK` JSON line per measurement and a `SAIITY_BENCHMARK_EVIDENCE` line with hashes of the fixtures, models and hardware (`scripts/benchmark_evidence.py`). `scripts/caption-matrix.sh --check-only` only reports the OS, architecture and developer directory.
+With `madlad`, MADLAD must be installed, every fixture needs a manifest entry `expectedTranslations` for the target (`{"<target>": {"text": "...", "reviewed": true}}`), and `build/Syllivra.app` must exist so the script can stage the Metal library. The script writes `caption-matrix-<time>.log` and `.meta` plus `latest.log` and `latest.meta` to the report directory. The log holds one `SYLLIVRA_CAPTION_BENCHMARK` JSON line per measurement and a `SYLLIVRA_BENCHMARK_EVIDENCE` line with hashes of the fixtures, models and hardware (`scripts/benchmark_evidence.py`). `scripts/caption-matrix.sh --check-only` only reports the OS, architecture and developer directory.
 
 ## Troubleshooting
 
@@ -193,24 +193,24 @@ With `madlad`, MADLAD must be installed, every fixture needs a manifest entry `e
 - **Old model files.** If the models folder holds files that no current model owns, such as downloads of engines removed from the app, the Models page shows an **Old model files** row with **Delete…**. These are not used by the app.
 - **No translation.** Check that the MADLAD download is complete on the Models page. When translation falls behind, lines are left untranslated and the Captions page says so.
 - **No speaker labels.** **Identify speakers** applies from the next session and needs the Speaker identification model.
-- **Tests abort with "Failed to load the default metallib".** MLX needs its compiled Metal library, which `swift test` does not stage. Run `./build-app.sh`, then `scripts/stage-mlx-metallib.sh` (`--check` prints the paths). The default target is `.build/out/Products/Release/sAiityTests.xctest`; set `SAIITY_TEST_BUNDLE` to use another one. Run it again after every test rebuild, because SwiftPM clears the staged files. `scripts/caption-matrix.sh` does this itself for `madlad` runs.
+- **Tests abort with "Failed to load the default metallib".** MLX needs its compiled Metal library, which `swift test` does not stage. Run `./build-app.sh`, then `scripts/stage-mlx-metallib.sh` (`--check` prints the paths). The default target is `.build/out/Products/Release/SyllivraTests.xctest`; set `SYLLIVRA_TEST_BUNDLE` to use another one. Run it again after every test rebuild, because SwiftPM clears the staged files. `scripts/caption-matrix.sh` does this itself for `madlad` runs.
 - **Bug reports.** Settings → General shows the version; `Syllivra --version` prints it. **Save Diagnostics…** writes timings and settings without your words.
 
 ## Layout
 
 | Path | Responsibility |
 | --- | --- |
-| Sources/sAiity/SystemAudioCapture.swift | ScreenCaptureKit capture and optional microphone mix |
-| Sources/sAiity/StreamingASRBackend.swift | Streaming recognition, partial text, pauses and sentence commits |
-| Sources/sAiity/NemotronBackend.swift | Nemotron model download and CoreML engine |
-| Sources/sAiity/Translators.swift | MADLAD translation lifecycle |
-| Sources/sAiity/TranslationRuntime.swift | Resident translator, native serialization and lifetime leases |
-| Sources/sAiity/CaptionSessionResources.swift | Caption audio delivery and pooled backend lease |
-| Sources/sAiity/OverlayWindow.swift | Caption bubble geometry and presentation |
-| Sources/sAiity/TranscriptStore.swift | Local transcript storage and retention |
-| Sources/sAiity/Export.swift | SRT, WebVTT, Markdown and text export |
-| Sources/sAiity/ModelRegistry.swift | Model catalogue, download state and removal |
-| Vendor/SaiityMADLAD | Vendored MADLAD runtime, see its README |
+| Sources/Syllivra/SystemAudioCapture.swift | ScreenCaptureKit capture and optional microphone mix |
+| Sources/Syllivra/StreamingASRBackend.swift | Streaming recognition, partial text, pauses and sentence commits |
+| Sources/Syllivra/NemotronBackend.swift | Nemotron model download and CoreML engine |
+| Sources/Syllivra/Translators.swift | MADLAD translation lifecycle |
+| Sources/Syllivra/TranslationRuntime.swift | Resident translator, native serialization and lifetime leases |
+| Sources/Syllivra/CaptionSessionResources.swift | Caption audio delivery and pooled backend lease |
+| Sources/Syllivra/OverlayWindow.swift | Caption bubble geometry and presentation |
+| Sources/Syllivra/TranscriptStore.swift | Local transcript storage and retention |
+| Sources/Syllivra/Export.swift | SRT, WebVTT, Markdown and text export |
+| Sources/Syllivra/ModelRegistry.swift | Model catalogue, download state and removal |
+| Vendor/MADLADKit | Vendored MADLAD runtime, see its README |
 | Resources/Localizable.xcstrings | User-facing localization catalog (en, de, fr, es, ja) |
 
 ## Source policy
@@ -222,7 +222,7 @@ reports can be sent through [aiity.de](https://aiity.de).
 
 ## Credits
 
-The app uses FluidAudio (Nemotron on CoreML), speech-swift (downloader and the MADLAD runtime, vendored in `Vendor/SaiityMADLAD` under its Apache-2.0 licence), mlx-swift, swift-transformers and Sparkle. The build writes the licence texts of its package checkouts into the app bundle as `Credits.txt`; Settings → General → **Show Credits…** displays it. Model weights are not part of the app and carry their own terms, shown per model on the Models page.
+The app uses FluidAudio (Nemotron on CoreML), speech-swift (downloader and the MADLAD runtime, vendored in `Vendor/MADLADKit` under its Apache-2.0 licence), mlx-swift, swift-transformers and Sparkle. The build writes the licence texts of its package checkouts into the app bundle as `Credits.txt`; Settings → General → **Show Credits…** displays it. Model weights are not part of the app and carry their own terms, shown per model on the Models page.
 
 ## Release
 

@@ -32,7 +32,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 APP_BUNDLE="build/Syllivra.app/Contents/Resources/mlx-swift_Cmlx.bundle"
-TESTS="${SAIITY_TEST_BUNDLE:-.build/out/Products/Release/sAiityTests.xctest}"
+TESTS="${SYLLIVRA_TEST_BUNDLE:-.build/out/Products/Release/SyllivraTests.xctest}"
 MACOS_DIR="$TESTS/Contents/MacOS"
 
 if [ ! -f "$APP_BUNDLE/default.metallib" ]; then

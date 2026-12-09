@@ -35,7 +35,7 @@ SPARKLE_SIGNER="${SPARKLE_SIGNER:-.build/artifacts/sparkle/Sparkle/bin/sign_upda
 SPARKLE_KEY="$KEY"
 SPARKLE_KEY_TEMP=""
 if grep -q "BEGIN PRIVATE KEY" "$KEY"; then
-    SPARKLE_KEY_TEMP=$(mktemp "${TMPDIR:-/tmp}/saiity-sparkle-key.XXXXXX")
+    SPARKLE_KEY_TEMP=$(mktemp "${TMPDIR:-/tmp}/syllivra-sparkle-key.XXXXXX")
     awk '/BEGIN PRIVATE KEY/{inside=1; next} /END PRIVATE KEY/{inside=0} inside {print}' "$KEY" \
         | tr -d '\r\n' | base64 -D | tail -c 32 | base64 > "$SPARKLE_KEY_TEMP"
     SPARKLE_KEY="$SPARKLE_KEY_TEMP"
@@ -60,7 +60,7 @@ fi
 
 ./scripts/caption-quality.sh
 
-SAIITY_VERSION="$VERSION" ./build-app.sh --notarize
+SYLLIVRA_VERSION="$VERSION" ./build-app.sh --notarize
 
 # Refuse to create release metadata for a bundle that is structurally invalid or
 # no longer passes Apple's local signature verifier.
@@ -69,7 +69,7 @@ test -x build/Syllivra.app/Contents/MacOS/Syllivra
 codesign --verify --deep --strict build/Syllivra.app
 ./scripts/verify-release.sh build/Syllivra.app "$VERSION"
 build/Syllivra.app/Contents/MacOS/Syllivra --selftest 20 2>&1 | tee build/release-launch-smoke.log
-grep -q '^saiity-selftest: ok$' build/release-launch-smoke.log || {
+grep -q '^syllivra-selftest: ok$' build/release-launch-smoke.log || {
     echo "FATAL: release requires a completed GUI smoke test, not a headless skip." >&2
     exit 1
 }

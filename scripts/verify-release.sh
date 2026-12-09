@@ -32,7 +32,7 @@ find "$APP/Contents" -type f -name '*.metallib' -size +0c -print -quit | grep -q
 # Test-only hooks, checked two ways because they can each be wrong.
 #
 # The plist says what the build *intended*, and the binary says what it
-# *contains*. A build without `SAIITY_TEST_HOOKS` resolves `flag(...)` to a
+# *contains*. A build without `SYLLIVRA_TEST_HOOKS` resolves `flag(...)` to a
 # constant `false`, so the optimizer drops the branch and the flag name with it —
 # which means the string really is a usable fingerprint, and really is absent
 # from a clean build.
@@ -43,15 +43,15 @@ find "$APP/Contents" -type f -name '*.metallib' -size +0c -print -quit | grep -q
 # the `if` took the else branch and printed "release verification passed" with the
 # hook sitting right there. A gate that fails open is worse than no gate. `grep -c`
 # reads the whole stream and cannot be killed early, so the status is grep's.
-HOOKS=$(/usr/libexec/PlistBuddy -c "Print :SAIITYTestHooks" "$PLIST" 2>/dev/null || echo "")
+HOOKS=$(/usr/libexec/PlistBuddy -c "Print :SyllivraTestHooks" "$PLIST" 2>/dev/null || echo "")
 if [ "$HOOKS" = "true" ]; then
     echo "FATAL: this bundle was built with the test-only hooks." >&2
-    echo "       SAIITY_AUTOSTART starts system-audio capture with no consent." >&2
+    echo "       SYLLIVRA_AUTOSTART starts system-audio capture with no consent." >&2
     echo "       build-app.sh only omits it for --notarize or --no-test-hooks." >&2
     exit 1
 fi
-if [ "$(strings "$binary" | grep -cE 'SAIITY_AUTOSTART' || true)" != "0" ]; then
-    echo "FATAL: SAIITY_AUTOSTART is present in the release executable." >&2
+if [ "$(strings "$binary" | grep -cE 'SYLLIVRA_AUTOSTART' || true)" != "0" ]; then
+    echo "FATAL: SYLLIVRA_AUTOSTART is present in the release executable." >&2
     echo "       The plist does not claim a hook build, so the two disagree." >&2
     exit 1
 fi

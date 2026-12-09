@@ -48,7 +48,7 @@ def command(*args):
 def configuration(profile, environment=os.environ):
     if profile != "captions":
         raise ValueError("unknown benchmark profile")
-    prefix = "SAIITY_CAPTION_BENCHMARK_"
+    prefix = "SYLLIVRA_CAPTION_BENCHMARK_"
     chunk = int(environment.get(prefix + "CHUNK_MS", "2240"))
     runs = int(environment.get(prefix + "RUNS", "3"))
     realtime = environment.get(prefix + "REALTIME", "1")
@@ -68,7 +68,7 @@ def configuration(profile, environment=os.environ):
 def capture(directory, profile, model_root, environment=os.environ):
     config = configuration(profile, environment)
     chunk = config["chunkMs"]
-    models = environment.get("SAIITY_CAPTION_BENCHMARK_MODELS", "nemotron").split(",")
+    models = environment.get("SYLLIVRA_CAPTION_BENCHMARK_MODELS", "nemotron").split(",")
     paths = {}
     for model in models:
         if model == "nemotron": paths[f"nemotron-{chunk}"] = model_root / "nemotron-multilingual/multilingual" / f"{chunk}ms"

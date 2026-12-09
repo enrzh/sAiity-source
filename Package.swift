@@ -5,7 +5,7 @@ let package = Package(
     name: "Syllivra",
     // The supported minimum; keep it equal to LSMinimumSystemVersion in Info.plist.
     platforms: [.macOS("26.0")],
-    products: [.executable(name: "Syllivra", targets: ["sAiity"])],
+    products: [.executable(name: "Syllivra", targets: ["Syllivra"])],
     dependencies: [
         // Nemotron is a genuinely streaming RNN-T on CoreML/ANE.
         .package(url: "https://github.com/FluidInference/FluidAudio.git", exact: "0.15.5"),
@@ -32,42 +32,42 @@ let package = Package(
     ],
     targets: [
         .executableTarget(
-            name: "sAiity",
+            name: "Syllivra",
             dependencies: [
                 .product(name: "FluidAudio", package: "FluidAudio"),
-                "SaiityMADLAD",
+                "MADLADKit",
                 // For HuggingFaceDownloader: fetching MADLAD's weights without
                 // also loading 1.86 GB into memory, which fromPretrained does.
                 .product(name: "AudioCommon", package: "speech-swift"),
                 .product(name: "MLX", package: "mlx-swift"),
                 .product(name: "Sparkle", package: "Sparkle"),
             ],
-            path: "Sources/sAiity",
+            path: "Sources/Syllivra",
             swiftSettings: [
                 .swiftLanguageMode(.v5),
                 // Keep test-only hooks available to local debug builds; release
                 // builds pass no test-hook flags.
-                .define("SAIITY_TEST_HOOKS", .when(configuration: .debug)),
+                .define("SYLLIVRA_TEST_HOOKS", .when(configuration: .debug)),
             ],
             linkerSettings: [.unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"])]
         ),
-        .target(name: "SaiityMADLAD",
+        .target(name: "MADLADKit",
                 dependencies: [.product(name: "MLX", package: "mlx-swift"),
                                .product(name: "MLXNN", package: "mlx-swift"),
                                .product(name: "MLXFast", package: "mlx-swift"),
                                .product(name: "AudioCommon", package: "speech-swift"),
                                .product(name: "Tokenizers", package: "swift-transformers")],
-                path: "Vendor/SaiityMADLAD", exclude: ["README.md", "LICENSE"],
+                path: "Vendor/MADLADKit", exclude: ["README.md", "LICENSE"],
                 swiftSettings: [.swiftLanguageMode(.v5)]),
         // Covers the pure logic only — the model registry and the per-engine
         // language mapping. Both are places where a wrong answer is silent:
         // a bad removal path deletes the wrong directory, and a bad language
         // code produces no translation and no error.
         .testTarget(
-            name: "sAiityTests",
-            dependencies: ["sAiity", "SaiityMADLAD"],
-            path: "Tests/sAiityTests",
-            swiftSettings: [.swiftLanguageMode(.v5), .define("SAIITY_TEST_HOOKS")],
+            name: "SyllivraTests",
+            dependencies: ["Syllivra", "MADLADKit"],
+            path: "Tests/SyllivraTests",
+            swiftSettings: [.swiftLanguageMode(.v5), .define("SYLLIVRA_TEST_HOOKS")],
             // Sparkle is a dynamic framework living in the build products
             // directory, three levels up from the xctest binary. Without this
             // rpath the whole test bundle fails to dlopen — and SIP strips

@@ -21,10 +21,10 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import benchmark_evidence
 
-PREFIX = "SAIITY_CAPTION_BENCHMARK "
-EVIDENCE = "SAIITY_BENCHMARK_EVIDENCE "
-SOURCE = "SAIITY_QUALITY_SOURCE "
-COMPLETE = "SAIITY_QUALITY_COMPLETE "
+PREFIX = "SYLLIVRA_CAPTION_BENCHMARK "
+EVIDENCE = "SYLLIVRA_BENCHMARK_EVIDENCE "
+SOURCE = "SYLLIVRA_QUALITY_SOURCE "
+COMPLETE = "SYLLIVRA_QUALITY_COMPLETE "
 # Worst run decides these; everything else is judged on its p95 across runs.
 WORST_RUN = ("wer", "missingWords", "droppedAudioSeconds", "overloadEvents")
 HARDWARE_KEYS = ("model", "arch", "memoryBytes", "macOS", "osBuild", "toolchain", "swift", "sdk")
@@ -324,7 +324,7 @@ def main():
                 raise ValueError("recordings and reviewed manifest fixtures differ")
             current = {tier: benchmark_evidence.capture(
                 args.fixtures, "captions", args.model_root,
-                {"SAIITY_CAPTION_BENCHMARK_CHUNK_MS": str(tier), "SAIITY_CAPTION_BENCHMARK_MODELS": "nemotron"})
+                {"SYLLIVRA_CAPTION_BENCHMARK_CHUNK_MS": str(tier), "SYLLIVRA_CAPTION_BENCHMARK_MODELS": "nemotron"})
                 for tier in policy.get("tiers", [])}
         summaries, errors = verify(policy, manifest, logs, args.revision, current, args.records_only)
     except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.CalledProcessError) as error:

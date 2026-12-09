@@ -55,15 +55,15 @@ def log(tier, rows=None, evidence=None, revision=REVISION, source="clean", compl
     evidence = evidence or current(tier)
     if rows is None:
         rows = [row(tier, name, run) for name, _, _ in FIXTURES for run in range(1, runs + 1)]
-    lines = [f"SAIITY_QUALITY_SOURCE {revision} {source}"]
+    lines = [f"SYLLIVRA_QUALITY_SOURCE {revision} {source}"]
     if cold:
-        lines.append("SAIITY_CAPTION_BENCHMARK " + json.dumps({"model": f"nemotron-{tier}", "phase": "cold_prepare",
+        lines.append("SYLLIVRA_CAPTION_BENCHMARK " + json.dumps({"model": f"nemotron-{tier}", "phase": "cold_prepare",
                      "configuration": configuration(tier), "seconds": 0.4, "physicalMemoryBytes": 1}))
-    lines += ["SAIITY_CAPTION_BENCHMARK " + json.dumps(r) for r in rows]
-    lines.append("SAIITY_BENCHMARK_EVIDENCE " + json.dumps(evidence, sort_keys=True))
+    lines += ["SYLLIVRA_CAPTION_BENCHMARK " + json.dumps(r) for r in rows]
+    lines.append("SYLLIVRA_BENCHMARK_EVIDENCE " + json.dumps(evidence, sort_keys=True))
     if complete:
         digest = evidence_module.digest(evidence)
-        lines.append("SAIITY_QUALITY_COMPLETE " + json.dumps(
+        lines.append("SYLLIVRA_QUALITY_COMPLETE " + json.dumps(
             {"revision": revision, "beforeSHA256": digest, "afterSHA256": digest}, sort_keys=True))
     return "\n".join(lines) + "\n"
 
@@ -190,7 +190,7 @@ class CaptionQualityTests(unittest.TestCase):
                 gate.check_policy(dict(POLICY, **update))
 
     def test_records_only_skips_freshness_but_not_thresholds(self):
-        bare = {t: "\n".join(line.split(" ", 1)[1] for line in log(t).splitlines() if line.startswith("SAIITY_CAPTION"))
+        bare = {t: "\n".join(line.split(" ", 1)[1] for line in log(t).splitlines() if line.startswith("SYLLIVRA_CAPTION"))
                 for t in POLICY["tiers"]}
         _, errors = run(logs=bare, records_only=True)
         self.assertEqual(errors, [])
@@ -199,7 +199,7 @@ class CaptionQualityTests(unittest.TestCase):
         self.assertFails("source revision", logs=bare)  # the same input is no release evidence
 
     def test_cli_reads_files_recomputes_current_fingerprints_and_reports_all_violations(self):
-        with tempfile.TemporaryDirectory(prefix="saiity-caption-gate-") as directory:
+        with tempfile.TemporaryDirectory(prefix="syllivra-caption-gate-") as directory:
             root = Path(directory)
             for name, _, _ in FIXTURES:
                 (root / name).write_bytes(name.encode())
@@ -207,7 +207,7 @@ class CaptionQualityTests(unittest.TestCase):
             real = {t: evidence_module.corpus(root) for t in POLICY["tiers"]}
 
             def capture(fixtures, profile, model_root, environment):
-                tier = int(environment["SAIITY_CAPTION_BENCHMARK_CHUNK_MS"])
+                tier = int(environment["SYLLIVRA_CAPTION_BENCHMARK_CHUNK_MS"])
                 return dict(current(tier), corpus=real[tier])
 
             def write(tier, text):

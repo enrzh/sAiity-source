@@ -23,7 +23,7 @@ one.
   `./build-app.sh --notarize`, runs `scripts/verify-release.sh`, requires a
   completed GUI `--selftest`, signs the archive, writes and validates the
   appcast and only then creates the tag. It needs
-  `SAIITY_RELEASE_FIXTURES` and the installed Nemotron tiers; there is no skip
+  `SYLLIVRA_RELEASE_FIXTURES` and the installed Nemotron tiers; there is no skip
   switch.
 - CI (`.github/workflows/macos.yml`) runs the release Swift tests, the caption
   quality gate and benchmark evidence Python tests (no models or audio), a build without test hooks, the signature check, `--selftest`,
@@ -43,18 +43,18 @@ violated. It restores the caption half of the earlier quality gate; the
 dictation half stays removed.
 
 ```sh
-SAIITY_RELEASE_FIXTURES=/absolute/verified-fixtures scripts/caption-quality.sh
+SYLLIVRA_RELEASE_FIXTURES=/absolute/verified-fixtures scripts/caption-quality.sh
 # Re-check the logs of a finished run without measuring:
-SAIITY_RELEASE_FIXTURES=/absolute/verified-fixtures scripts/caption-quality.sh --verify-only
+SYLLIVRA_RELEASE_FIXTURES=/absolute/verified-fixtures scripts/caption-quality.sh --verify-only
 ```
 
 Prerequisites: clean tree, both Nemotron tiers installed (the run never
 downloads), fixtures outside the repository with a `manifest.json` whose clips
 have reviewed `expectedText`, `expectedLanguages` and `categories`
 (`english`, `german`, `mixed`, `noise`, `technical` all covered; at least 4
-clips). Evidence goes to `build/release-quality/` (`SAIITY_RELEASE_QUALITY_OUT`),
+clips). Evidence goes to `build/release-quality/` (`SYLLIVRA_RELEASE_QUALITY_OUT`),
 one `captions-<tier>.log` per tier plus `summary.jsonl`. A different policy file
-can be selected with `SAIITY_RELEASE_POLICY` to tighten the gate.
+can be selected with `SYLLIVRA_RELEASE_POLICY` to tighten the gate.
 
 Evidence is fresh only if it comes from a clean checkout of the exact commit
 being released, the fixtures, manifest and model files are byte-identical to

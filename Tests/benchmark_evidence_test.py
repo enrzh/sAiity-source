@@ -12,7 +12,7 @@ import benchmark_evidence as evidence
 
 class BenchmarkEvidenceTests(unittest.TestCase):
     def test_multilingual_reviews_and_alternatives_remain_bound_without_disclosing_text(self):
-        with tempfile.TemporaryDirectory(prefix="saiity-evidence-test-") as directory:
+        with tempfile.TemporaryDirectory(prefix="syllivra-evidence-test-") as directory:
             root = Path(directory)
             manifest = {"fixtures": [{"audio": "speech.wav", "expectedText": "private source",
                 "cohort": "zh-Hant", "provenance": {"consent": "reviewed local consent"},
@@ -36,7 +36,7 @@ class BenchmarkEvidenceTests(unittest.TestCase):
                 self.assertNotIn("private", json.dumps(after))
 
     def test_enabled_translation_and_tiers_are_fingerprinted(self):
-        with tempfile.TemporaryDirectory(prefix="saiity-evidence-test-") as directory:
+        with tempfile.TemporaryDirectory(prefix="syllivra-evidence-test-") as directory:
             root = Path(directory)
             (root / "manifest.json").write_text("{}")
             (root / "speech.wav").write_bytes(b"synthetic recording")
@@ -44,11 +44,11 @@ class BenchmarkEvidenceTests(unittest.TestCase):
                 path = root / name
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(name.encode())
-            env = {"SAIITY_CAPTION_BENCHMARK_CHUNK_MS": "1120", "SAIITY_CAPTION_BENCHMARK_TARGET": "en"}
+            env = {"SYLLIVRA_CAPTION_BENCHMARK_CHUNK_MS": "1120", "SYLLIVRA_CAPTION_BENCHMARK_TARGET": "en"}
             with patch.object(evidence, "command", lambda *args: "16" if args[-1] == "hw.memsize" else "test"):
                 for translation in ["off", "madlad"]:
                     with self.subTest(translation=translation):
-                        env["SAIITY_CAPTION_BENCHMARK_TRANSLATION"] = translation
+                        env["SYLLIVRA_CAPTION_BENCHMARK_TRANSLATION"] = translation
                         result = evidence.capture(root, "captions", root, env)
                         self.assertEqual(result["configuration"]["chunkMs"], 1120)
                         self.assertEqual(result["configuration"]["translation"], translation)
@@ -56,15 +56,15 @@ class BenchmarkEvidenceTests(unittest.TestCase):
                         if translation != "off": self.assertIn(translation, result["models"])
 
     def test_invalid_configuration_is_rejected_before_tools(self):
-        for profile, env in [("captions", {"SAIITY_CAPTION_BENCHMARK_CHUNK_MS": "560"}),
-                             ("captions", {"SAIITY_CAPTION_BENCHMARK_RUNS": "11"}),
-                             ("captions", {"SAIITY_CAPTION_BENCHMARK_REALTIME": "invalid"})]:
+        for profile, env in [("captions", {"SYLLIVRA_CAPTION_BENCHMARK_CHUNK_MS": "560"}),
+                             ("captions", {"SYLLIVRA_CAPTION_BENCHMARK_RUNS": "11"}),
+                             ("captions", {"SYLLIVRA_CAPTION_BENCHMARK_REALTIME": "invalid"})]:
             with self.subTest(profile=profile, env=env), patch.object(evidence, "command") as command:
                 with self.assertRaises(ValueError): evidence.capture(Path("/missing"), profile, Path("/missing"), env)
                 command.assert_not_called()
 
     def test_content_hashes_are_stable_and_detect_changed_bytes(self):
-        with tempfile.TemporaryDirectory(prefix="saiity-evidence-test-") as directory:
+        with tempfile.TemporaryDirectory(prefix="syllivra-evidence-test-") as directory:
             root = Path(directory)
             (root / "manifest.json").write_text('{"expectedText":"private reference"}')
             (root / "speech.wav").write_bytes(b"recording")
@@ -78,7 +78,7 @@ class BenchmarkEvidenceTests(unittest.TestCase):
             self.assertNotEqual(before["manifestSHA256"], evidence.corpus(root)["manifestSHA256"])
 
     def test_model_tree_hash_includes_names_and_bytes(self):
-        with tempfile.TemporaryDirectory(prefix="saiity-evidence-test-") as directory:
+        with tempfile.TemporaryDirectory(prefix="syllivra-evidence-test-") as directory:
             root = Path(directory)
             (root / "weights.bin").write_bytes(b"weights")
             first = evidence.tree_hash(root)
@@ -90,13 +90,13 @@ class BenchmarkEvidenceTests(unittest.TestCase):
             self.assertNotEqual(renamed, evidence.tree_hash(root))
 
     def test_missing_inputs_fail_explicitly(self):
-        with tempfile.TemporaryDirectory(prefix="saiity-evidence-test-") as directory:
+        with tempfile.TemporaryDirectory(prefix="syllivra-evidence-test-") as directory:
             root = Path(directory)
             with self.assertRaises(ValueError): evidence.corpus(root)
             with self.assertRaises(ValueError): evidence.tree_hash(root)
 
     def test_profiles_record_hardware_and_actual_model_bytes(self):
-        with tempfile.TemporaryDirectory(prefix="saiity-evidence-test-") as directory:
+        with tempfile.TemporaryDirectory(prefix="syllivra-evidence-test-") as directory:
             root = Path(directory)
             (root / "manifest.json").write_text("{}")
             (root / "speech.wav").write_bytes(b"recording")

@@ -2,10 +2,10 @@
 # Caption quality release gate: measure both shipped Nemotron tiers on the
 # reviewed fixtures, then enforce docs/benchmarks/caption-quality.json.
 #
-#   SAIITY_RELEASE_FIXTURES=/absolute/verified-fixtures scripts/caption-quality.sh
-#   SAIITY_RELEASE_FIXTURES=... scripts/caption-quality.sh --verify-only
+#   SYLLIVRA_RELEASE_FIXTURES=/absolute/verified-fixtures scripts/caption-quality.sh
+#   SYLLIVRA_RELEASE_FIXTURES=... scripts/caption-quality.sh --verify-only
 #
-# --verify-only re-checks the logs already in SAIITY_RELEASE_QUALITY_OUT
+# --verify-only re-checks the logs already in SYLLIVRA_RELEASE_QUALITY_OUT
 # (captions-<tier>.log) without measuring. They must still match this clean
 # revision, these fixtures, these model files and this Mac.
 set -euo pipefail
@@ -19,9 +19,9 @@ case "${1:-}" in
     *) echo "FATAL: unknown argument: $1" >&2; exit 1 ;;
 esac
 
-fixtures="${SAIITY_RELEASE_FIXTURES:?Set SAIITY_RELEASE_FIXTURES to a verified local speech corpus}"
-report_dir="${SAIITY_RELEASE_QUALITY_OUT:-build/release-quality}"
-policy="${SAIITY_RELEASE_POLICY:-docs/benchmarks/caption-quality.json}"
+fixtures="${SYLLIVRA_RELEASE_FIXTURES:?Set SYLLIVRA_RELEASE_FIXTURES to a verified local speech corpus}"
+report_dir="${SYLLIVRA_RELEASE_QUALITY_OUT:-build/release-quality}"
+policy="${SYLLIVRA_RELEASE_POLICY:-docs/benchmarks/caption-quality.json}"
 revision=$(git rev-parse HEAD)
 [ -z "$(git status --porcelain)" ] || { echo "FATAL: release quality requires clean source before inference." >&2; exit 1; }
 mkdir -p "$report_dir"
@@ -36,13 +36,13 @@ runs=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["minimumR
 # gate just because another report contains the required record names.
 run_tier() {
     local tier="$1" log="$report_dir/captions-$1.log" inner="$report_dir/captions-$1" before after
-    before=$(SAIITY_CAPTION_BENCHMARK_CHUNK_MS="$tier" python3 scripts/benchmark_evidence.py "$fixtures" --profile captions)
+    before=$(SYLLIVRA_CAPTION_BENCHMARK_CHUNK_MS="$tier" python3 scripts/benchmark_evidence.py "$fixtures" --profile captions)
     rm -f "$inner/latest.log"
-    printf 'SAIITY_QUALITY_SOURCE %s clean\n' "$revision" > "$log"
-    SAIITY_CAPTION_BENCHMARK_CHUNK_MS="$tier" SAIITY_CAPTION_MATRIX_OUT="$inner" scripts/caption-matrix.sh
+    printf 'SYLLIVRA_QUALITY_SOURCE %s clean\n' "$revision" > "$log"
+    SYLLIVRA_CAPTION_BENCHMARK_CHUNK_MS="$tier" SYLLIVRA_CAPTION_MATRIX_OUT="$inner" scripts/caption-matrix.sh
     [ -f "$inner/latest.log" ] || { echo "FATAL: caption matrix left no log for ${tier}ms." >&2; return 1; }
     cat "$inner/latest.log" >> "$log"
-    after=$(SAIITY_CAPTION_BENCHMARK_CHUNK_MS="$tier" python3 scripts/benchmark_evidence.py "$fixtures" --profile captions)
+    after=$(SYLLIVRA_CAPTION_BENCHMARK_CHUNK_MS="$tier" python3 scripts/benchmark_evidence.py "$fixtures" --profile captions)
     [ "$before" = "$after" ] || { echo "FATAL: benchmark inputs changed during ${tier}ms captions." >&2; return 1; }
     [ "$(git rev-parse HEAD)" = "$revision" ] && [ -z "$(git status --porcelain)" ] || {
         echo "FATAL: source changed during ${tier}ms captions." >&2; return 1;
@@ -51,21 +51,21 @@ run_tier() {
 import json, sys
 sys.path.insert(0, "scripts")
 from benchmark_evidence import digest
-print("SAIITY_QUALITY_COMPLETE " + json.dumps({"revision": sys.argv[1],
+print("SYLLIVRA_QUALITY_COMPLETE " + json.dumps({"revision": sys.argv[1],
     "beforeSHA256": digest(json.loads(sys.argv[2])), "afterSHA256": digest(json.loads(sys.argv[3]))}, sort_keys=True))
 PY
 }
 
 logs=()
 if [ "$verify_only" = 0 ]; then
-    export SAIITY_CAPTION_BENCHMARK_DIR="$fixtures"
-    export SAIITY_CAPTION_BENCHMARK_RUNS="$runs"
-    export SAIITY_CAPTION_BENCHMARK_MODELS=nemotron
-    export SAIITY_CAPTION_BENCHMARK_REALTIME=1
-    export SAIITY_CAPTION_BENCHMARK_TRANSLATION=off
-    export SAIITY_BENCHMARK_INCLUDE_TEXT=0
+    export SYLLIVRA_CAPTION_BENCHMARK_DIR="$fixtures"
+    export SYLLIVRA_CAPTION_BENCHMARK_RUNS="$runs"
+    export SYLLIVRA_CAPTION_BENCHMARK_MODELS=nemotron
+    export SYLLIVRA_CAPTION_BENCHMARK_REALTIME=1
+    export SYLLIVRA_CAPTION_BENCHMARK_TRANSLATION=off
+    export SYLLIVRA_BENCHMARK_INCLUDE_TEXT=0
     # Never permit inherited developer options to fetch model weights.
-    export SAIITY_CAPTION_BENCHMARK_DOWNLOAD=0
+    export SYLLIVRA_CAPTION_BENCHMARK_DOWNLOAD=0
     for tier in "${tiers[@]}"; do run_tier "$tier"; done
 fi
 for tier in "${tiers[@]}"; do

@@ -86,7 +86,7 @@ jobs:
             swiftpm-release-${{ runner.os }}-${{ steps.toolchain.outputs.fingerprint }}-
 
       - name: Run release tests
-        run: xcrun swift test -c release -Xswiftc -enable-testing -Xswiftc -DSAIITY_TEST_HOOKS
+        run: xcrun swift test -c release -Xswiftc -enable-testing -Xswiftc -DSYLLIVRA_TEST_HOOKS
 
       - name: Check caption quality gate
         run: |

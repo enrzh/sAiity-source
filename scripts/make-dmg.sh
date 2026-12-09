@@ -45,7 +45,7 @@ cp Resources/AppIcon.icns "$STAGE/.VolumeIcon.icns" 2>/dev/null || true
 # .DS_Store. Reuse the last known-good styled image when Finder Automation is
 # unavailable on the build machine; this keeps the presentation stable while
 # leaving the AppleScript below free to refresh it for a new layout.
-LAYOUT_SOURCE="${SAIITY_DMG_LAYOUT_SOURCE:-build/$NAME-2.3.5.dmg}"
+LAYOUT_SOURCE="${SYLLIVRA_DMG_LAYOUT_SOURCE:-build/$NAME-2.3.5.dmg}"
 if [ -f "$LAYOUT_SOURCE" ]; then
     SEED_MOUNT=$(hdiutil attach -nobrowse -readonly -noverify "$LAYOUT_SOURCE" 2>/dev/null \
         | grep -Eo '/Volumes/.*$' | head -1 || true)
@@ -117,7 +117,7 @@ hdiutil detach "$MOUNT" >/dev/null
 hdiutil convert "$RW" -format UDZO -imagekey zlib-level=9 -o "$DMG" >/dev/null
 rm -f "$RW"; rm -rf "$STAGE"
 
-SIGN_ID="${SAIITY_SIGN_ID:-}"
+SIGN_ID="${SYLLIVRA_SIGN_ID:-}"
 if [ -z "$SIGN_ID" ]; then
     SIGN_ID=$(security find-identity -v -p codesigning 2>/dev/null \
               | grep -m1 "Developer ID Application" | sed -E 's/.*"(.*)"/\1/' || true)
@@ -127,7 +127,7 @@ fi
 codesign --force --timestamp --sign "$SIGN_ID" "$DMG"
 echo "signed: $SIGN_ID"
 
-PROFILE="${SAIITY_NOTARY_PROFILE:-saiity}"
+PROFILE="${SYLLIVRA_NOTARY_PROFILE:-saiity}"
 xcrun notarytool submit "$DMG" --keychain-profile "$PROFILE" --wait
 xcrun stapler staple "$DMG"
 

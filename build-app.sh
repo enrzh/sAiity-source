@@ -16,12 +16,12 @@ if ! xcrun --find xcstringstool >/dev/null 2>&1; then
 fi
 
 NAME="Syllivra"
-APP="${SAIITY_APP_PATH:-build/$NAME.app}"
-SWIFT_SCRATCH="${SAIITY_SWIFT_SCRATCH:-.build}"
+APP="${SYLLIVRA_APP_PATH:-build/$NAME.app}"
+SWIFT_SCRATCH="${SYLLIVRA_SWIFT_SCRATCH:-.build}"
 
 # Version from git, so a bug report can name the build it came from. Falls back
 # to the Info.plist value outside a git checkout.
-GIT_VERSION="${SAIITY_VERSION:-$(git describe --tags --always --dirty 2>/dev/null || true)}"
+GIT_VERSION="${SYLLIVRA_VERSION:-$(git describe --tags --always --dirty 2>/dev/null || true)}"
 # Tags are written v1.0.0; the version a user sees is 1.0.0. Without stripping
 # the prefix the About window and Sparkle's update panel read "v1.0.0" while the
 # appcast that offers the update says "1.0.0" — the same release, named two
@@ -29,7 +29,7 @@ GIT_VERSION="${SAIITY_VERSION:-$(git describe --tags --always --dirty 2>/dev/nul
 GIT_VERSION="${GIT_VERSION#v}"
 GIT_COUNT=$(git rev-list --count HEAD 2>/dev/null || echo "1")
 
-# Test hooks (SAIITY_AUTOSTART and friends) are compiled in for local builds and
+# Test hooks (SYLLIVRA_AUTOSTART and friends) are compiled in for local builds and
 # OUT for anything being notarised — one of them starts system-audio capture
 # with no UI and no consent, which has no business in a shipped binary.
 #
@@ -45,7 +45,7 @@ NOTARIZE=0
 # upload. There was no way to do that before: the define was tied to
 # notarisation, so the only hook-free build was one that also shipped, and a
 # local "build it like the real thing" bundle was not possible. That matters
-# because the two differ in behaviour — `SAIITY_AUTOSTART` starts system-audio
+# because the two differ in behaviour — `SYLLIVRA_AUTOSTART` starts system-audio
 # capture with no window and no consent — so a bundle handed to someone to try is
 # not the bundle that would be released.
 CLEAN_BUILD=0
@@ -56,7 +56,7 @@ for arg in "$@"; do
     esac
 done
 
-SIGN_ID="${SAIITY_SIGN_ID:-}"
+SIGN_ID="${SYLLIVRA_SIGN_ID:-}"
 if [ -z "$SIGN_ID" ]; then
     SIGN_ID=$(security find-identity -v -p codesigning 2>/dev/null \
               | grep -m1 "Developer ID Application" | sed -E 's/.*"(.*)"/\1/' || true)
@@ -72,7 +72,7 @@ if [ "$NOTARIZE" = 1 ]; then
            echo "       Current identity: ${SIGN_ID:-ad-hoc}" >&2
            exit 1 ;;
     esac
-    PROFILE="${SAIITY_NOTARY_PROFILE:-saiity}"
+    PROFILE="${SYLLIVRA_NOTARY_PROFILE:-saiity}"
     if ! xcrun notarytool history --keychain-profile "$PROFILE" >/dev/null 2>&1; then
         echo "FATAL: notarisation profile '$PROFILE' is not available in the keychain." >&2
         echo "       Store it with: xcrun notarytool store-credentials '$PROFILE'" >&2
@@ -81,7 +81,7 @@ if [ "$NOTARIZE" = 1 ]; then
 fi
 
 MLX_PROJECT=".build/checkouts/mlx-swift/xcode/MLX.xcodeproj"
-MLX_DERIVED_DATA="${SAIITY_MLX_DERIVED_DATA:-build/MLXDerivedData}"
+MLX_DERIVED_DATA="${SYLLIVRA_MLX_DERIVED_DATA:-build/MLXDerivedData}"
 if [ ! -d "$MLX_PROJECT" ]; then
     echo "FATAL: MLX Xcode project is missing at $MLX_PROJECT" >&2
     exit 1
@@ -95,7 +95,7 @@ fi
 if [ "$CLEAN_BUILD" = 1 ]; then
     swift build --scratch-path "$SWIFT_SCRATCH" --cache-path "$PWD/.build" --disable-automatic-resolution -c release
 else
-    swift build --scratch-path "$SWIFT_SCRATCH" --cache-path "$PWD/.build" --disable-automatic-resolution -c release -Xswiftc -DSAIITY_TEST_HOOKS
+    swift build --scratch-path "$SWIFT_SCRATCH" --cache-path "$PWD/.build" --disable-automatic-resolution -c release -Xswiftc -DSYLLIVRA_TEST_HOOKS
 fi
 
 # SwiftPM builds the MLX C++ library but deliberately cannot compile its Metal
@@ -171,16 +171,16 @@ fi
 
 # Record whether this bundle carries the test-only environment hooks.
 #
-# `verify-release.sh` used to grep the executable for `SAIITY_AUTOSTART`, which
+# `verify-release.sh` used to grep the executable for `SYLLIVRA_AUTOSTART`, which
 # cannot work in either direction: the flag *names* are deliberately outside
 # TestHooks' `#if`, so they are present in a clean build too, and the build
 # define itself leaves no string behind. So the bundle states the fact instead,
 # and the gate reads the plist rather than guessing from a binary.
 if [ "$CLEAN_BUILD" = 1 ]; then
-    /usr/libexec/PlistBuddy -c "Delete :SAIITYTestHooks" \
+    /usr/libexec/PlistBuddy -c "Delete :SyllivraTestHooks" \
         "$APP/Contents/Info.plist" >/dev/null 2>&1 || true
 else
-    /usr/libexec/PlistBuddy -c "Add :SAIITYTestHooks bool true" \
+    /usr/libexec/PlistBuddy -c "Add :SyllivraTestHooks bool true" \
         "$APP/Contents/Info.plist" >/dev/null 2>&1 || true
 fi
 
@@ -223,7 +223,7 @@ CREDITS="$APP/Contents/Resources/Credits.txt"
         cat "$lic"
     done
     echo
-    for lic in Vendor/SaiityMADLAD/LICENSE; do
+    for lic in Vendor/MADLADKit/LICENSE; do
         [ -f "$lic" ] || { echo "FATAL: missing native runtime license $lic" >&2; exit 1; }
         printf '\n--- %s ---\n' "$lic"
         cat "$lic"
@@ -274,7 +274,7 @@ fi
 #   Apple Development         -> local use; gives a stable Team ID, which is what
 #                                makes TCC permission survive a rebuild
 #   ad-hoc                     -> fallback; permission resets on every rebuild
-# Override with SAIITY_SIGN_ID="Developer ID Application: ..." or SAIITY_SIGN_ID=-
+# Override with SYLLIVRA_SIGN_ID="Developer ID Application: ..." or SYLLIVRA_SIGN_ID=-
 sign_code() {   # $1 = bundle or Mach-O to sign
     if [ -n "${SIGN_ID:-}" ] && [ "${SIGN_ID:-}" != "-" ]; then
         codesign --force --options runtime --timestamp --sign "$SIGN_ID" "$1"
@@ -332,7 +332,7 @@ if [ -n "$SIGN_ID" ] && [ "$SIGN_ID" != "-" ]; then
     # without audio-input there, the opt-in microphone mixing fails silently in
     # exactly the signed builds users run.
     codesign --force --options runtime --timestamp \
-             --entitlements Resources/sAiity.entitlements --sign "$SIGN_ID" "$APP"
+             --entitlements Resources/Syllivra.entitlements --sign "$SIGN_ID" "$APP"
     echo "signed: $SIGN_ID"
 else
     codesign --force --sign - "$APP"
@@ -360,11 +360,11 @@ echo "built: $APP"
 # Notarisation. Requires a Developer ID Application certificate and a stored
 # credential profile — create that yourself, once, so no secret ever passes
 # through this script:
-#   # Nothing with a test hook in it may be notarised. SAIITY_AUTOSTART starts
+#   # Nothing with a test hook in it may be notarised. SYLLIVRA_AUTOSTART starts
 #   # system-audio capture with no window and no consent, so a hook surviving
 #   # into a signed, stapled build is the one mistake here that is a security
 #   # problem rather than an inconvenience.
-#   if strings "$APP/Contents/MacOS/Syllivra" | grep -q "SAIITY_AUTOSTART"; then
+#   if strings "$APP/Contents/MacOS/Syllivra" | grep -q "SYLLIVRA_AUTOSTART"; then
 #       echo "FATAL: test hooks are compiled into this binary; refusing to notarise."
 #       exit 1
 #   fi

@@ -53,33 +53,33 @@ sequence of the output. `expectedTranslations` is keyed by target language;
 strings) are scored as separate complete references. `scoring`
 (`language`, `wordUnit: "natural-language"`, `normalization: "nfc-grapheme-v1"`)
 selects language-aware word and grapheme scoring. The fields are defined in
-`Sources/sAiity/CaptionBenchmarking.swift`.
+`Sources/Syllivra/CaptionBenchmarking.swift`.
 
 ### Run
 
 ```sh
-SAIITY_CAPTION_BENCHMARK_DIR=/absolute/fixtures scripts/caption-matrix.sh
+SYLLIVRA_CAPTION_BENCHMARK_DIR=/absolute/fixtures scripts/caption-matrix.sh
 ```
 
 | Variable | Meaning | Default |
 | --- | --- | --- |
-| `SAIITY_CAPTION_BENCHMARK_DIR` | fixture directory (required) | none |
-| `SAIITY_CAPTION_BENCHMARK_CHUNK_MS` | Nemotron tier, `1120` or `2240`; the tier must be installed | `2240` |
-| `SAIITY_CAPTION_BENCHMARK_RUNS` | warm repetitions per clip, 1 to 10 | `3` |
-| `SAIITY_CAPTION_BENCHMARK_REALTIME` | `1` paces audio at real time (200 ms steps), `0` feeds it as fast as possible | `1` |
-| `SAIITY_CAPTION_BENCHMARK_MODELS` | `nemotron` is the only accepted value | `nemotron` |
-| `SAIITY_CAPTION_BENCHMARK_TRANSLATION` | `off` or `madlad` | `off` |
-| `SAIITY_CAPTION_BENCHMARK_TARGET` | target language when translation is on | `de` |
-| `SAIITY_CAPTION_MATRIX_OUT` | report directory | `build/caption-matrix` |
-| `SAIITY_CAPTION_MATRIX_REQUIRE_MACOS27` | `1` requires macOS 27 on Apple Silicon | unset |
-| `SAIITY_BENCHMARK_INCLUDE_TEXT` | `1` writes transcript text to the log; leave unset for shared reports | unset |
+| `SYLLIVRA_CAPTION_BENCHMARK_DIR` | fixture directory (required) | none |
+| `SYLLIVRA_CAPTION_BENCHMARK_CHUNK_MS` | Nemotron tier, `1120` or `2240`; the tier must be installed | `2240` |
+| `SYLLIVRA_CAPTION_BENCHMARK_RUNS` | warm repetitions per clip, 1 to 10 | `3` |
+| `SYLLIVRA_CAPTION_BENCHMARK_REALTIME` | `1` paces audio at real time (200 ms steps), `0` feeds it as fast as possible | `1` |
+| `SYLLIVRA_CAPTION_BENCHMARK_MODELS` | `nemotron` is the only accepted value | `nemotron` |
+| `SYLLIVRA_CAPTION_BENCHMARK_TRANSLATION` | `off` or `madlad` | `off` |
+| `SYLLIVRA_CAPTION_BENCHMARK_TARGET` | target language when translation is on | `de` |
+| `SYLLIVRA_CAPTION_MATRIX_OUT` | report directory | `build/caption-matrix` |
+| `SYLLIVRA_CAPTION_MATRIX_REQUIRE_MACOS27` | `1` requires macOS 27 on Apple Silicon | unset |
+| `SYLLIVRA_BENCHMARK_INCLUDE_TEXT` | `1` writes transcript text to the log; leave unset for shared reports | unset |
 
 Run one tier per invocation; run both tiers and translation off/on one after
 another, not at the same time. Do not compare cold preparation with warm live
 streaming; the log records them as separate phases (`cold_prepare`,
 `warm_live_stream`).
 
-With `SAIITY_CAPTION_BENCHMARK_TRANSLATION=madlad`:
+With `SYLLIVRA_CAPTION_BENCHMARK_TRANSLATION=madlad`:
 
 - MADLAD must be installed.
 - `build/Syllivra.app` must exist, from `./build-app.sh`. The script runs
@@ -99,10 +99,10 @@ and developer directory and exits; CI runs it. `--help` prints the usage text.
 - `<out>/caption-matrix-<UTC time>.log` and `.meta` (date, macOS, architecture,
   hardware model, memory, fixture directory, WAV count, tier, runs, realtime
   flag, models, translation), plus `latest.log` and `latest.meta`.
-- The log has one `SAIITY_CAPTION_BENCHMARK {json}` line per measurement. The
+- The log has one `SYLLIVRA_CAPTION_BENCHMARK {json}` line per measurement. The
   script fails if there are none, or if a `cold_prepare` or `warm_live_stream`
   record is missing.
-- A final `SAIITY_BENCHMARK_EVIDENCE {json}` line from
+- A final `SYLLIVRA_BENCHMARK_EVIDENCE {json}` line from
   `scripts/benchmark_evidence.py` holds SHA-256 hashes of every WAV, the
   manifest and the complete model files, plus hardware, macOS build, Xcode
   toolchain and the benchmark settings. It contains no transcript text. The
@@ -128,7 +128,7 @@ cannot be covered by a file-fed run; see the
 ### Caption quality gate
 
 ```sh
-SAIITY_RELEASE_FIXTURES=/absolute/verified-fixtures scripts/caption-quality.sh
+SYLLIVRA_RELEASE_FIXTURES=/absolute/verified-fixtures scripts/caption-quality.sh
 ```
 
 Steps: validate the policy and manifest (before any native work), measure each
@@ -137,8 +137,8 @@ time pacing, no translation and downloads disabled, stamp each log with the
 clean Git revision and a completion marker, then run
 `scripts/verify-caption-quality.py`. `--verify-only` skips measuring and checks
 the existing logs. Output: `build/release-quality/captions-<tier>.log` and
-`summary.jsonl` (`SAIITY_RELEASE_QUALITY_OUT`). The policy file is
-[caption-quality.json](caption-quality.json) (`SAIITY_RELEASE_POLICY`).
+`summary.jsonl` (`SYLLIVRA_RELEASE_QUALITY_OUT`). The policy file is
+[caption-quality.json](caption-quality.json) (`SYLLIVRA_RELEASE_POLICY`).
 
 Corpus rules (every fixture in `manifest.json`): `expectedText`,
 `expectedLanguages` (known, two or more for `mixed`), optional `categories` and
@@ -166,9 +166,9 @@ measured clip without a reference, every record carrying the same fingerprinted
 configuration, and no null or non-finite metric. A missing record fails; the
 Swift test itself also aborts when a clip exceeds its `maxWER`.
 
-Freshness: the log must carry `SAIITY_QUALITY_SOURCE <HEAD> clean` and end with
-a `SAIITY_QUALITY_COMPLETE` marker whose before/after fingerprint matches the
-`SAIITY_BENCHMARK_EVIDENCE` line. The verifier recomputes the corpus, model and
+Freshness: the log must carry `SYLLIVRA_QUALITY_SOURCE <HEAD> clean` and end with
+a `SYLLIVRA_QUALITY_COMPLETE` marker whose before/after fingerprint matches the
+`SYLLIVRA_BENCHMARK_EVIDENCE` line. The verifier recomputes the corpus, model and
 hardware fingerprints (`benchmark_evidence.py`) and requires them to equal the
 log's. Failures read like
 `FATAL: caption quality gate failed: 1120ms/en2.wav: wer 0.343 (worst run) exceeds 0.250`
@@ -188,16 +188,16 @@ those stay on the [release checklist](../release-checklist.md). The tests are
 ### Speaker identification
 
 The opt-in test `CaptionSpeakerTests.installedModel` needs the Speaker
-identification model installed and `SAIITY_SPEAKER_BENCHMARK_DIR` pointing to a
+identification model installed and `SYLLIVRA_SPEAKER_BENCHMARK_DIR` pointing to a
 directory with `speakers.wav` (16 kHz mono PCM, at most 60 seconds) and
 `speakers.json` (a `turns` array of `start`, `end`, `speaker`, `overlapping`).
 Reference speaker names need not match the model's anonymous numbers. It has no
 published result in this repository.
 
 ```sh
-SAIITY_SPEAKER_BENCHMARK_DIR=/absolute/speaker-fixtures \
+SYLLIVRA_SPEAKER_BENCHMARK_DIR=/absolute/speaker-fixtures \
 DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer \
-xcrun swift test -c release -Xswiftc -enable-testing -Xswiftc -DSAIITY_TEST_HOOKS \
+xcrun swift test -c release -Xswiftc -enable-testing -Xswiftc -DSYLLIVRA_TEST_HOOKS \
   --filter CaptionSpeakerTests.installedModel
 ```
 
