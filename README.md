@@ -152,7 +152,7 @@ This is the command CI runs (`.github/workflows/macos.yml`), followed by a hook-
 
 ## Benchmarks
 
-`scripts/caption-matrix.sh` measures live-caption behaviour with local audio files: time to the first interim and first final caption, backlog, dropped audio and real-time factor. It is a manual measurement. No release step runs it and no result blocks a release. It never downloads model weights; a missing model fails the run. See [docs/benchmarks/README.md](docs/benchmarks/README.md).
+`scripts/caption-matrix.sh` measures live-caption behaviour with local audio files: time to the first interim and first final caption, backlog, dropped audio and real-time factor. `scripts/caption-quality.sh` runs it on both latency tiers and checks the result against `docs/benchmarks/caption-quality.json`; `scripts/release.sh` runs that gate before it builds, so a release needs a verified fixture set (`SAIITY_RELEASE_FIXTURES`). It never downloads model weights; a missing model fails the run. See [docs/benchmarks/README.md](docs/benchmarks/README.md).
 
 Keep recordings outside the repository. The fixture directory holds 1 to 12 mono Float32 16 kHz WAV files of at most 60 seconds each, and a `manifest.json`:
 
