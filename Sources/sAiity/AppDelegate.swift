@@ -87,14 +87,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     #if SAIITY_TEST_HOOKS
-    var captionEngineForTests: ASREngine { engine }
     func startCaptionsForTests() { start() }
     var captionsActiveForTests: Bool { state.isActive }
     func setCaptionStateForTests(_ value: SessionState) { state = value }
     var captionResourcesForTests: CaptionSessionResources { captionResources }
     var captionStatusForTests: String { statusLine }
-    var captionPoolPreparedForTests: Bool { captionResources.pool.preparedForTests }
-    var captionPoolLeaseForTests: Bool { captionResources.pool.hasActiveLeaseForTests }
     /// The sentence still being assembled, as the recogniser sees it. Empty once
     /// it has closed.
     var pendingSentenceForTests: [String] { sentenceParts }
@@ -542,12 +539,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             NSLog("sAiity translator prepare failed: \(error.localizedDescription)")
             return false
         }
-    }
-
-    private static func isRuntimeResourceFailure(_ error: Error) -> Bool {
-        guard let error = error as? TranslationEngineError else { return false }
-        if case .runtimeUnavailable = error { return true }
-        return false
     }
 
     /// What one caption translation attempt produced.

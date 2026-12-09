@@ -205,8 +205,6 @@ final class AppState {
     /// Measured with the same inventory pass as `ownedTotal`, so the storage
     /// button does not rescan the model tree on every SwiftUI update.
     var ownedBytes: Int64 = 0
-    /// Bytes under our models root that belong to no known asset.
-    var strayTotal: String?
     /// Top-level entries under the models root that no current model owns.
     var orphans: [OrphanedModelFiles] = []
     /// The single in-flight download started by this settings state, by
@@ -310,20 +308,9 @@ final class AppState {
         ownedBytes = total
         orphans = inventory.orphans
         ownedTotal = total > 0 ? ModelRegistry.format(total) : String(localized: "nothing downloaded")
-        let stray = inventory.strayBytes
-        // Only worth mentioning once it is a real amount; a few KB of cache
-        // metadata is noise.
-        strayTotal = stray > 8 << 20 ? ModelRegistry.format(stray) : nil
         modelsLoaded = true
         isModelsLoading = false
         enforceSettingsHonesty()
-    }
-
-    /// Synchronous compatibility hook for small post-mutation refreshes. New
-    /// page presentation should use `refreshModelsAsync()` so the first open
-    /// never blocks the main actor on a large model tree.
-    func refreshModels() {
-        applyModelInventory(ModelRegistry.inventorySnapshot())
     }
 
     func refreshModelsAsync(force: Bool = false) async {
@@ -520,7 +507,7 @@ final class AppState {
         session.setRemovingModels(true)
         defer { session.setRemovingModels(false) }
         // Reserve removal in the same actor turn that checks transfers. A
-        // separate activeIDs check would race a new download registration.
+        // separate check of active transfers would race a new download registration.
         guard await DownloadCoordinator.shared.beginModelRemoval() else {
             modelError = String(localized: "A download is still in progress.")
             return false
@@ -746,11 +733,6 @@ final class AppState {
               + "error=\(failure ?? "none")")
     }
 
-    static func openLoginItemsSettings() {
-        let url = URL(string: "x-apple.systempreferences:com.apple.LoginItems-Settings.extension")!
-        NSWorkspace.shared.open(url)
-    }
-
 }
 
 // MARK: - Window
@@ -840,17 +822,8 @@ private final class SettingsToolbarTarget: NSObject, NSToolbarDelegate {
 final class SettingsChromeWindow: NSWindow {}
 
 @MainActor
-private final class SettingsWindowDelegate: NSObject, NSWindowDelegate {
-    func windowDidExitFullScreen(_ notification: Notification) {
-        SettingsWindowController.applyRequestedContentHeight()
-    }
-}
-
-@MainActor
 enum SettingsWindowController {
     private static var window: NSWindow?
-    private static var requestedContentHeight: CGFloat?
-    private static let windowDelegate = SettingsWindowDelegate()
     private static let toolbarTarget = SettingsToolbarTarget()
     static let settingsWindowIdentifier = NSUserInterfaceItemIdentifier("saiity.settings")
     /// Shared, so the menu bar can raise a specific sheet in this window.
@@ -890,7 +863,6 @@ enum SettingsWindowController {
         host.view.layer?.backgroundColor = .clear
         w.contentViewController = host
         w.identifier = settingsWindowIdentifier
-        w.delegate = windowDelegate
         let toolbar = NSToolbar(identifier: "sAiity.SettingsToolbar")
         toolbar.displayMode = .iconOnly
         toolbar.delegate = toolbarTarget
@@ -931,23 +903,6 @@ enum SettingsWindowController {
     /// One size for every page. The window used to grow and shrink as pages
     /// and disclosures changed, so controls moved under the pointer.
     static let defaultSize = NSSize(width: 880, height: 660)
-
-    static func setContentHeight(_ height: CGFloat) {
-        requestedContentHeight = min(max(height, 480), 900)
-        applyRequestedContentHeight()
-    }
-
-    /// Apply the last requested page height once the window is back in a
-    /// normal window state. Full Screen owns geometry while it is active, but
-    /// it should not discard a disclosure choice made there.
-    static func applyRequestedContentHeight() {
-        guard let target = requestedContentHeight, let w = window else { return }
-        guard !w.styleMask.contains(.fullScreen) else { return }
-        let current = w.contentViewController?.view.bounds.height ?? target
-        guard abs(current - target) > 1 else { return }
-        let width = max(w.contentViewController?.view.bounds.width ?? 760, 760)
-        w.setContentSize(NSSize(width: width, height: target))
-    }
 
     private static var presentedPane: SettingsPane {
         switch selectedPane {
@@ -1122,92 +1077,5 @@ struct SettingsPage<Content: View>: View {
                         .accessibilityLabel("Refreshing settings")
                 }
             }
-    }
-}
-
-/// A consistent grouped surface used by the settings pages. GroupBox supplies
-/// the native macOS hierarchy and appearance states so the page does not need
-/// a second card style of its own.
-struct SettingsSection<Content: View>: View {
-    let title: LocalizedStringKey
-    let subtitle: LocalizedStringKey?
-    let content: Content
-
-    init(title: LocalizedStringKey,
-         subtitle: LocalizedStringKey? = nil,
-         @ViewBuilder content: () -> Content) {
-        self.title = title
-        self.subtitle = subtitle
-        self.content = content()
-    }
-
-    var body: some View {
-        GroupBox {
-            VStack(alignment: .leading, spacing: 12) {
-                content
-            }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.vertical, 4)
-        } label: {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(title)
-                    .font(.headline)
-                if let subtitle {
-                    Text(subtitle)
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-        }
-        .groupBoxStyle(.automatic)
-    }
-}
-
-/// A disclosure whose whole header is a real button target. SwiftUI's
-/// macOS `DisclosureGroup` can leave the label inert and make only the tiny
-/// chevron clickable, which is especially easy to miss in a settings page.
-struct SettingsDisclosure<Content: View>: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Binding private var isExpanded: Bool
-    let title: LocalizedStringKey
-    private let content: () -> Content
-
-    init(_ title: LocalizedStringKey = "More options",
-         isExpanded: Binding<Bool>,
-         @ViewBuilder content: @escaping () -> Content) {
-        self.title = title
-        self._isExpanded = isExpanded
-        self.content = content
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Button {
-                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.18)) {
-                    isExpanded.toggle()
-                }
-            } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: isExpanded ? "chevron.down" : "chevron.right")
-                        .font(.body.weight(.medium))
-                        .frame(width: 16, height: 20)
-                        .accessibilityHidden(true)
-                    Text(title)
-                        .font(.body.weight(.medium))
-                    Spacer(minLength: 0)
-                }
-                .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text(title))
-            .accessibilityValue(Text(isExpanded ? "Expanded" : "Collapsed"))
-
-            if isExpanded {
-                content()
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

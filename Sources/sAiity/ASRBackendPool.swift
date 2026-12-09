@@ -40,14 +40,6 @@ final class ASRBackendPool {
     #endif
 
     var isPrepared: Bool { prepared }
-    private var hasPrepared = false
-    private var wasIdleEvicted = false
-    var warmState: String? {
-        if evictionTask != nil { return nil }
-        if prepared { return "warm" }
-        if wasIdleEvicted { return "post-eviction" }
-        return hasPrepared ? nil : "cold-start"
-    }
 
     init(makeBackend: @escaping () -> TranscriptionBackend,
          idleEvictionDelay: Duration = .seconds(300)) {
@@ -111,8 +103,6 @@ final class ASRBackendPool {
             }
             self.cachedBackend = candidate
             self.prepared = true
-            self.hasPrepared = true
-            self.wasIdleEvicted = false
             self.preparationTask = nil
         }
         preparationTask = task
@@ -152,7 +142,6 @@ final class ASRBackendPool {
         }
 
         idleEviction.cancel()
-        wasIdleEvicted = false
         if cachedBackend === backend {
             cachedBackend = nil
             prepared = false
@@ -210,13 +199,9 @@ final class ASRBackendPool {
         guard activeBackend == nil, cachedBackend === backend else { return }
         cachedBackend = nil
         prepared = false
-        wasIdleEvicted = false
-        let generation = preparationGeneration
         let task = Task { @MainActor [weak self] in
             await backend.release()
-            guard let self else { return }
-            self.evictionTask = nil
-            if self.preparationGeneration == generation { self.wasIdleEvicted = true }
+            self?.evictionTask = nil
         }
         evictionTask = task
         await task.value

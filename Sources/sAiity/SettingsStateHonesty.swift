@@ -22,15 +22,11 @@ struct SettingsStateHonesty: Equatable {
     /// "Not set" only while no recognizer is chosen. Auto describes the
     /// recognition mode, independently of declared coverage or exposed tags.
     static func languageLabel(for engine: ASREngine?) -> String {
-        guard let engine else { return String(localized: "Not set") }
-        // A legacy value is not a user-selectable English-only mode. Treat it
-        // like the supported model's automatic language detection so an old
-        // preference cannot leak retired engine copy into the UI.
-        guard let visible = ASREngine.visibleSelection(engine) else {
-            return String(localized: "Auto")
-        }
-        if visible.automaticallyRecognizesLanguage { return String(localized: "Auto") }
-        return String(localized: "English only")
+        guard engine != nil else { return String(localized: "Not set") }
+        // Every engine, and any legacy stored value, recognizes the language
+        // automatically, so an old preference cannot leak retired engine copy
+        // into the UI.
+        return String(localized: "Auto")
     }
 
     private static func isOff(_ target: String?) -> Bool {

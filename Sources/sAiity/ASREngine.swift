@@ -8,13 +8,6 @@ enum ASREngine: String, CaseIterable, Sendable {
     /// The engines a user may pick.
     static let userSelectableCases: [ASREngine] = [.nemotron]
 
-    static let primaryCases: [ASREngine] = [.nemotron]
-    /// Empty. Kept as a named list so the shape survives the measurement that
-    /// emptied it, and so a future engine has somewhere obvious to go.
-    static let advancedCases: [ASREngine] = []
-
-    var isAdvanced: Bool { !Self.primaryCases.contains(self) }
-
     static func visibleSelection(_ engine: ASREngine?) -> ASREngine? {
         guard let engine, userSelectableCases.contains(engine) else { return nil }
         return engine
@@ -84,18 +77,6 @@ enum ASREngine: String, CaseIterable, Sendable {
     var coverage: LanguageCoverage {
         switch self {
         case .nemotron: return .unknown
-        }
-    }
-
-    /// Auto recognition does not require a source-language selection, even when
-    /// complete coverage or an audio language tag is unavailable to the app.
-    var automaticallyRecognizesLanguage: Bool { true }
-
-    /// Whether this adapter can expose an audio language tag. Nemotron returns
-    /// its first tag, which does not promise a language for every region.
-    var identifiesLanguageFromAudio: Bool {
-        switch self {
-        case .nemotron: return true
         }
     }
 

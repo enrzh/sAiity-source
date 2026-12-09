@@ -187,18 +187,4 @@ struct LanguageDetector {
         if hangul, !kana, letters >= 2 { return compatible ? hint : "ko" }
         return compatible ? hint : nil
     }
-
-    /// The installed transcriber locale that best matches a detected language,
-    /// or nil when no model for it is on disk. Detection can only ever choose
-    /// among installed models.
-    static func installedLocale(for languageCode: String,
-                                among installed: [String]) -> String? {
-        // Exact language match, preferring the plain region-matched form.
-        let matches = installed.filter { $0.split(separator: "-").first.map(String.init) == languageCode }
-        guard !matches.isEmpty else { return nil }
-        // Prefer the user's region if present, else the shortest identifier.
-        let region = Locale.current.region?.identifier
-        if let r = region, let exact = matches.first(where: { $0.hasSuffix("-\(r)") }) { return exact }
-        return matches.sorted { $0.count < $1.count }.first
-    }
 }

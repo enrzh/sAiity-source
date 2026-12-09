@@ -20,7 +20,7 @@ enum LocalGeneration {
             if let onTiming { onTiming(timing) }
             else {
                 Diagnostics.recordTiming(operation: timing.operation, seconds: timing.seconds, cold: timing.cold,
-                                         runID: timing.runID, modelLoadCount: timing.modelLoadCount)
+                                         modelLoadCount: timing.modelLoadCount)
             }
         }
         let model: T

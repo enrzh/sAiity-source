@@ -16,58 +16,6 @@ private func t5GeluNew(_ x: MLXArray) -> MLXArray {
     return MLXArray(Float(0.5)) * x * (MLXArray(Float(1.0)) + tanh(inner))
 }
 
-/// T5 relative position bucketing.
-///
-/// Maps an integer relative position (q_pos - k_pos) into one of
-/// `numBuckets` buckets. Half the buckets handle exact small distances; the
-/// other half are log-spaced up to `maxDistance`.
-///
-/// - Bidirectional (encoder self-attn): buckets distinguish past vs. future
-///   so the upper half encodes positive offsets, the lower half negative.
-/// - Unidirectional (decoder self-attn): only past positions contribute
-///   (offsets are clamped to `<= 0`), and the full bucket budget covers them.
-private func relativePositionBucket(
-    qLen: Int, kLen: Int, bidirectional: Bool,
-    numBuckets: Int, maxDistance: Int
-) -> MLXArray {
-    // Build a [qLen, kLen] grid of (k_pos - q_pos) — matches HF T5 reference.
-    var matrix = [Int32]()
-    matrix.reserveCapacity(qLen * kLen)
-    for q in 0..<qLen {
-        for k in 0..<kLen {
-            matrix.append(Int32(k - q))
-        }
-    }
-    var rel = MLXArray(matrix, [qLen, kLen])
-
-    var buckets = MLXArray.zeros([qLen, kLen], dtype: .int32)
-    var n = numBuckets
-
-    if bidirectional {
-        n /= 2
-        // Positive offsets get shifted into the upper half.
-        let isPositive = (rel .> MLXArray(Int32(0))).asType(.int32) * MLXArray(Int32(n))
-        buckets = buckets + isPositive
-        rel = abs(rel)
-    } else {
-        // Only attend to the past: clamp positive offsets to 0, then negate.
-        rel = -minimum(rel, MLXArray(Int32(0)))
-    }
-
-    // Small (exact) range: [0, maxExact)
-    let maxExact = n / 2
-    let isSmall = rel .< MLXArray(Int32(maxExact))
-
-    // Large (log-spaced) range: maxExact + log(rel / maxExact) / log(maxDist / maxExact) * (n - maxExact)
-    let relF = rel.asType(.float32)
-    let logRatio = log(relF / Float(maxExact)) / log(Float(maxDistance) / Float(maxExact))
-    let large = MLXArray(Int32(maxExact)) + (logRatio * Float(n - maxExact)).asType(.int32)
-    let largeClamped = minimum(large, MLXArray(Int32(n - 1)))
-
-    let chosen = MLX.where(isSmall, rel, largeClamped)
-    return buckets + chosen
-}
-
 // MARK: - T5 Attention
 
 /// T5 attention: self-attention (encoder + decoder) and cross-attention.

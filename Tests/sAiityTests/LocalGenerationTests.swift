@@ -80,7 +80,7 @@ extension LocalGenerationTests {
         #expect(timings.count == 1)
         let timing = timings.first
         #expect(timing?.operation == "model.load")
-        #expect(timing?.runID == nil && timing?.cold == true && timing?.modelLoadCount == 1)
+        #expect(timing?.cold == true && timing?.modelLoadCount == 1)
         #expect(timing?.modelCallCount == nil)
         #expect(timing.map { $0.seconds.isFinite && $0.seconds >= 0 } == true)
     }

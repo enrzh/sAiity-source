@@ -19,7 +19,7 @@ final class MADLADTranslator: Translating, @unchecked Sendable {
         ModelRegistry.root.appendingPathComponent("madlad", isDirectory: true)
     }
 
-    /// The five files `fromPretrained` fetches. Naming them explicitly matters:
+    /// The five files of the int4 variant. Naming them explicitly matters:
     /// `downloadWeights` only skips its implicit `*.safetensors` glob when the
     /// list already contains one, and without that it also pulls int8 — 3.33 GB
     /// nobody asked for on top of the 1.86 GB we want.
@@ -54,8 +54,6 @@ final class MADLADTranslator: Translating, @unchecked Sendable {
         FileManager.default.fileExists(
             atPath: weightsDirectory.appendingPathComponent("model.safetensors").path)
     }
-
-    static var isAvailable: Bool { true }
 
     /// MLX aborts from native code when its default shader library is absent;
     /// that failure cannot be caught by Swift. A hand-built app bundle is the
@@ -103,8 +101,8 @@ final class MADLADTranslator: Translating, @unchecked Sendable {
         //     isolation assertion: SIGTRAP inside dispatch_assert_queue, with no
         //     Swift error to catch. Passing nil is what makes the load survive.
         //  2. `offlineMode` looks for the weights at the cache ROOT while
-        //     `fromPretrained` writes them to `int4/`, so it reports a cache miss
-        //     on a complete download.
+        //     they are downloaded to `int4/`, so it reports a cache miss on a
+        //     complete download.
         //
         // Going through `fromLocal` once the weights are on disk sidesteps both,
         // and skips the network entirely on every later launch.
@@ -126,9 +124,9 @@ final class MADLADTranslator: Translating, @unchecked Sendable {
             // method is nonisolated, so the closure carries no isolation for the
             // runtime to assert against.
             progress(String(localized: "Downloading MADLAD (1.86 GB)…"))
-            // Fetch through the coordinator, then load locally — rather than
-            // fromPretrained, which does both and so cannot be shared with a
-            // Settings download of the same tree. downloadWeights is the same
+            // Fetch through the coordinator, then load locally — never both in
+            // one call, which could not be shared with a Settings download of
+            // the same tree. downloadWeights is the same
             // call the registry's install uses, with the file list pinned so it
             // does not also pull the int8 copy nobody asked for.
             try await DownloadCoordinator.shared.run(AssetID.madlad) {

@@ -5,21 +5,20 @@ import Testing
 
 @MainActor
 @Suite struct DiagnosticsTests {
-    @Test("Scoped benchmark timing collection preserves run correlation without writing production history")
+    @Test("Scoped benchmark timing collection observes timings without writing production history")
     func benchmarkTimingObserver() throws {
         try withIsolatedHistory { _ in
             var observed: [DiagnosticsRuntimeTiming] = []
             LocalGeneration.$timingObserver.withValue({ observed.append($0) }) {
-                Diagnostics.recordTiming(operation: "model.load", seconds: 0.2, runID: "benchmark-run", modelLoadCount: 1)
-                Diagnostics.recordTiming(operation: "translator.gate-wait", seconds: 0.3, runID: "benchmark-run")
+                Diagnostics.recordTiming(operation: "model.load", seconds: 0.2, modelLoadCount: 1)
+                Diagnostics.recordTiming(operation: "translator.gate-wait", seconds: 0.3)
             }
-            #expect(observed.count == 2)
-            #expect(observed.allSatisfy { $0.runID == "benchmark-run" })
+            #expect(observed.map(\.operation) == ["model.load", "translator.gate-wait"])
             #expect(observed.first?.modelLoadCount == 1)
             #expect(Diagnostics.recentTimings.isEmpty)
         }
     }
-    @Test("legacy timing JSON decodes with absent run metadata")
+    @Test("legacy timing JSON decodes with absent model counts")
     func legacyTimingDecodesWithoutRunMetadata() throws {
         let data = Data(#"{"date":0,"operation":"caption.transcription","seconds":0.4,"cold":true}"#.utf8)
         let timing = try JSONDecoder().decode(DiagnosticsRuntimeTiming.self, from: data)
@@ -28,12 +27,11 @@ import Testing
                                                  operation: "caption.transcription",
                                                  seconds: 0.4, cold: true))
         let fields = Set(Mirror(reflecting: timing).children.compactMap { $0.label })
-        #expect(Set(["runID", "outcome", "fallbackReason", "modelLoadCount", "modelCallCount"])
-            .isSubset(of: fields))
+        #expect(Set(["modelLoadCount", "modelCallCount"]).isSubset(of: fields))
 
         let encoded = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(timing))
             as? [String: Any])
-        for field in ["runID", "outcome", "fallbackReason", "modelLoadCount", "modelCallCount"] {
+        for field in ["modelLoadCount", "modelCallCount"] {
             #expect(encoded[field] == nil)
         }
     }
@@ -44,15 +42,17 @@ import Testing
                                               operation: "caption.cleanup", seconds: 0, cold: nil)
         let encoded = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(timing))
             as? [String: Any])
-        for field in ["cold", "runID", "outcome", "fallbackReason", "modelLoadCount", "modelCallCount"] {
+        for field in ["cold", "modelLoadCount", "modelCallCount"] {
             #expect(encoded[field] == nil)
         }
         #expect(try JSONDecoder().decode(DiagnosticsRuntimeTiming.self,
                                         from: JSONEncoder().encode(timing)) == timing)
     }
 
-    @Test("timing JSON preserves observed run, fallback and model counts")
+    @Test("timing JSON preserves model counts and still reads history written with dictation metadata")
     func extendedTimingRoundTripsObservedMetadata() throws {
+        // Histories written before the dictation removal carry run, outcome and
+        // fallback fields; they must keep decoding, and the extra keys are dropped.
         let data = Data(#"""
             {"date":0,"operation":"caption.cleanup","seconds":1.25,"cold":true,
              "runID":"run-new","outcome":"copied","fallbackReason":"cleanup-unavailable",
@@ -62,9 +62,9 @@ import Testing
         let encodedData = try JSONEncoder().encode(timing)
         let encoded = try #require(JSONSerialization.jsonObject(with: encodedData) as? [String: Any])
 
-        #expect(encoded["runID"] as? String == "run-new")
-        #expect(encoded["outcome"] as? String == "copied")
-        #expect(encoded["fallbackReason"] as? String == "cleanup-unavailable")
+        for field in ["runID", "outcome", "fallbackReason"] {
+            #expect(encoded[field] == nil)
+        }
         #expect(encoded["modelLoadCount"] as? Int == 1)
         #expect(encoded["modelCallCount"] as? Int == 0)
         #expect(encoded["cold"] as? Bool == true)
@@ -72,66 +72,42 @@ import Testing
         #expect(try JSONDecoder().decode(DiagnosticsRuntimeTiming.self, from: encodedData) == timing)
     }
 
-    @Test("timing JSON distinguishes every terminal delivery outcome",
-          arguments: ["inserted", "copied", "copy-failed", "cancelled", "failed"])
-    func extendedTimingPreservesTerminalOutcome(outcome: String) throws {
-        let data = try JSONSerialization.data(withJSONObject: [
-            "date": 0, "operation": "caption.delivery", "seconds": 0,
-            "cold": false, "runID": "run-new", "outcome": outcome
-        ])
-        let timing = try JSONDecoder().decode(DiagnosticsRuntimeTiming.self, from: data)
-        let encoded = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(timing))
-            as? [String: Any])
-
-        #expect(encoded["outcome"] as? String == outcome)
-        #expect(encoded["cold"] as? Bool == false)
-        #expect(encoded["fallbackReason"] == nil)
-        #expect(encoded["modelLoadCount"] == nil)
-        #expect(encoded["modelCallCount"] == nil)
-    }
-
-    @Test("timing summaries keep cold, warm and delivery endpoints in separate cohorts")
+    @Test("timing summaries keep cold and warm runs in separate cohorts")
     func summariesSeparateLifecycleAndDelivery() {
         let date = Date(timeIntervalSinceReferenceDate: 0)
         let timings = [
-            DiagnosticsRuntimeTiming(date: date, operation: "caption.total", seconds: 20, cold: true, outcome: "copied"),
-            .init(date: date, operation: "caption.total", seconds: 1, cold: false, outcome: "copied"),
-            .init(date: date, operation: "caption.total", seconds: 2, cold: false, outcome: "paste-dispatched"),
-            .init(date: date, operation: "caption.total", seconds: 3, cold: false, outcome: "paste-dispatched")
+            DiagnosticsRuntimeTiming(date: date, operation: "caption.total", seconds: 20, cold: true),
+            .init(date: date, operation: "caption.total", seconds: 1, cold: false),
+            .init(date: date, operation: "caption.total", seconds: 2, cold: false),
+            .init(date: date, operation: "caption.total", seconds: 3, cold: false),
+            .init(date: date, operation: "caption.total", seconds: 4)
         ]
         let summaries = DiagnosticsTimingSummarizer.summarize(timings)
         #expect(summaries.count == 3)
         #expect(summaries.first { $0.cold == true }?.p95 == 20)
-        #expect(summaries.first { $0.cold == false && $0.outcome == "copied" }?.p95 == 1)
-        #expect(summaries.first { $0.outcome == "paste-dispatched" }?.count == 2)
-        #expect(summaries.first { $0.outcome == "paste-dispatched" }?.p95 == 3)
+        #expect(summaries.first { $0.cold == false }?.count == 3)
+        #expect(summaries.first { $0.cold == false }?.p95 == 3)
+        #expect(summaries.first { $0.cold == nil }?.p50 == 4)
     }
 
-    @Test("correlated timing summaries preserve percentiles without mixing interleaved runs")
+    @Test("timing summaries keep percentiles per operation")
     func correlatedTimingSummariesPreservePercentiles() throws {
         let data = Data(#"""
-            [{"date":7,"operation":"caption.delivery","seconds":0.05,"runID":"run-new","outcome":"inserted"},
-             {"date":6,"operation":"caption.transcription","seconds":0.8,"runID":"run-new"},
-             {"date":5,"operation":"caption.transcription","seconds":99,"runID":"run-other"},
-             {"date":4,"operation":"caption.transcription","seconds":0.4,"runID":"run-new"},
+            [{"date":7,"operation":"caption.delivery","seconds":0.05},
+             {"date":6,"operation":"caption.transcription","seconds":0.8},
+             {"date":5,"operation":"caption.transcription","seconds":99},
+             {"date":4,"operation":"caption.transcription","seconds":0.4},
              {"date":3,"operation":"caption.transcription","seconds":75},
-             {"date":2,"operation":"caption.transcription","seconds":0.2,"runID":"run-new"},
-             {"date":1,"operation":"caption.transcription","seconds":0.1,"runID":"run-new"}]
+             {"date":2,"operation":"caption.transcription","seconds":0.2},
+             {"date":1,"operation":"caption.transcription","seconds":0.1}]
             """#.utf8)
         let timings = try JSONDecoder().decode([DiagnosticsRuntimeTiming].self, from: data)
-        let records = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(timings))
-            as? [[String: Any]])
-        let runTimings = zip(timings, records)
-            .filter { $0.1["runID"] as? String == "run-new" }
-            .map { $0.0 }
-
-        #expect(runTimings.count == 5)
-        let correlated = DiagnosticsTimingSummarizer.summarize(runTimings)
-        let recognition = correlated.first { $0.operation == "caption.transcription" }
+        let subset = DiagnosticsTimingSummarizer.summarize(timings.filter { $0.seconds < 1 })
+        let recognition = subset.first { $0.operation == "caption.transcription" }
         #expect(recognition?.count == 4)
         #expect(recognition?.p50 == 0.2)
         #expect(recognition?.p95 == 0.8)
-        #expect(correlated.first { $0.operation == "caption.delivery" }?.p50 == 0.05)
+        #expect(subset.first { $0.operation == "caption.delivery" }?.p50 == 0.05)
 
         let aggregate = DiagnosticsTimingSummarizer.summarize(timings)
             .first { $0.operation == "caption.transcription" }
@@ -144,12 +120,8 @@ import Testing
     func recordedTimingMetadataSurvivesFlushAndReload() throws {
         try withIsolatedHistory { defaults in
             Diagnostics.recordTiming(operation: "caption.delivery", seconds: 0.05, cold: false,
-                                     runID: "new", outcome: "copied", fallbackReason: "validation-rejected",
                                      modelLoadCount: 0, modelCallCount: 1)
             let timing = try #require(Diagnostics.recentTimings.first)
-            #expect(timing.runID == "new")
-            #expect(timing.outcome == "copied")
-            #expect(timing.fallbackReason == "validation-rejected")
             #expect(timing.modelLoadCount == 0)
             #expect(timing.modelCallCount == 1)
             #expect(timing.cold == false)
@@ -164,10 +136,10 @@ import Testing
     func recordedTimingRejectsInvalidDurations() throws {
         try withIsolatedHistory { _ in
             for seconds in [Double.nan, .infinity, -.infinity, -1] {
-                Diagnostics.recordTiming(operation: "caption.cleanup", seconds: seconds, runID: "new")
+                Diagnostics.recordTiming(operation: "caption.cleanup", seconds: seconds)
             }
             #expect(Diagnostics.recentTimings.isEmpty)
-            Diagnostics.recordTiming(operation: "caption.cleanup", seconds: 0, runID: "new")
+            Diagnostics.recordTiming(operation: "caption.cleanup", seconds: 0)
             #expect(Diagnostics.recentTimings.count == 1)
         }
     }
@@ -237,41 +209,19 @@ import Testing
         #expect(!report.contains("modelLoadCount="))
     }
 
-    @Test("diagnostics export accepts only content-free run IDs and controlled metadata codes")
+    @Test("diagnostics export redacts failure payloads and drops invalid model counts")
     func reportOmitsUncontrolledRunMetadata() {
         let date = Date(timeIntervalSinceReferenceDate: 0)
         let report = Diagnostics.runtimeHistoryReport(
             failures: [.init(date: date, operation: "caption.cleanup",
                              reason: "sAiity live translated: PRIVATE_SOURCE")],
             timings: [.init(date: date, operation: "caption.delivery", seconds: 0.1,
-                            runID: "PRIVATE_TRANSCRIPT", outcome: "PRIVATE_WINDOW_TITLE",
-                            fallbackReason: "PRIVATE_FILENAME", modelLoadCount: -1, modelCallCount: -1)])
+                            modelLoadCount: -1, modelCallCount: -1)])
             .joined(separator: "\n")
-        for payload in ["PRIVATE_SOURCE", "PRIVATE_TRANSCRIPT", "PRIVATE_WINDOW_TITLE", "PRIVATE_FILENAME"] {
-            #expect(!report.contains(payload))
-        }
+        #expect(!report.contains("PRIVATE_SOURCE"))
         #expect(report.contains("<redacted>"))
         #expect(!report.contains("modelLoadCount="))
         #expect(!report.contains("modelCallCount="))
-    }
-
-    @Test("diagnostics export preserves every controlled outcome and observed fallback code")
-    func reportPreservesControlledCodes() {
-        let date = Date(timeIntervalSinceReferenceDate: 0)
-        for outcome in ["inserted", "copied", "copy-failed", "cancelled", "failed"] {
-            let report = Diagnostics.runtimeHistoryReport(failures: [], timings: [
-                .init(date: date, operation: "caption.delivery", seconds: 0, outcome: outcome)
-            ]).joined(separator: "\n")
-            #expect(report.contains("outcome=\(outcome)"))
-            #expect(!report.contains("fallbackReason="))
-        }
-        for reason in ["cleanup-unavailable", "translation-unavailable", "validation-rejected"] {
-            let report = Diagnostics.runtimeHistoryReport(failures: [], timings: [
-                .init(date: date, operation: "caption.cleanup", seconds: 0, fallbackReason: reason)
-            ]).joined(separator: "\n")
-            #expect(report.contains("fallbackReason=\(reason)"))
-            #expect(!report.contains("outcome="))
-        }
     }
 
     @Test("a persisted history larger than the limit is still served bounded")
@@ -358,8 +308,6 @@ import Testing
         #expect(!CaptionPerformanceCopy.duration(2.44).localizedCaseInsensitiveContains("p50"))
         #expect(!CaptionPerformanceCopy.recognitionSpeed(p50RealTimeFactor: 0.4)
             .localizedCaseInsensitiveContains("RTF"))
-        #expect(CaptionPerformanceCopy.audioNotCaptioned(0.02) == String(localized: "None"))
-        #expect(CaptionPerformanceCopy.audioNotCaptioned(1.26).contains("1.3"))
     }
 
     @Test("caption latency choice uses plain time, not model jargon")
@@ -367,11 +315,6 @@ import Testing
         #expect(CaptionLatencyCopy.title(chunkMs: 2240) == String(localized: "About 2 seconds"))
         #expect(CaptionLatencyCopy.title(chunkMs: 1120) == String(localized: "About 1 second"))
         #expect(CaptionLatencyCopy.title(chunkMs: 0) == String(localized: "About 2 seconds"))
-        let note = CaptionLatencyCopy.missingDownload
-        #expect(!note.localizedCaseInsensitiveContains("tier"))
-        #expect(!note.localizedCaseInsensitiveContains("chunk"))
-        #expect(!note.localizedCaseInsensitiveContains("640"))
-        #expect(!note.localizedCaseInsensitiveContains("RTF"))
         let pause = CaptionLatencyCopy.pauseLength(milliseconds: 750)
         #expect(pause.contains("0.75"))
         #expect(!pause.localizedCaseInsensitiveContains("ms"))

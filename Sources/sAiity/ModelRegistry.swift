@@ -27,12 +27,6 @@ enum AssetStorage: Sendable {
     /// present for the download to count as complete. Anything less is a
     /// partial download — which is a third state, not a synonym for missing.
     case directory(URL, markers: [String])
-    /// A single file. `expectedBytes` nil means the size is genuinely unknown
-    /// (a pasted URL whose server sent no Content-Length); completeness then
-    /// rests on the downloader's staging, which only ever creates the
-    /// destination file once a transfer finished. Comparing against zero
-    /// instead would make any one-byte fragment read as complete.
-    case file(URL, expectedBytes: Int64?)
 }
 
 /// What removing an asset actually means.
@@ -149,7 +143,6 @@ struct OrphanedModelFiles: Identifiable, Sendable, Equatable {
 struct ModelInventory: Sendable {
     let assets: [AssetStatus]
     let ownedBytes: Int64
-    let strayBytes: Int64
     let orphans: [OrphanedModelFiles]
 }
 
@@ -220,12 +213,6 @@ enum ModelRegistry {
             return markers.allSatisfy {
                 FileManager.default.fileExists(atPath: dir.appendingPathComponent($0).path)
             }
-        case .file(let url, let expected):
-            let bytes = Int64((try? FileManager.default.attributesOfItem(
-                atPath: url.path)[.size] as? Int) ?? 0)
-            guard bytes > 0 else { return false }
-            guard let expected else { return true }
-            return bytes == expected
         }
     }
 
@@ -236,26 +223,6 @@ enum ModelRegistry {
             let complete = isInstalled(asset)
             return AssetStatus(asset: asset, isInstalled: complete,
                                isPartial: !complete && bytes > 0, bytesOnDisk: bytes)
-
-        case .file(let url, _):
-            let fm = FileManager.default
-            let bytes = Int64((try? fm.attributesOfItem(
-                atPath: url.path)[.size] as? Int) ?? 0)
-            let complete = isInstalled(asset)
-            // Resume state counts. A `<file>.part` can outlive a cancel or a
-            // quit — and a row that says "not downloaded" while gigabytes sit beside it is
-            // the same dishonesty this page was built to end. Reported as a
-            // partial, which is exactly what it is, and what gives the row
-            // its Resume/Remove controls.
-            let partBytes = Int64((try? fm.attributesOfItem(
-                atPath: url.appendingPathExtension("part").path)[.size] as? Int) ?? 0)
-            if !complete, partBytes > 0 {
-                return AssetStatus(asset: asset, isInstalled: false,
-                                   isPartial: true, bytesOnDisk: bytes + partBytes)
-            }
-            return AssetStatus(asset: asset, isInstalled: complete,
-                               isPartial: !complete && bytes > 0, bytesOnDisk: bytes)
-
         }
     }
 
@@ -265,34 +232,15 @@ enum ModelRegistry {
 
     static func inventorySnapshot() -> ModelInventory {
         let statuses = assets().map(status(of:))
-        let owned = byteSize(of: root)
-        let known = statuses.reduce(Int64(0)) { $0 + $1.bytesOnDisk }
         return ModelInventory(assets: statuses,
-                              ownedBytes: owned,
-                              strayBytes: max(0, owned - known),
+                              ownedBytes: byteSize(of: root),
                               orphans: orphanedFiles())
-    }
-
-    // MARK: - Totals
-
-    /// Everything the app itself put on disk. Excludes Apple's assets, which we
-    /// can measure but do not own.
-    static func ownedTotalBytes() -> Int64 {
-        byteSize(of: root)
-    }
-
-    /// Bytes under our root belonging to no known asset — an abandoned download,
-    /// a stale HuggingFace cache, a directory orphaned by a repo rename. Worth
-    /// showing separately rather than folding into some model's row and
-    /// overstating it.
-    static func strayBytes() -> Int64 {
-        inventorySnapshot().strayBytes
     }
 
     // MARK: - Old files
 
     /// Top-level names under `root` that the given assets own, including a
-    /// top-level file's `.part` and `.part.etag`.
+    /// top-level entry's `.part` and `.part.etag`.
     static func ownedTopLevelNames(of assets: [ModelAsset], in root: URL) -> Set<String> {
         let base = root.standardizedFileURL.pathComponents
         var names: Set<String> = []
@@ -300,7 +248,6 @@ enum ModelRegistry {
             let url: URL
             switch asset.storage {
             case .directory(let u, _): url = u
-            case .file(let u, _): url = u
             }
             let parts = url.standardizedFileURL.pathComponents
             guard parts.count > base.count, Array(parts.prefix(base.count)) == base else { continue }

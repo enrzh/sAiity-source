@@ -28,11 +28,6 @@ struct AppLanguage: Identifiable, Hashable, Sendable {
         return code
     }
 
-    /// True when we have nothing better than the raw code to show. Worth
-    /// flagging rather than hiding — it tells the user the language is real but
-    /// obscure, instead of looking like a bug.
-    var hasOnlyCode: Bool { displayName == code }
-
     func matches(_ query: String) -> Bool {
         guard !query.isEmpty else { return true }
         let q = query.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)

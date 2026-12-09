@@ -115,12 +115,6 @@ enum ScreenRecordingPermission {
         }
     }
 
-    /// Only meaningful for a real app bundle — a bare SwiftPM binary has nothing
-    /// for LaunchServices to reopen.
-    static var canRelaunch: Bool {
-        Bundle.main.bundleIdentifier != nil && Bundle.main.bundleURL.pathExtension == "app"
-    }
-
     static func relaunch() {
         Onboarding.resumeStep = .permission
         let cfg = NSWorkspace.OpenConfiguration()

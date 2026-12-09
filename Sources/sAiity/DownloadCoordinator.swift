@@ -120,7 +120,6 @@ actor DownloadCoordinator {
         transfers[id]?.task?.cancel()
     }
 
-    var activeIDs: [String] { Array(transfers.keys) }
 
     private func complete(_ id: String, _ result: Result<Void, Error>) {
         guard let t = transfers.removeValue(forKey: id) else { return }

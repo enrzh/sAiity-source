@@ -8,21 +8,6 @@ import Testing
 /// install check either re-downloads gigabytes or loads a model that isn't there.
 @MainActor
 struct ModelRegistryTests {
-    @Test("A known-size file missing its final byte remains a partial download")
-    func exactKnownFileSizeIsRequired() throws {
-        let owned = try #require(ProcessInfo.processInfo.environment["CODEX_TASK_TMP"])
-        let file = URL(fileURLWithPath: owned).appendingPathComponent("known-size-\(UUID().uuidString).gguf")
-        defer { try? FileManager.default.removeItem(at: file) }
-        let asset = ModelAsset(id: "synthetic.known-size", family: .recognition, title: "Synthetic", detail: "",
-            recommended: false, licence: nil, advertisedBytes: 100,
-            storage: .file(file, expectedBytes: 100), removal: .remove(file), use: .never, install: nil)
-        try Data(repeating: 0, count: 99).write(to: file)
-        #expect(!ModelRegistry.status(of: asset).isInstalled)
-        #expect(ModelRegistry.status(of: asset).isPartial)
-        try Data(repeating: 0, count: 100).write(to: file)
-        #expect(ModelRegistry.status(of: asset).isInstalled)
-    }
-
     @Test("No asset can delete the models root")
     func removalNeverTargetsTheRoot() {
         // The bug this locks down: Nemotron's directory constant WAS the shared
@@ -157,7 +142,7 @@ struct ModelRegistryTests {
         let kept = root.appendingPathComponent("kept.bin")
         return (root, outside, [asset("m", .directory(madlad, markers: []), madlad),
                                 asset("n", .directory(nemotron, markers: []), nemotron),
-                                asset("k", .file(kept, expectedBytes: nil), kept)])
+                                asset("k", .directory(kept, markers: []), kept)])
     }
 
     @Test("Entries under the models root that no current asset owns are listed as old files")
@@ -214,7 +199,9 @@ struct DownloadCoordinatorTests {
         } catch { refused = true }
         #expect(refused)
         #expect(await counter.value == 0)
-        #expect(await coordinator.activeIDs.isEmpty)
+        // No transfer stayed registered: model removal, which needs none, is admitted.
+        #expect(await coordinator.beginModelRemoval())
+        await coordinator.endModelRemoval()
     }
 
     /// The defect: two callers wanting the same model each ran their own

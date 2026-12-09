@@ -26,7 +26,6 @@ struct LocalModelTests {
 
         #expect(ASREngine.allCases == [.nemotron])
         #expect(ASREngine.userSelectableCases == [.nemotron])
-        #expect(ASREngine.primaryCases == [.nemotron])
         #expect(ASREngine.recommended == .nemotron)
         // Raw values of removed engines read as nothing chosen, not as a
         // substitute and not as a crash.

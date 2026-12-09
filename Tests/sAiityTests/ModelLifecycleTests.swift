@@ -29,7 +29,7 @@ extension SavedTranscriptOperationTests {
         let deadline = ContinuousClock.now + .seconds(2)
         while !gate.entered, ContinuousClock.now < deadline { await Task.yield() }
         try #require(gate.entered)
-        #expect(pool.warmState == nil)
+        #expect(!pool.isPrepared)
         var acquired = false
         let next = Task {
             let lease = try await pool.acquire(locale: Locale(identifier: "en")) { _ in }
@@ -40,26 +40,26 @@ extension SavedTranscriptOperationTests {
         #expect(!acquired && backend.prepares == 1)
         gate.open()
         let lease = try await next.value
-        #expect(acquired && backend.prepares == 2 && pool.warmState == "warm")
+        #expect(acquired && backend.prepares == 2 && pool.isPrepared)
         backend.onRelease = nil
         await pool.release(lease, discard: true)
     }
-    @Test("warm-state evidence follows preparation and confirmed idle eviction, not loop index")
+    @Test("preparation state follows acquisition and confirmed idle eviction")
     func actualWarmState() async throws {
         let backend = FakeLifecycleBackend()
         let pool = ASRBackendPool(makeBackend: { backend }, idleEvictionDelay: .milliseconds(20))
-        #expect(pool.warmState == "cold-start")
+        #expect(!pool.isPrepared)
         let lease = try await pool.acquire(locale: Locale(identifier: "en")) { _ in }
-        #expect(pool.warmState == "warm")
+        #expect(pool.isPrepared)
         await pool.release(lease, discard: false)
         let deadline = ContinuousClock.now + .seconds(2)
-        while pool.warmState != "post-eviction", ContinuousClock.now < deadline { await Task.yield() }
-        #expect(backend.releases == 1)
-        #expect(pool.warmState == "post-eviction")
+        while backend.releases < 1, ContinuousClock.now < deadline { await Task.yield() }
+        #expect(backend.releases == 1, "an idle backend was never evicted")
+        #expect(!pool.isPrepared)
         let second = try await pool.acquire(locale: Locale(identifier: "en")) { _ in }
-        #expect(pool.warmState == "warm")
+        #expect(pool.isPrepared && backend.prepares == 2)
         await pool.release(second, discard: true)
-        #expect(pool.warmState == nil, "manual invalidation is not an idle eviction or a fresh process")
+        #expect(!pool.isPrepared && backend.releases == 2)
     }
     @Test("changing a supported target keeps the same resident translation model and native leases")
     func targetChangeKeepsResidentTranslator() {

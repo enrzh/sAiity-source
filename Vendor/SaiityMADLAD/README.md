@@ -19,7 +19,11 @@ sampleWithTemperature already live in the MADLAD files and were not duplicated.
 
 The local module name is `SaiityMADLAD`. Public model, tokenizer,
 configuration and loading APIs retain their upstream names and signatures.
-The translation, generation and streaming methods add an optional
+Upstream entry points the app never calls were removed: `fromPretrained` and
+its `Quantization` enum, `translateStream`, `MADLADTokenizer.decodeToken`, and
+the unused private `relativePositionBucket` and `greedyArgmax`. The app loads
+with `fromLocal` and translates with `translate`.
+The translation and generation methods add an optional
 `deadline: ContinuousClock.Instant? = nil` argument; existing ordinary calls
 continue to work. Application callers must pass their shared absolute deadline
 to enforce it inside native generation.
@@ -40,16 +44,13 @@ checkAdmission, the translator received those three internal helpers. Both
 production decoder paths share token termination, cancellation and absolute
 deadline admission. Encoder and decoder evaluation complete synchronously
 before cancellation/deadline errors release the corresponding local state.
-AsyncThrowingStream termination cancels the actual producer task, whose
-closure retains the translator while native work finishes.
 
 Greedy selection casts to Float32, slices the configured vocabulary on MLX,
 maps NaN scores to negative infinity to preserve the pinned CPU loop's ignored
 NaNs, and reads one argmax index scalar. Positive-temperature sampling retains
-the pinned CPU helper and its score transfer. The pinned greedyArgmax and
-sampleWithTemperature functions, sampling configuration, loaders, tokenizer,
-model and license remain unchanged. Stream fragments still decode the full
-accumulated token sequence before emitting the new suffix.
+the pinned CPU helper and its score transfer. The pinned sampleWithTemperature
+function, sampling configuration, remaining loaders, tokenizer, model and
+license are otherwise unchanged.
 
 Deadline exhaustion throws the existing inferenceFailed error with reason
 `Translation deadline exceeded`; cancellation throws CancellationError.

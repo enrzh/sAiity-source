@@ -82,12 +82,6 @@ public final class MADLADTokenizer: @unchecked Sendable {
         return tokenizer.decode(tokens: filtered)
     }
 
-    /// Decode a single token (for streaming output).
-    public func decodeToken(_ id: Int) -> String? {
-        if id == eosTokenId || id == padTokenId { return nil }
-        return tokenizer.decode(tokens: [id])
-    }
-
     /// Look up the `<2{language}>` user-defined token id, with caching.
     ///
     /// MADLAD's `<2xx>` tokens are stored in the Unigram vocab with score 0.0

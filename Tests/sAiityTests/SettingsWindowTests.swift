@@ -42,9 +42,11 @@ extension SavedTranscriptOperationTests.SettingsWindowTests {
     @Test("Delete refuses a busy runtime before cancellation, release or unlink")
     func deletionRefusesBusyRuntime() async throws {
         let scratch = try #require(ProcessInfo.processInfo.environment["CODEX_TASK_TMP"])
-        let file = URL(fileURLWithPath: scratch).appendingPathComponent("busy-model-\(UUID().uuidString).gguf")
+        let directory = URL(fileURLWithPath: scratch).appendingPathComponent("busy-model-\(UUID().uuidString)")
+        let file = directory.appendingPathComponent("model.bin")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try Data("fake".utf8).write(to: file)
-        defer { try? FileManager.default.removeItem(at: file) }
+        defer { try? FileManager.default.removeItem(at: directory) }
         let session = CaptionSession.shared
         let saved = session.releaseModels
         let removing = session.isRemovingModels
@@ -52,8 +54,9 @@ extension SavedTranscriptOperationTests.SettingsWindowTests {
         var releases = 0
         session.releaseModels = { releases += 1 }
         let asset = ModelAsset(id: "test.busy", family: .translation, title: "Synthetic", detail: "",
-            recommended: false, licence: nil, advertisedBytes: 4, storage: .file(file, expectedBytes: 4),
-            removal: .remove(file), use: .never, install: nil)
+            recommended: false, licence: nil, advertisedBytes: 4,
+            storage: .directory(directory, markers: ["model.bin"]),
+            removal: .remove(directory), use: .never, install: nil)
         let state = AppState()
         await state.delete(asset, prepareForCleanup: { false })
         #expect(FileManager.default.fileExists(atPath: file.path))
@@ -63,10 +66,12 @@ extension SavedTranscriptOperationTests.SettingsWindowTests {
     @Test("unselected old warm owner drains before unlink and keeps removal admission closed")
     func oldWarmOwnerDrainsBeforeUnlink() async throws {
         let scratch = try #require(ProcessInfo.processInfo.environment["CODEX_TASK_TMP"])
-        let file = URL(fileURLWithPath: scratch)
-            .appendingPathComponent("old-warm-\(UUID().uuidString).gguf")
+        let directory = URL(fileURLWithPath: scratch)
+            .appendingPathComponent("old-warm-\(UUID().uuidString)")
+        let file = directory.appendingPathComponent("model.bin")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try Data("fake".utf8).write(to: file)
-        defer { try? FileManager.default.removeItem(at: file) }
+        defer { try? FileManager.default.removeItem(at: directory) }
 
         let defaults = UserDefaults.standard
         let keys = ["asrEngine", "translationEngine",
@@ -102,8 +107,8 @@ extension SavedTranscriptOperationTests.SettingsWindowTests {
         }
         let asset = ModelAsset(id: "test.old-warm.\(UUID().uuidString)", family: .translation,
             title: "Synthetic old warm owner", detail: "", recommended: false, licence: nil,
-            advertisedBytes: 4, storage: .file(file, expectedBytes: 4),
-            removal: .remove(file), use: .never, install: nil,
+            advertisedBytes: 4, storage: .directory(directory, markers: ["model.bin"]),
+            removal: .remove(directory), use: .never, install: nil,
             unload: {
                 MainActor.assumeIsolated {
                     #expect(releaseFinished && session.isRemovingModels)

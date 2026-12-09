@@ -620,8 +620,10 @@ extension SavedTranscriptOperationTests {
         try await TranscriptTestLibrary.withTemporaryDirectory { _ in
             let root = URL(fileURLWithPath: NSTemporaryDirectory())
                 .appendingPathComponent("saiity-retranslate-\(UUID().uuidString)")
-            let weights = root.appendingPathComponent("weights.bin", isDirectory: false)
+            let installed = root.appendingPathComponent("installed", isDirectory: true)
+            let weights = installed.appendingPathComponent("weights.bin", isDirectory: false)
             let partial = root.appendingPathComponent("interrupted", isDirectory: true)
+            try FileManager.default.createDirectory(at: installed, withIntermediateDirectories: true)
             try FileManager.default.createDirectory(at: partial, withIntermediateDirectories: true)
             try Data(repeating: 3, count: 64).write(to: weights)
             try Data(repeating: 4, count: 32)
@@ -631,8 +633,8 @@ extension SavedTranscriptOperationTests {
             let asset = ModelAsset(
                 id: "test.retranslate.delete", family: .translation, title: "Translator",
                 detail: "", recommended: false, licence: nil, advertisedBytes: nil,
-                storage: .file(weights, expectedBytes: 64),
-                removal: .remove(weights), use: .never, install: nil)
+                storage: .directory(installed, markers: ["weights.bin"]),
+                removal: .remove(installed), use: .never, install: nil)
             let partialAsset = ModelAsset(
                 id: "test.retranslate.partial", family: .translation, title: "Interrupted",
                 detail: "", recommended: false, licence: nil, advertisedBytes: nil,

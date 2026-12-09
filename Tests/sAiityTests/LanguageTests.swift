@@ -80,9 +80,9 @@ struct LanguageTests {
         // the unnamed remainder stays small enough to be a footnote.
         for code in LanguageCatalog.popular {
             let l = AppLanguage(code: code)
-            #expect(!l.hasOnlyCode, "\(code) shows as a bare code")
+            #expect(l.displayName != l.code, "\(code) shows as a bare code")
         }
-        let unnamed = LanguageCatalog.all.filter(\.hasOnlyCode).count
+        let unnamed = LanguageCatalog.all.filter { $0.displayName == $0.code }.count
         #expect(Double(unnamed) / Double(LanguageCatalog.all.count) < 0.5,
                 "\(unnamed) of \(LanguageCatalog.all.count) languages have no name")
     }

@@ -11,40 +11,7 @@ import SwiftUI
 @Observable
 final class OnboardingModel {
     var step: OnboardingStep = .setup
-    var screenRecordingGranted = false
-    var checkingPermission = false
-    var askedOnce = false
 
-    /// What the user says they need, which decides what gets downloaded.
-    enum Purpose: String, CaseIterable {
-        case anyLanguage, englishOnly
-
-        /// The old English-only choice remains representable for migration, but
-        /// onboarding now offers the single supported recognition path.
-        static var allCases: [Purpose] { [.anyLanguage] }
-
-        var title: String {
-            switch self {
-            case .anyLanguage: return String(localized: "Any language")
-            case .englishOnly: return String(localized: "English only")
-            }
-        }
-        var detail: String {
-            switch self {
-            case .anyLanguage:
-                return String(localized: "One multilingual model that works out which language is being spoken. 634 MB.")
-            case .englishOnly:
-                return String(localized: "A smaller, faster English-only model. 437 MB. Other languages come out as nonsense, so only pick this if English is all you need.")
-            }
-        }
-        var engine: ASREngine {
-            switch self {
-            case .anyLanguage, .englishOnly: return .nemotron
-            }
-        }
-    }
-
-    var purpose: Purpose = .anyLanguage
     var wantsAutoUpdates: Bool
     var trialBusy = false
     var trialStatus = ""
@@ -52,11 +19,6 @@ final class OnboardingModel {
 
     /// Which way the last step change went, so the transition can match it.
     var goingBack = false
-    /// When the permission step advanced itself. A Continue click already in
-    /// flight when that happens would land on the NEXT step's button — same
-    /// place, different meaning — and silently skip the purpose choice.
-    var lastAutoAdvance: Date?
-
     let state: AppState
     init(state: AppState, defaults: UserDefaults = .standard) {
         self.state = state
@@ -71,26 +33,18 @@ final class OnboardingModel {
         }
     }
 
-    var permissionGranted: Bool { screenRecordingGranted }
-
-    func refreshPermission() async {
-        checkingPermission = true
-        screenRecordingGranted = await ScreenRecordingPermission.probe()
-        checkingPermission = false
-    }
-
     /// Write the choices through the same paths Settings uses, so nothing here
     /// is a special case that can drift.
     func apply() {
-        ASREngine.selected = purpose.engine
-        state.engine = purpose.engine
+        ASREngine.selected = ASREngine.nemotron
+        state.engine = ASREngine.nemotron
     }
 
     /// The asset onboarding offers to download: the engine's currently-selected
     /// variant. Nemotron has two latency tiers; a fresh install gets the
     /// default (balanced) one, so `.first` matching the selection is right.
     var recognitionAsset: ModelAsset {
-        let all = purpose.engine.assetDescriptors
+        let all = ASREngine.nemotron.assetDescriptors
         // `?? all.first { $0.recommended }` and not `?? all[0]`: with nothing
         // selected yet, index 0 is the fast tier — the ~640 MB variant whose own
         // description warns it costs roughly double the encoder work.
@@ -218,7 +172,6 @@ struct OnboardingView: View {
             .formStyle(.grouped)
         }
         .onChange(of: permissionsGranted) { _, granted in
-            model.screenRecordingGranted = permissions.status(.screenRecording) == .granted
             guard granted, model.step == .permission else { return }
             NSApp.activate()
         }
@@ -290,9 +243,6 @@ struct OnboardingView: View {
     }
 
     private func advance() {
-        if let auto = model.lastAutoAdvance, Date().timeIntervalSince(auto) < 0.7 {
-            return
-        }
         let steps = OnboardingStep.allCases
         guard let i = steps.firstIndex(of: model.step) else { return }
         model.goingBack = false

@@ -9,7 +9,7 @@ private let log = OSLog(subsystem: "com.soniqo.madlad", category: "MLX")
 /// High-level MADLAD-400 translator.
 ///
 /// ```swift
-/// let translator = try await MADLADTranslator.fromPretrained()
+/// let translator = try await MADLADTranslator.fromLocal(directory: weights)
 /// let es = try translator.translate("Hello world", to: "es")
 /// ```
 ///
@@ -22,12 +22,6 @@ public final class MADLADTranslator: @unchecked Sendable {
     /// `config.json`, `model.safetensors`, and `tokenizer.json` (matching the
     /// Qwen3.5-Chat-MLX layout).
     public static let defaultModelId = "aufklarer/MADLAD400-3B-MT-MLX"
-
-    /// Quantization variant.
-    public enum Quantization: String, Sendable {
-        case int4
-        case int8
-    }
 
     public let config: MADLADTranslationConfig
     public let tokenizer: MADLADTokenizer
@@ -59,42 +53,6 @@ public final class MADLADTranslator: @unchecked Sendable {
     }
 
     // MARK: - Factories
-
-    /// Load from a HuggingFace repo with `int4/` and `int8/` subdirectories.
-    public static func fromPretrained(
-        modelId: String = defaultModelId,
-        quantization: Quantization = .int4,
-        cacheDir: URL? = nil,
-        offlineMode: Bool = false,
-        progressHandler: ((Double, String) -> Void)? = nil
-    ) async throws -> MADLADTranslator {
-        let cacheDir = try cacheDir ?? HuggingFaceDownloader.getCacheDirectory(for: modelId)
-        let variant = quantization.rawValue
-
-        progressHandler?(0.05, "Downloading \(variant) model...")
-        try await HuggingFaceDownloader.downloadWeights(
-            modelId: modelId,
-            to: cacheDir,
-            additionalFiles: [
-                "\(variant)/model.safetensors",
-                "\(variant)/config.json",
-                "\(variant)/tokenizer.json",
-                "\(variant)/tokenizer_config.json",
-                "\(variant)/special_tokens_map.json",
-            ],
-            offlineMode: offlineMode,
-            progressHandler: { progress in
-                progressHandler?(progress * 0.5, "Downloading...")
-            }
-        )
-
-        let variantDir = cacheDir.appendingPathComponent(variant)
-        return try await fromLocal(
-            directory: variantDir,
-            bits: quantization == .int4 ? 4 : 8,
-            progressHandler: { p, s in progressHandler?(0.5 + p * 0.5, s) }
-        )
-    }
 
     /// Load from a local directory containing `config.json`, `model.safetensors`,
     /// and a tokenizer (`tokenizer.json` etc.).
@@ -201,72 +159,6 @@ public final class MADLADTranslator: @unchecked Sendable {
         return generated
     }
 
-    /// Streaming translate — yields decoded text fragments as they're produced.
-    public func translateStream(
-        _ text: String,
-        to targetLanguage: String,
-        sampling: TranslationSamplingConfig = .greedy,
-        deadline: ContinuousClock.Instant? = nil
-    ) -> AsyncThrowingStream<String, Error> {
-        let cancelled = Task.isCancelled
-        return AsyncThrowingStream { continuation in
-            let producer = Task {
-                do {
-                    if cancelled { throw CancellationError() }
-                    try Self.checkAdmission(deadline: deadline)
-                    let inputIds = try self.tokenizer.encode(text: text, targetLanguage: targetLanguage)
-                    try Self.checkAdmission(deadline: deadline)
-                    let inputArr = MLXArray(inputIds.map { Int32($0) }).expandedDimensions(axis: 0)
-                    let encoderOutput = self.model.encode(inputIds: inputArr)
-                    eval(encoderOutput)
-                    try Self.checkAdmission(deadline: deadline)
-
-                    var caches = (0..<self.config.numDecoderLayers).map { _ in DecoderLayerCache() }
-                    var history: [Int] = []
-                    var yieldedText = ""
-
-                    _ = try Self.decodeTokens(
-                        sampling: sampling, eosTokenId: self.config.eosTokenId,
-                        decoderStartTokenId: self.config.decoderStartTokenId, deadline: deadline,
-                        step: { nextToken in
-                            let stepInput = MLXArray([Int32(nextToken)]).expandedDimensions(axis: 0)
-                            let logits = self.model.decodeStep(
-                                inputIds: stepInput,
-                                encoderOutput: encoderOutput,
-                                caches: &caches)
-                            eval(logits)
-                            try Self.checkAdmission(deadline: deadline)
-                            return Self.selectToken(logits[0, 0], vocabSize: self.config.vocabSize,
-                                                    sampling: sampling, history: history)
-                        }, didGenerate: { generated in
-                            history = generated
-                            // Decode the FULL accumulated sequence each step and
-                            // yield the suffix diff. Decoding tokens one at a time
-                            // strips the SentencePiece `▁` word-boundary marker,
-                            // which collapses spaces (e.g. "Hola mundo" → "Holamundo").
-                            let fullText = self.tokenizer.decode(generated)
-                            try Self.checkAdmission(deadline: deadline)
-                            if fullText.count > yieldedText.count,
-                               fullText.hasPrefix(yieldedText) {
-                                let start = fullText.index(fullText.startIndex, offsetBy: yieldedText.count)
-                                let suffix = String(fullText[start...])
-                                if !suffix.isEmpty {
-                                    if case .terminated = continuation.yield(suffix) {
-                                        throw CancellationError()
-                                    }
-                                    yieldedText = fullText
-                                }
-                            }
-                        })
-                    continuation.finish()
-                } catch {
-                    continuation.finish(throwing: error)
-                }
-            }
-            continuation.onTermination = { @Sendable _ in producer.cancel() }
-        }
-    }
-
     static func selectToken(_ logits: MLXArray, vocabSize: Int,
                             sampling: TranslationSamplingConfig, history: [Int]) -> Int {
         let count = min(vocabSize, logits.size)
@@ -314,17 +206,6 @@ public final class MADLADTranslator: @unchecked Sendable {
 }
 
 // MARK: - Sampling helpers
-
-@inline(__always)
-private func greedyArgmax(_ logits: [Float]) -> Int {
-    var bestIdx = 0
-    var bestVal = -Float.infinity
-    for (i, v) in logits.enumerated() where v > bestVal {
-        bestVal = v
-        bestIdx = i
-    }
-    return bestIdx
-}
 
 private func sampleWithTemperature(
     logits: [Float],

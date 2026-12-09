@@ -16,7 +16,6 @@ import Testing
     @Test("Automatic recognition stays Auto independently of exposed audio language evidence")
     func automaticModeDoesNotPromiseAudioTag() {
         #expect(SettingsStateHonesty.languageLabel(for: .nemotron) == "Auto")
-        #expect(ASREngine.nemotron.identifiesLanguageFromAudio)
     }
 
     @Test("recommended recognition is selected only when its weights are on disk")
@@ -62,10 +61,8 @@ import Testing
     @Test("no automatic selectable engine is labelled English only with unknown coverage")
     func labelAgreesWithCoverage() {
         for engine in ASREngine.userSelectableCases {
-            if engine.automaticallyRecognizesLanguage {
-                #expect(SettingsStateHonesty.languageLabel(for: engine) == "Auto",
-                        "\(engine) recognizes automatically but is labelled \(SettingsStateHonesty.languageLabel(for: engine))")
-            }
+            #expect(SettingsStateHonesty.languageLabel(for: engine) == "Auto",
+                    "\(engine) recognizes automatically but is labelled \(SettingsStateHonesty.languageLabel(for: engine))")
         }
     }
 }

@@ -122,7 +122,6 @@ enum SelfCapture {
             let model = OnboardingModel(state: SettingsWindowController.state)
             model.step = .finish
             model.trialStatus = "Setup trial preview"
-            model.trialText = "Das ist ein Test and this result stays in the setup window."
             let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 640, height: 600),
                                   styleMask: [.titled, .closable], backing: .buffered, defer: false)
             window.isReleasedWhenClosed = false

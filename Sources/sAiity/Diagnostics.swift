@@ -14,22 +14,15 @@ public struct DiagnosticsRuntimeTiming: Codable, Equatable, Sendable {
     public let operation: String
     public let seconds: Double
     public let cold: Bool?
-    public let runID: String?
-    public let outcome: String?
-    public let fallbackReason: String?
     public let modelLoadCount: Int?
     public let modelCallCount: Int?
 
     public init(date: Date, operation: String, seconds: Double, cold: Bool? = nil,
-                runID: String? = nil, outcome: String? = nil, fallbackReason: String? = nil,
                 modelLoadCount: Int? = nil, modelCallCount: Int? = nil) {
         self.date = date
         self.operation = operation
         self.seconds = seconds
         self.cold = cold
-        self.runID = runID
-        self.outcome = outcome
-        self.fallbackReason = fallbackReason
         self.modelLoadCount = modelLoadCount
         self.modelCallCount = modelCallCount
     }
@@ -41,15 +34,12 @@ public struct DiagnosticsTimingSummary: Equatable, Sendable {
     public let p50: Double
     public let p95: Double
     public var cold: Bool? = nil
-    public var outcome: String? = nil
 }
 
 enum DiagnosticsTimingSummarizer {
     static func summarize(_ timings: [DiagnosticsRuntimeTiming]) -> [DiagnosticsTimingSummary] {
-        let allowed = ["inserted", "paste-dispatched", "copied", "copy-failed", "cancelled", "failed"]
-        func outcome(_ value: String?) -> String? { value.flatMap { allowed.contains($0) ? $0 : nil } }
-        return Dictionary(grouping: timings.filter { $0.seconds.isFinite && $0.seconds >= 0 }, by: {
-            "\($0.operation)|\($0.cold.map { $0 ? "cold" : "warm" } ?? "unspecified")|\(outcome($0.outcome) ?? "unspecified")"
+        Dictionary(grouping: timings.filter { $0.seconds.isFinite && $0.seconds >= 0 }, by: {
+            "\($0.operation)|\($0.cold.map { $0 ? "cold" : "warm" } ?? "unspecified")"
         })
             .map { _, values in
                 let sorted = values.map(\.seconds).sorted()
@@ -61,7 +51,7 @@ enum DiagnosticsTimingSummarizer {
                 return DiagnosticsTimingSummary(operation: values[0].operation,
                                                 count: sorted.count,
                                                 p50: percentile(0.50),
-                                                p95: percentile(0.95), cold: values[0].cold, outcome: outcome(values[0].outcome))
+                                                p95: percentile(0.95), cold: values[0].cold)
             }
             .sorted { $0.operation < $1.operation }
     }
@@ -86,13 +76,6 @@ enum CaptionPerformanceCopy {
         let shown = String(format: "%.1f", seconds)
         return String(localized: "\(shown) seconds")
     }
-
-    static func audioNotCaptioned(_ seconds: Double) -> String {
-        guard seconds.isFinite, seconds >= 0.05 else {
-            return String(localized: "None")
-        }
-        return duration(seconds)
-    }
 }
 
 /// The caption-page choice for how soon a line can appear, and the pause
@@ -104,10 +87,6 @@ enum CaptionLatencyCopy {
         case 1120: return String(localized: "About 1 second")
         default: return String(localized: "About 2 seconds")
         }
-    }
-
-    static var missingDownload: String {
-        String(localized: "This choice is a separate download. Get it under Models.")
     }
 
     /// 750 ms is 0.75 seconds, not 0.8. Keep a second decimal only when the
@@ -295,13 +274,10 @@ public enum Diagnostics {
     }
 
     public static func recordTiming(operation: String, seconds: Double, cold: Bool? = nil,
-                                    runID: String? = nil, outcome: String? = nil,
-                                    fallbackReason: String? = nil, modelLoadCount: Int? = nil,
-                                    modelCallCount: Int? = nil) {
+                                    modelLoadCount: Int? = nil, modelCallCount: Int? = nil) {
         let operation = operation.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !operation.isEmpty, seconds.isFinite, seconds >= 0 else { return }
         let timing = DiagnosticsRuntimeTiming(date: Date(), operation: operation, seconds: seconds, cold: cold,
-                                 runID: runID, outcome: outcome, fallbackReason: fallbackReason,
                                  modelLoadCount: modelLoadCount, modelCallCount: modelCallCount)
         if let observer = LocalGeneration.timingObserver {
             observer(timing)
@@ -387,18 +363,6 @@ public enum Diagnostics {
         func timingLine(_ timing: DiagnosticsRuntimeTiming) -> String {
             var line = "  \(date.string(from: timing.date)) \(timing.operation): \(String(format: "%.3f", timing.seconds))s"
             if let cold = timing.cold { line += cold ? " · cold" : " · warm" }
-            // Persisted metadata must not become an arbitrary speech/content export channel.
-            if let rawID = timing.runID, let id = UUID(uuidString: rawID) {
-                line += " · runID=\(id.uuidString)"
-            }
-            if let outcome = timing.outcome,
-               ["inserted", "paste-dispatched", "copied", "copy-failed", "cancelled", "failed"].contains(outcome) {
-                line += " · outcome=\(outcome)"
-            }
-            if let reason = timing.fallbackReason,
-               ["cleanup-unavailable", "translation-unavailable", "validation-rejected", "deadline-exhausted"].contains(reason) {
-                line += " · fallbackReason=\(reason)"
-            }
             if let loads = timing.modelLoadCount, loads >= 0 { line += " · modelLoadCount=\(loads)" }
             if let calls = timing.modelCallCount, calls >= 0 { line += " · modelCallCount=\(calls)" }
             return line
@@ -421,7 +385,7 @@ public enum Diagnostics {
         } else {
             for summary in summaries {
                 let condition = summary.cold.map { $0 ? "cold" : "warm" } ?? "unspecified"
-                out.append("  \(summary.operation): n=\(summary.count) p50=\(String(format: "%.3f", summary.p50))s p95=\(String(format: "%.3f", summary.p95))s [\(condition), \(summary.outcome ?? "unspecified")]")
+                out.append("  \(summary.operation): n=\(summary.count) p50=\(String(format: "%.3f", summary.p50))s p95=\(String(format: "%.3f", summary.p95))s [\(condition), unspecified]")
             }
         }
         return out
