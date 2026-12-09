@@ -109,9 +109,12 @@ struct StreamingASRBackendLifecycleTests {
             let running = PSBox(true)
             let flushers = (0..<random.int(in: 1...4)).map { _ in
                 PSTracked {
+                    // Sleep rather than yield between flushes: a yield loop
+                    // keeps cooperative threads busy and slows unrelated
+                    // suites running in parallel.
                     while running.value {
                         await backend.flushPending()
-                        await Task.yield()
+                        try? await Task.sleep(for: .microseconds(50))
                     }
                 }
             }
