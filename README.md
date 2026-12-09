@@ -24,11 +24,7 @@ Download the DMG or ZIP from the [Release downloads](#release) and drag Syllivra
 
 ## First run
 
-Setup has three steps.
-
-1. **Speech model.** Download Nemotron (about 634 MB, from Hugging Face).
-2. **Allow access.** Syllivra needs **Screen & System Audio Recording**. macOS has no audio-only permission for capturing what the Mac plays, so the prompt sounds broader than what the app does. After you switch Syllivra on in System Settings, the setup window updates by itself.
-3. **Try it.** Play a video with speech and press **Try Captions**. This step also asks whether to check for updates automatically (off until you choose it, about once a day).
+Setup is one screen. Press **Turn On Captions**: Syllivra asks macOS for **Screen & System Audio Recording** and downloads the speech model (about 634 MB, from Hugging Face) at the same time, then starts captions by itself. macOS has no audio-only permission for capturing what the Mac plays, so the prompt sounds broader than what the app does. If macOS asks you to quit and reopen the app, setup continues where it stopped. The same screen asks whether to check for updates automatically (off until you choose it, about once a day).
 
 You can open setup again from Settings → General → **Run Setup Again…**.
 
@@ -40,7 +36,7 @@ The **Microphone** permission is not part of setup. macOS asks for it only when 
 - The caption bubble floats above other windows. Drag its edge to change the width and drag it to move it; **Reset Position** puts it back. By default clicks pass through the bubble to what is underneath (**Let clicks pass through the bubble**); only its top strip can then be dragged.
 - Appearance presets are Minimal, Balanced, Readable and Liquid Glass, with a text size slider and a transparent-background option.
 - The bubble shows the latest 50 lines. Scrolling up pauses following; **Jump to latest** resumes. **Show captions on screen** can be turned off to keep recognition and transcripts running with nothing on screen.
-- **Update speed** (Settings → Captions) selects the Nemotron tier. **Balanced** decodes in 2240 ms chunks; **Realtime** decodes in 1120 ms chunks, shows words while someone is still speaking, and uses more power. The two tiers are separate downloads, and you can install both.
+- **Update speed** (Settings → Captions) selects the Nemotron tier. **Realtime** decodes in 1120 ms chunks and shows words about a second after they are spoken; it is the default on a new install. **Balanced** decodes in 2240 ms chunks, shows words about a second later and needs about a third less computation. An existing install that only has the Balanced model keeps using it. The two tiers are separate downloads, and you can install both.
 - Recognition language is detected automatically. The app does not declare a list of supported spoken languages, and detection does not guarantee equal quality in every language.
 
 Under **Advanced** on the Captions page:
