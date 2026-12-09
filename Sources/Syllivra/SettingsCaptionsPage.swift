@@ -5,6 +5,8 @@ import SwiftUI
 /// choose a translation, and set how the caption bubble looks.
 struct CaptionsView: View {
     @Bindable var state: AppState
+    /// Settings stored as they are, bound straight to `Preferences`.
+    private var stored: Bindable<Preferences> { Bindable(state.preferences) }
     var onDetailVisibilityChanged: (Bool) -> Void = { _ in }
     @State private var permissions = PermissionMonitor()
     @State private var diagnosticsRevision = 0
@@ -184,7 +186,7 @@ struct CaptionsView: View {
     private var advanced: some View {
         Section {
             DisclosureGroup("Advanced", isExpanded: $showsAdvanced) {
-                Picker("Listen to", selection: $state.captureApp) {
+                Picker("Listen to", selection: stored.captureAppBundleID) {
                     Text("Everything the Mac plays").tag(String?.none)
                     ForEach(state.runningApps, id: \.bundleID) { app in
                         Text(verbatim: app.name).tag(Optional(app.bundleID))
@@ -194,12 +196,12 @@ struct CaptionsView: View {
                     Text("Include my microphone")
                     Text("For calls: adds your own voice, which system audio does not carry.")
                 }
-                Toggle(isOn: $state.identifyCaptionSpeakers) {
+                Toggle(isOn: stored.captionIdentifySpeakers) {
                     Text("Identify speakers")
                     Text("Labels voices in captions and transcripts. Applies to the next session.")
                 }
                 .disabled(state.isCaptioning)
-                if state.identifyCaptionSpeakers {
+                if state.preferences.captionIdentifySpeakers {
                     RequiredModelRow(state: state, asset: CaptionSpeakerTracker.asset)
                 }
                 Toggle(isOn: $state.speechGapEnabled) {
@@ -233,11 +235,11 @@ struct CaptionsView: View {
                 if let e = state.shortcutError {
                     Text(e).foregroundStyle(.orange)
                 }
-                Toggle(isOn: $state.captionClickThrough) {
+                Toggle(isOn: stored.captionClickThrough) {
                     Text("Let clicks pass through the bubble")
                     Text("Only the top strip can be dragged; the rest clicks through to what is underneath.")
                 }
-                Toggle(isOn: $state.announceCaptions) {
+                Toggle(isOn: stored.announceCaptions) {
                     Text("Announce captions to VoiceOver")
                     Text("Each finished sentence is read out, and reaches braille displays.")
                 }

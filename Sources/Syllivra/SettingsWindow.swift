@@ -41,17 +41,6 @@ final class AppState {
             CaptionSession.shared.setSaveTranscript(newValue)
         }
     }
-    /// Observation goes through `Preferences`, so bindings invalidate on change.
-    var captionClickThrough: Bool {
-        get { preferences.captionClickThrough }
-        set { preferences.captionClickThrough = newValue }
-    }
-    /// Speak each finished sentence through VoiceOver. Read per sentence by
-    /// the caption pipeline, so no notification is needed.
-    var announceCaptions: Bool {
-        get { preferences.announceCaptions }
-        set { preferences.announceCaptions = newValue }
-    }
 
     var launchAtLogin = false
     var launchAtLoginNote = ""
@@ -209,20 +198,6 @@ final class AppState {
         }
     }
 
-    var identifyCaptionSpeakers: Bool {
-        get { preferences.captionIdentifySpeakers }
-        set { preferences.captionIdentifySpeakers = newValue }
-    }
-
-    /// Capture scope: one app's audio, or nil for the whole mix. Applies when
-    /// captions next start.
-    var captureApp: String? {
-        get { preferences.captureAppBundleID }
-        set {
-            guard newValue != preferences.captureAppBundleID else { return }
-            preferences.captureAppBundleID = newValue
-        }
-    }
 
     /// Mix the microphone into recognition — the one deliberate exception to
     /// "the microphone is never opened". Opt-in, loudly labelled, and the
@@ -638,7 +613,7 @@ final class AppState {
                 }
             }
             .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
-        if let chosen = captureApp, !apps.contains(where: { $0.bundleID == chosen }) {
+        if let chosen = preferences.captureAppBundleID, !apps.contains(where: { $0.bundleID == chosen }) {
             apps.insert(RunningApp(bundleID: chosen,
                                    name: String(localized: "\(CaptureScope.displayName(for: chosen)) (not running)")),
                         at: 0)
