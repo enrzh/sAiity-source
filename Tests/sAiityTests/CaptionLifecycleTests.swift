@@ -125,6 +125,48 @@ extension SavedTranscriptOperationTests {
             #expect(!app.captionsActiveForTests)
             #expect(app.captionStatusForTests == ScreenRecordingPermission.Missing().localizedDescription)
         }
+
+        final class OfflineBackend: TranscriptionBackend, @unchecked Sendable {
+            var name: String { "offline" }
+            var inputFormat: AVAudioFormat? { get async { nil } }
+            func prepare(locale: Locale, progress: @escaping @Sendable (String) -> Void) async throws {
+                throw URLError(.notConnectedToInternet)
+            }
+            func start(onChunk: @escaping @Sendable (TranscriptChunk) -> Void) async throws {}
+            func feed(_ buffer: AVAudioPCMBuffer) {}
+            func stop() async {}
+        }
+
+        @Test("Start offline says to check the connection instead of the raw URL error")
+        func offlineStartNamesTheConnection() async throws {
+            let defaults = UserDefaults.standard
+            let keys = ["asrEngine", "onboardingCompletedVersion", "assetLoadFailures"]
+            let old = keys.map { defaults.object(forKey: $0) }
+            defaults.set(Onboarding.currentVersion, forKey: "onboardingCompletedVersion")
+            let oldStyle = CaptionStyle.current
+            var style = oldStyle
+            style.hidden = true
+            CaptionStyle.current = style
+            ScreenRecordingPermission.probeOverride = { true }
+            ScreenRecordingPermission.requestOverride = {}
+            defer {
+                ScreenRecordingPermission.probeOverride = nil
+                ScreenRecordingPermission.requestOverride = nil
+                CaptionStyle.current = oldStyle
+                for (key, value) in zip(keys, old) {
+                    if let value { defaults.set(value, forKey: key) } else { defaults.removeObject(forKey: key) }
+                }
+            }
+            ASREngine.selected = .nemotron
+            let app = AppDelegate()
+            app.useCaptionBackendForTests { OfflineBackend() }
+
+            app.startCaptionsForTests()
+            await app.captionResourcesForTests.startTask?.value
+
+            #expect(!app.captionsActiveForTests)
+            #expect(app.captionStatusForTests == String(localized: "Couldn't download the speech model. Check your internet connection, then start captions again."))
+        }
     }
 }
 
