@@ -6,13 +6,19 @@ struct CaptionSpeakerAnnotation: Equatable, Sendable {
     let speaker: String?
     let overlapping: Bool
 
+    /// Voices that get a label: "voice-1" … "voice-10". The diarizer's slot
+    /// count comes from the downloaded model's metadata (LS-EEND documents up
+    /// to 10), not from this code, so `annotation` names only these voices and
+    /// `label` renders only these: what one produces, the other can read.
+    static let labelledVoices = 1...10
+
     static func label(speaker: String?, overlapping: Bool, localized: Bool = true) -> String? {
         if overlapping { return localized ? String(localized: "Overlapping voices") : "Overlapping voices" }
         guard let speaker, speaker.hasPrefix("voice-") else { return nil }
         let parts = speaker.dropFirst(6).split(separator: ",", omittingEmptySubsequences: false)
         let numbers = parts.compactMap { Int($0) }
         guard !numbers.isEmpty, numbers.count == parts.count, Set(numbers).count == numbers.count,
-              numbers.allSatisfy({ (1...10).contains($0) }) else { return nil }
+              numbers.allSatisfy({ labelledVoices.contains($0) }) else { return nil }
         if numbers.count > 1 {
             let labels = numbers.sorted().map(String.init).joined(separator: ", ")
             return localized ? String(localized: "Speakers \(labels)") : "Speakers \(labels)"
@@ -33,11 +39,20 @@ struct CaptionSpeakerTimeline: Sendable {
     private(set) var frames: [Frame] = []
     private(set) var confirmedThrough = 0.0
     static let retainedSeconds = 120.0
+    /// Minimum evidence: this much speech in a window, and this much of one
+    /// voice for it to be named (or of overlap for "overlapping voices").
+    static let evidenceSeconds = 0.2
+    /// Floating-point slack on every time comparison. Durations are sums of
+    /// differences of frame edges, so exactly 0.2 s of 0.1 s frames can come
+    /// out as 0.19999999999999996 depending on where the window falls; a
+    /// microsecond is far below the diarizer's 100 ms frames and far above
+    /// that rounding.
+    static let tolerance = 0.000001
 
     mutating func append(_ newFrames: [Frame]) {
         for frame in newFrames {
             guard frame.start.isFinite, frame.end.isFinite, frame.start >= 0,
-                  frame.end > frame.start, frame.start >= confirmedThrough - 0.000001 else { continue }
+                  frame.end > frame.start, frame.start >= confirmedThrough - Self.tolerance else { continue }
             frames.append(frame)
             confirmedThrough = frame.end
         }
@@ -45,15 +60,19 @@ struct CaptionSpeakerTimeline: Sendable {
     }
 
     func annotation(start: Double, end: Double) -> CaptionSpeakerAnnotation? {
+        // A window must be covered by confirmed frames up to its end (checked
+        // below), so nothing past `confirmedThrough` can be labelled. The
+        // former 0.05 s slack here was overruled by that check; this is the
+        // same bound, stated once.
         guard start.isFinite, end.isFinite, start >= 0, end > start,
-              end <= confirmedThrough + 0.05 else { return nil }
+              end <= confirmedThrough + Self.tolerance else { return nil }
         var durations: [Int: Double] = [:]
         var covered = 0.0
         var speech = 0.0
         var overlap = 0.0
         var through = start
         for frame in frames where frame.end > start && frame.start < end {
-            guard max(frame.start, start) <= through + 0.000001 else { return nil }
+            guard max(frame.start, start) <= through + Self.tolerance else { return nil }
             through = max(through, min(frame.end, end))
             let duration = max(0, min(frame.end, end) - max(frame.start, start))
             covered += duration
@@ -62,11 +81,16 @@ struct CaptionSpeakerTimeline: Sendable {
             if frame.speakers.count > 1 { overlap += duration }
             for speaker in frame.speakers { durations[speaker, default: 0] += duration }
         }
-        guard through >= end - 0.000001, covered >= (end - start) * 0.8, speech >= 0.2 else { return nil }
-        if overlap >= max(0.2, speech * 0.15) { return .init(speaker: nil, overlapping: true) }
+        let evidence = Self.evidenceSeconds - Self.tolerance
+        guard through >= end - Self.tolerance, covered >= (end - start) * 0.8,
+              speech >= evidence else { return nil }
+        if overlap >= max(evidence, speech * 0.15 - Self.tolerance) { return .init(speaker: nil, overlapping: true) }
         // ASR without word timestamps cannot place a voice boundary inside a
         // sentence. Name both voices on that row instead of guessing the words.
-        let voices = durations.filter { $0.value >= 0.2 }.keys.sorted()
+        // Only voices a label exists for are named (see `labelledVoices`).
+        let voices = durations.filter {
+            $0.value >= evidence && CaptionSpeakerAnnotation.labelledVoices.contains($0.key + 1)
+        }.keys.sorted()
         guard !voices.isEmpty else { return nil }
         return .init(speaker: "voice-" + voices.map { String($0 + 1) }.joined(separator: ","), overlapping: false)
     }

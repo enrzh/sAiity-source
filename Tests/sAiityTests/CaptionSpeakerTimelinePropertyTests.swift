@@ -143,9 +143,11 @@ import Testing
         for (s, e) in [(Double.nan, 1.0), (0, .nan), (0, .infinity), (-.infinity, 1), (-0.5, 1), (1, 1), (1, 0.5), (0, 2.06), (5, 6)] {
             #expect(timeline.annotation(start: s, end: e) == nil, "window \(s)...\(e)")
         }
-        // The 0.05 s slack on confirmedThrough does not extend coverage: the window must still be covered to its end.
+        // Nothing past confirmedThrough is labelled: the window must be covered to its end.
         #expect(timeline.annotation(start: 0, end: 2.04) == nil)
+        #expect(timeline.annotation(start: 0, end: 2.000002) == nil)
         #expect(timeline.annotation(start: 0, end: 2)?.speaker == "voice-1")
+        #expect(timeline.annotation(start: 1.8, end: 2)?.speaker == "voice-1")
     }
 
     @Test("a hole between frames blocks every annotation spanning it, wherever it falls (B27)")
@@ -185,14 +187,33 @@ import Testing
         }
     }
 
-    @Test("exactly 0.2 s of single-speaker audio is labelled regardless of where it falls on the grid (KNOWN ISSUE: float error at the `>= 0.2` thresholds)")
+    @Test("exactly 0.2 s of single-speaker audio is labelled regardless of where it falls on the grid")
     func exactTwoTenthsWindow() {
         var timeline = CaptionSpeakerTimeline()
         timeline.append((0..<60).map { Frame(start: Double($0) / 10, end: Double($0 + 1) / 10, speakers: [0]) })
         let missed = (0...30).map { Double($0) / 10 }.filter { timeline.annotation(start: $0, end: $0 + 0.2)?.speaker != "voice-1" }
-        withKnownIssue("0.2 s evidence thresholds have no float tolerance") {
-            #expect(missed.isEmpty, "unlabelled window starts: \(missed)")
+        #expect(missed.isEmpty, "unlabelled window starts: \(missed)")
+        // The same holds for 0.2 s of overlap, and for windows off the grid.
+        var overlap = CaptionSpeakerTimeline()
+        overlap.append((0..<60).map { Frame(start: Double($0) / 10, end: Double($0 + 1) / 10, speakers: [0, 1]) })
+        let missedOverlap = (0...30).map { Double($0) / 10 }.filter { overlap.annotation(start: $0, end: $0 + 0.2)?.overlapping != true }
+        #expect(missedOverlap.isEmpty, "unflagged overlap window starts: \(missedOverlap)")
+        let offGrid = (0...300).map { Double($0) / 100 }.filter { timeline.annotation(start: $0, end: $0 + 0.2)?.speaker != "voice-1" }
+        #expect(offGrid.isEmpty, "unlabelled off-grid window starts: \(offGrid)")
+    }
+
+    @Test("the tolerance does not move the threshold: under 0.2 s of speech or of one voice is never labelled")
+    func belowThresholdStaysUnlabelled() {
+        var timeline = CaptionSpeakerTimeline()
+        timeline.append((0..<60).map { Frame(start: Double($0) / 10, end: Double($0 + 1) / 10, speakers: [0]) })
+        for length in [0.19, 0.1999, 0.19999] {
+            let labelled = (0...300).map { Double($0) / 100 }.filter { timeline.annotation(start: $0, end: $0 + length) != nil }
+            #expect(labelled.isEmpty, "\(length) s windows labelled at \(labelled)")
         }
+        // 0.15 s of each of two voices: 0.3 s of speech, no single voice with 0.2 s.
+        var split = CaptionSpeakerTimeline()
+        split.append([Frame(start: 0, end: 0.15, speakers: [0]), Frame(start: 0.15, end: 0.3, speakers: [1])])
+        #expect(split.annotation(start: 0, end: 0.3) == nil)
     }
 
     // MARK: label(speaker:overlapping:)
@@ -222,16 +243,46 @@ import Testing
         }
     }
 
-    /// Checked for every speaker index 0...12 as the sole voice in a confirmed window.
-    @Test("annotation names voice index+1 and label parses it only up to voice 10: index 10 and above are annotated but never labelled (I25, pins actual behaviour; reachability needs the real diarizer)")
-    func annotationLabelRangeMismatch() {
+    /// The diarizer's slot count comes from the downloaded model's metadata, so
+    /// an index of 10 or more is not excluded by this code. Checked for every
+    /// speaker index 0...12 as the sole voice in a confirmed window.
+    @Test("annotation names only voices label can render: index 0...9 is annotated and labelled, 10 and above neither (I25)")
+    func annotationLabelRange() {
         for index in 0...12 {
             var timeline = CaptionSpeakerTimeline()
             timeline.append([Frame(start: 0, end: 1, speakers: [index])])
             let annotation = timeline.annotation(start: 0, end: 1)
-            #expect(annotation?.speaker == "voice-\(index + 1)")
             let label = CaptionSpeakerAnnotation.label(speaker: annotation?.speaker, overlapping: false, localized: false)
-            #expect((label != nil) == (index + 1 <= 10), "index \(index): label \(String(describing: label))")
+            if index < 10 {
+                #expect(annotation?.speaker == "voice-\(index + 1)")
+                #expect(label == "Speaker \(index + 1)")
+            } else {
+                #expect(annotation == nil, "index \(index): \(String(describing: annotation))")
+            }
+        }
+        // A labelled voice next to an unlabelled one: the row names the voice it can.
+        var mixed = CaptionSpeakerTimeline()
+        mixed.append([Frame(start: 0, end: 0.5, speakers: [0]), Frame(start: 0.5, end: 1, speakers: [10])])
+        #expect(mixed.annotation(start: 0, end: 1) == CaptionSpeakerAnnotation(speaker: "voice-1", overlapping: false))
+    }
+
+    @Test("every non-overlapping annotation has a label, for speaker indices 0...12 (I25)")
+    func everyAnnotationHasALabel() {
+        Property.check("CaptionSpeakerAnnotation agrees with label", maxSize: 30) { random, size in
+            var timeline = CaptionSpeakerTimeline()
+            var cursor = 0.0
+            for _ in 0..<(size + 3) {
+                let length = Double(random.int(in: 1...5)) / 10
+                let speakers = (0..<random.int(in: 0...3)).map { _ in random.int(in: 0...12) }
+                timeline.append([Frame(start: cursor, end: cursor + length, speakers: Array(Set(speakers)).sorted())])
+                cursor += length
+            }
+            for _ in 0..<12 {
+                let start = random.double(in: 0...cursor), end = min(cursor, start + random.double(in: 0.1...3))
+                guard let a = timeline.annotation(start: start, end: end) else { continue }
+                let label = CaptionSpeakerAnnotation.label(speaker: a.speaker, overlapping: a.overlapping, localized: false)
+                try require(label != nil, "annotation \(a) for \(start)...\(end) has no label")
+            }
         }
     }
 }
