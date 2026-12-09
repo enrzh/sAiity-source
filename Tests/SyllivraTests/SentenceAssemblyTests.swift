@@ -46,6 +46,7 @@ extension SavedTranscriptOperationTests {
                     style.hidden = true
                     CaptionStyle.current = style
                     let app = CaptionPipeline()
+                    CaptionSession.shared.attach(app)
                     let translator = HeldTranslator()
                     defer {
                         app.setCaptionStateForTests(.idle)
@@ -97,6 +98,7 @@ extension SavedTranscriptOperationTests {
                     CaptionStyle.current = style
                     TranslationTiming.current = .live
                     let app = CaptionPipeline()
+                    CaptionSession.shared.attach(app)
                     let translator = HeldTranslator()
                     var startupContinuation: CheckedContinuation<Void, Never>?
                     defer {
@@ -173,6 +175,7 @@ extension SavedTranscriptOperationTests {
                     style.hidden = true
                     CaptionStyle.current = style
                     let app = CaptionPipeline()
+                    CaptionSession.shared.attach(app)
                     defer { app.setCaptionStateForTests(.idle) }
                     app.setCaptionStateForTests(.running)
                     @MainActor func render(_ text: String, final: Bool = true) {

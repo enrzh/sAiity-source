@@ -11,18 +11,22 @@ import Observation
 /// "removed" while the disk does not move an inch. Nothing in the Settings
 /// window could previously even tell whether captions were running.
 ///
-/// `state` is published here by the caption pipeline at every transition and
-/// read nowhere else in the UI: running, stopping and "captioning" all derive
-/// from it. Commands go to the pipeline the app delegate attached at launch;
-/// with none attached (tests, a window shown before launch finished) they do
-/// nothing, exactly like a notification nobody observed.
+/// `state` is the attached pipeline's own lifecycle state, read through here
+/// and observed by the UI: running, stopping and "captioning" all derive from
+/// it. The pipeline owns it and reports each transition so observers update.
+/// Commands go to the pipeline the app delegate attached at launch; with none
+/// attached (tests, a window shown before launch finished) the state is idle
+/// and commands do nothing, exactly like a notification nobody observed.
 @MainActor
 @Observable
 final class CaptionSession {
     static let shared = CaptionSession()
 
-    /// The caption session's lifecycle, as last published by the pipeline.
-    private(set) var state: CaptionSessionState = .idle
+    /// The caption session's lifecycle: the attached pipeline's `state`.
+    var state: CaptionSessionState {
+        access(keyPath: \.state)
+        return pipeline?.state ?? .idle
+    }
     /// The Settings window gates model deletion on this: deleting weights
     /// out from under a loading engine is exactly as bad as under a
     /// running one, so `starting` counts as busy.
@@ -50,15 +54,17 @@ final class CaptionSession {
     private init() {}
 
     func attach(_ pipeline: CaptionPipeline) {
-        self.pipeline = pipeline
+        withMutation(keyPath: \.state) { self.pipeline = pipeline }
         // Lets the Settings window stop the session and drop loaded models
         // before it deletes their files.
         releaseModels = { [weak pipeline] in await pipeline?.releaseModels() }
     }
 
-    /// Called by the pipeline on every state transition.
-    func publish(_ state: CaptionSessionState) {
-        self.state = state
+    /// Called by a pipeline after each of its state transitions; only the
+    /// attached pipeline's transitions are this session's.
+    func pipelineStateChanged(_ pipeline: CaptionPipeline) {
+        guard pipeline === self.pipeline else { return }
+        withMutation(keyPath: \.state) {}
         if !state.occupiesResources { translationBacklogged = false }
     }
 

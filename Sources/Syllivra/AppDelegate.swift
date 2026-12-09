@@ -4,12 +4,8 @@ import Foundation
 
 /// Menu-bar app with native setup/settings windows and floating speech bubbles.
 ///
-/// Isolated to the main actor as a whole. Everything here is AppKit or drives
-/// AppKit, and the alternative — a nonisolated class with `assumeIsolated` at
-/// each entry point — let `beginRecording()` and `endRecording()` mutate an
-/// NSView hierarchy and the status-item image from a cooperative-pool thread
-/// after their first `await`. The compiler warned about it; nothing enforced it.
-/// Class-level isolation makes that a build error instead.
+/// Isolated to the main actor as a whole: everything here is AppKit or drives
+/// AppKit. The caption session itself lives in `CaptionPipeline`.
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Launch Services may deliver an open URL before AppKit has finished

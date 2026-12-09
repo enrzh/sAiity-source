@@ -9,6 +9,13 @@ import Foundation
 /// The menu bar, hot keys, URL scheme and Settings all drive this through
 /// `start()`, `stop()`/`stopAsync()`, `toggle()` and the few setters below;
 /// none of them reach into its state.
+///
+/// Isolated to the main actor as a whole. The alternative — a nonisolated
+/// class with `assumeIsolated` at each entry point — let `beginRecording()` and
+/// the recorder's `endRecording()` mutate an NSView hierarchy and the
+/// status-item image from a cooperative-pool thread after their first `await`.
+/// The compiler warned about it; nothing enforced it. Class-level isolation
+/// makes that a build error instead.
 @MainActor
 final class CaptionPipeline {
     /// The menu-bar status line changed, or the failed-start action did.
@@ -175,7 +182,7 @@ final class CaptionPipeline {
             guard state != oldValue else { return }
             // The Settings window gates model deletion on this, and the
             // Captions pane labels its Start/Stop button from it.
-            CaptionSession.shared.publish(state)
+            CaptionSession.shared.pipelineStateChanged(self)
             if state.isActive != oldValue.isActive { onIndicatorChanged() }
         }
     }

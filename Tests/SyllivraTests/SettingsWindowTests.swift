@@ -76,15 +76,14 @@ extension SavedTranscriptOperationTests.SettingsWindowTests {
 
             let session = CaptionSession.shared
             let previousRelease = session.releaseModels
-            let previousState = session.state
             let wasRemoving = session.isRemovingModels
             try #require(!wasRemoving && !session.isProcessingTranscript)
             defer {
                 session.releaseModels = previousRelease
-                session.publish(previousState)
                 session.setRemovingModels(wasRemoving)
             }
-            session.publish(.idle)
+            // No caption session is running (none is attached in a test process).
+            try #require(session.state == .idle)
             let state = AppState()
             let gate = AsyncStream<Void>.makeStream()
             defer { gate.continuation.yield(()); gate.continuation.finish() }
@@ -418,12 +417,10 @@ extension SavedTranscriptOperationTests {
             let state = AppState()
             var released = 0
             let previousRelease = CaptionSession.shared.releaseModels
-            let previousState = CaptionSession.shared.state
+            #expect(CaptionSession.shared.state == .idle)
             CaptionSession.shared.releaseModels = { released += 1 }
-            CaptionSession.shared.publish(.idle)
             defer {
                 CaptionSession.shared.releaseModels = previousRelease
-                CaptionSession.shared.publish(previousState)
             }
 
             await state.delete(asset)

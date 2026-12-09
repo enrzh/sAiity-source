@@ -227,6 +227,7 @@ extension SavedTranscriptOperationTests {
             let session = try saveSession(["Keep this."])
             defer { TranscriptStore.delete(session) }
             let app = CaptionPipeline()
+            CaptionSession.shared.attach(app)
             defer { app.setCaptionStateForTests(.idle) }
             app.setCaptionStateForTests(.stopping)
             #expect(CaptionSession.shared.isRunning)
@@ -534,9 +535,11 @@ extension SavedTranscriptOperationTests {
             CaptionSession.shared.endRetranslation()
             #expect(translationSweep.deleted == 0 && translationSweep.failed == 0)
             #expect((try? Data(contentsOf: file)) == original)
-            CaptionSession.shared.publish(.running)
+            let live = CaptionPipeline()
+            CaptionSession.shared.attach(live)
+            live.setCaptionStateForTests(.running)
             let liveSweep = await TranscriptRetention.sweep()
-            CaptionSession.shared.publish(.idle)
+            live.setCaptionStateForTests(.idle)
             #expect(liveSweep.deleted == 0 && liveSweep.failed == 0)
             #expect((try? Data(contentsOf: file)) == original)
         } }
