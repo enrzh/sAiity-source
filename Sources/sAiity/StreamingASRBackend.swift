@@ -47,10 +47,6 @@ struct StreamingASRMetrics: Sendable {
 /// stale offset and eventually removes more items than the array holds, which
 /// traps. That was a real, reproduced crash, not a theoretical one.
 ///
-/// Parakeet EOU has the same shape (`prefix` → `await` → `removeFirst`); it
-/// does not trap, because a `min()` saves it — it silently decodes the same
-/// audio twice and drops twice as much instead. Which is worse.
-///
 /// It crashed again in the field on 2026-08-05, from the other direction: this
 /// type *documented* the invariant without enforcing it. `start()` assigned over
 /// `pump` without reclaiming the previous one, and an unreferenced `Task` keeps

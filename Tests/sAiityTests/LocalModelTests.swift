@@ -190,20 +190,17 @@ struct LocalModelTests {
         #expect(ASREngine.effective == ASREngine.recommended)
         #expect(TranslationEngine.effective == TranslationEngine.recommended)
 
-        #expect(ASREngine.allCases == [.nemotron, .qwen06, .qwen17])
-        #expect(ASREngine.userSelectableCases == [.nemotron, .qwen06, .qwen17])
+        #expect(ASREngine.allCases == [.nemotron])
+        #expect(ASREngine.userSelectableCases == [.nemotron])
         #expect(ASREngine.primaryCases == [.nemotron])
-        #expect(QwenASREngine.extending("", with: "Hello.") == "Hello.")
-        #expect(QwenASREngine.extending("Hello.", with: " Again") == "Hello. Again")
-        #expect(QwenASREngine.extending("Hello.", with: "  ") == "Hello.")
         #expect(ASREngine.recommended == .nemotron)
-        // The retired engine stays unselectable, and setting it must not fall
-        // back to a model the user never chose.
-        #expect(ASREngine.visibleSelection(.parakeetEou) == nil)
-        ASREngine.selected = .parakeetEou
-        #expect(ASREngine.selected == nil)
-        #expect(ASREngine.effective == .nemotron)
-        #expect(UserDefaults.standard.string(forKey: "asrEngine") == nil)
+        // Raw values of removed engines read as nothing chosen, not as a
+        // substitute and not as a crash.
+        for legacy in ["qwen06", "qwen17", "granite", "whisperTurbo", "parakeetEou"] {
+            UserDefaults.standard.set(legacy, forKey: "asrEngine")
+            #expect(ASREngine.selected == nil, "\(legacy) must read as unset")
+            #expect(ASREngine.effective == .nemotron)
+        }
         ASREngine.selected = nil
         #expect(UserDefaults.standard.string(forKey: "asrEngine") == nil)
 

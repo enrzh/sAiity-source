@@ -4,8 +4,7 @@ import Foundation
 ///
 /// Four places pull model bytes, and only one of them — `AppState.download`,
 /// behind Settings' `activeDownload == nil` guard — knew about any of the
-/// others: `NemotronEngine.load`, `ParakeetEouEngine.load`,
-/// `MADLADTranslator.prepare` and `LocalLLMTranslator.prepare` all fetch on the
+/// others: `NemotronEngine.load`, `MADLADTranslator.prepare` and `LocalLLMTranslator.prepare` all fetch on the
 /// caption path, where a session start is what triggers them.
 ///
 /// That is not merely wasteful. `FileDownloader.download` stages into
@@ -154,9 +153,6 @@ enum AssetID {
     static func nemotron(chunkMs: Int) -> String {
         chunkMs < NemotronEngine.chunkMs ? "asr.nemotron.fast" : "asr.nemotron"
     }
-    static let parakeetEou = "asr.parakeetEou"
-    static let qwen06 = "asr.qwen3asr.0.6b"
-    static let qwen17 = "asr.qwen3asr.1.7b"
     static let madlad = "mt.madlad"
     static let hyMT2 = "mt.hymt2.1.8b.q4"
     static let translateGemma = "mt.translategemma.4b.q4"

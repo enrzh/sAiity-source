@@ -49,7 +49,6 @@ enum AssetRemoval: Sendable {
 enum AssetUse: Sendable {
     case never
     case captionSpeakers
-    case whenRecognitionEngine(ASREngine)
     /// One latency tier of the Nemotron model. Only the selected tier counts as
     /// in use — the other is just bytes that can be deleted freely.
     case whenNemotronTier(chunkMs: Int)
@@ -63,7 +62,7 @@ enum AssetUse: Sendable {
         case .whenTranslator(let engine): return engine.isAdvanced
         case .whenQwenVariant: return true
         case .whenCleanupModel: return false
-        case .never, .whenRecognitionEngine, .whenNemotronTier: return false
+        case .never, .whenNemotronTier: return false
         }
     }
 
@@ -73,8 +72,6 @@ enum AssetUse: Sendable {
         case .captionSpeakers: return CaptionSpeakerTracker.enabled
         case .never:
             return false
-        case .whenRecognitionEngine(let e):
-            return ASREngine.selected == e
         case .whenNemotronTier(let ms):
             return (ASREngine.selected == .nemotron && NemotronEngine.selectedChunkMs == ms)
         case .whenTranslator(let t):
@@ -232,7 +229,7 @@ enum ModelRegistry {
     /// rows; this list exists only so an interrupted transfer can be cleaned
     /// without deleting the user's current models.
     static func retiredAssets() -> [ModelAsset] {
-        ASREngine.parakeetEou.assetDescriptors + TranslationEngine.hyMT2.assetDescriptors
+        TranslationEngine.hyMT2.assetDescriptors
     }
 
     static func retiredPartialAssets() -> [ModelAsset] {

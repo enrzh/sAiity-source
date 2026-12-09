@@ -30,14 +30,8 @@ struct TimedWord: Sendable, Codable {
 
 /// A pluggable speech-to-text engine.
 ///
-/// Deliberately narrow so the non-Apple engines can slot in behind it later
-/// without touching capture or UI. Concretely, the ones worth adding (all
-/// proven by ghost-pepper on Apple Silicon):
-///
-///   - FluidAudio   — Parakeet v3, 25 languages, ~1.4 GB
-///   - MLX Audio    — Nemotron streaming models, built for low latency
-///
-/// Each of those is "feed PCM, get text back", which is exactly this protocol.
+/// Deliberately narrow so an engine can slot in behind it without touching
+/// capture or UI: "feed PCM, get text back", which is exactly this protocol.
 /// Where the capture callback delivers audio, indirected through a box.
 ///
 /// The audio callback lives for as long as the `SCStream` does, while the

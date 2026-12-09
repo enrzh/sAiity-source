@@ -19,8 +19,8 @@ import Foundation
 /// The honest trade: this needs a 634 MB download where Apple's is a system
 /// asset, and it is stronger on noisy or music-backed audio but not magic.
 ///
-/// The buffering and teardown live in `StreamingASRBackend`, shared with
-/// Parakeet — see that type for why exactly one `process()` may be in flight.
+/// The buffering and teardown live in `StreamingASRBackend` — see that type
+/// for why exactly one `process()` may be in flight.
 final class NemotronEngine: FluidStreamingEngine, @unchecked Sendable {
     /// 2240 ms chunks — FluidAudio's default balance of latency against the
     /// encoder's efficiency. Smaller chunks cut latency but cost proportionally

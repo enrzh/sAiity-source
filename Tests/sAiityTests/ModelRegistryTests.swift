@@ -52,12 +52,9 @@ struct ModelRegistryTests {
         for expected in ["asr.nemotron", "asr.nemotron.fast", "mt.madlad"] {
             #expect(ids.contains(expected), "missing asset \(expected)")
         }
-        #expect(!ids.contains("asr.parakeetEou"))
         // Listed again: Hy-MT2 is a selectable engine, so its 1.1 GB download
         // belongs on the Models page next to MADLAD's 1.9 GB one.
         #expect(ids.contains("mt.hymt2.1.8b.q4"))
-        #expect(ids.contains(AssetID.qwen06))
-        #expect(ids.contains(AssetID.qwen17))
         #expect(ids.filter { $0 == CaptionSpeakerTracker.assetID }.count == 1,
                 "the optional local speaker model must be represented exactly once")
         #expect(!ids.contains { $0.contains("diarization") }, "a retired diarization asset remains")
@@ -268,12 +265,10 @@ struct DownloadCoordinatorTests {
     /// used to spell them separately, which is why the engines never used them.
     @Test("Asset ids match the descriptors that carry them")
     func idsAgreeWithDescriptors() {
-        #expect(AssetID.parakeetEou == "asr.parakeetEou")
         #expect(AssetID.madlad == "mt.madlad")
         #expect(AssetID.hyMT2 == "mt.hymt2.1.8b.q4")
         #expect(AssetID.llm(file: "x.gguf") == "mt.llm.x.gguf")
         let ids = Set(ModelRegistry.snapshot().map(\.asset.id))
-        #expect(!ids.contains(AssetID.parakeetEou))
         #expect(ids.contains(AssetID.madlad))
         #expect(ids.contains(AssetID.hyMT2))
     }

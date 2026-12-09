@@ -15,13 +15,8 @@ import Testing
 
     @Test("Automatic recognition stays Auto independently of exposed audio language evidence")
     func automaticModeDoesNotPromiseAudioTag() {
-        for engine in [ASREngine.qwen06, .qwen17] {
-            #expect(SettingsStateHonesty.languageLabel(for: engine) == "Auto")
-            #expect(!engine.identifiesLanguageFromAudio,
-                    "Qwen adapter returns nil from detectedLanguage(), so no audio tag is exposed")
-        }
+        #expect(SettingsStateHonesty.languageLabel(for: .nemotron) == "Auto")
         #expect(ASREngine.nemotron.identifiesLanguageFromAudio)
-        #expect(!ASREngine.parakeetEou.identifiesLanguageFromAudio)
     }
 
     @Test("recommended recognition is selected only when its weights are on disk")
@@ -39,13 +34,6 @@ import Testing
             showCaptionTranslation: false,
             captionTarget: nil)
         #expect(installed.recognition == ASREngine.recommended)
-
-        let explicit = SettingsStateHonesty.reconcile(
-            recognition: .parakeetEou,
-            recommendedRecognitionInstalled: true,
-            showCaptionTranslation: false,
-            captionTarget: nil)
-        #expect(explicit.recognition == .nemotron)
     }
 
     @Test("translation cannot stay on without a target")
@@ -69,10 +57,6 @@ import Testing
     func languageLabelMatchesTheRecognizer() {
         #expect(SettingsStateHonesty.languageLabel(for: nil) == "Not set")
         #expect(SettingsStateHonesty.languageLabel(for: .nemotron) == "Auto")
-        #expect(SettingsStateHonesty.languageLabel(for: .parakeetEou) == "Auto")
-        // Qwen's recognition is automatic even though its adapter exposes no tag.
-        #expect(SettingsStateHonesty.languageLabel(for: .qwen06) == "Auto")
-        #expect(SettingsStateHonesty.languageLabel(for: .qwen17) == "Auto")
     }
 
     @Test("no automatic selectable engine is labelled English only with unknown coverage")

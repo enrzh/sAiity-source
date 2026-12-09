@@ -522,26 +522,6 @@ struct CaptionASRPerformanceTests {
             metrics: metrics)
     }
 
-    @Test("Installed production Qwen caption adapter",
-          .enabled(if: !(ProcessInfo.processInfo.environment["SAIITY_CAPTION_BENCHMARK_DIR"] ?? "").isEmpty
-                && (requested("qwen-small") || requested("qwen-large"))))
-    func installedQwenBenchmark() async throws {
-        let path = try #require(ProcessInfo.processInfo.environment["SAIITY_CAPTION_BENCHMARK_DIR"])
-        let inputs = try fixtures(in: URL(fileURLWithPath: path, isDirectory: true))
-        let resources = URL(fileURLWithPath: ProcessInfo.processInfo.environment["SAIITY_BENCHMARK_RESOURCE_ROOT"]
-            ?? "\(FileManager.default.currentDirectoryPath)/.build/release/sAiityTests.xctest/Contents/MacOS", isDirectory: true)
-        for size in [QwenASREngine.Size.small, .large] where Self.requested("qwen-\(size.rawValue)") {
-            guard QwenASREngine.isDownloaded(size) else {
-                throw BenchmarkError("Missing installed production Qwen \(size.rawValue); downloads are disabled")
-            }
-            let metrics = MetricsBox()
-            try await Self.benchmark(model: "qwen-\(size.rawValue)", coldPrepare: { [:] }, inputs: inputs,
-                backend: StreamingASRBackend(name: "Qwen caption benchmark",
-                    engine: QwenASREngine(size: size, resourceRoot: resources), onMetrics: { metrics.set($0) }),
-                metrics: metrics)
-        }
-    }
-
     static func benchmarkConfiguration(profile: String, environment env: [String: String] = ProcessInfo.processInfo.environment) throws -> [String: Any] {
         let product = try productMetadata(environment: env)
         guard product == nil || profile == "pipeline" else { throw BenchmarkError("Product collection requires the pipeline profile") }

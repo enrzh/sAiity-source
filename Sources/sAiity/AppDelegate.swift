@@ -2110,7 +2110,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// case that matters: an English-only engine fed German does not emit
     /// German, it emits English-shaped gibberish ("decuts on shout altem
     /// fenster" — measured). The text detector reads that as English and never
-    /// fires, and Parakeet has no audio-level language identification to ask.
+    /// fires, and an English-only engine has no audio-level language
+    /// identification to ask.
     /// So the constraint is stated when captions start, not discovered later.
     private static func coverageNote() -> String {
         switch ASREngine.effective.coverage {
