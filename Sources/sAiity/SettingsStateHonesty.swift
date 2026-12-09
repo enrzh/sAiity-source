@@ -3,20 +3,16 @@ import Foundation
 /// Stored settings that claim work the Mac cannot do.
 ///
 /// Recognition stays unset until the recommended model is actually on disk.
-/// Translation stays off while its target is Off. Callers in Setup and
-/// Captions read the corrected values instead of each inventing a fallback.
+/// Callers in Setup and Captions read the corrected value instead of each
+/// inventing a fallback.
 struct SettingsStateHonesty: Equatable {
     var recognition: ASREngine?
-    var showCaptionTranslation: Bool
 
     static func reconcile(recognition: ASREngine?,
-                          recommendedRecognitionInstalled: Bool,
-                          showCaptionTranslation: Bool,
-                          captionTarget: String?) -> SettingsStateHonesty {
+                          recommendedRecognitionInstalled: Bool) -> SettingsStateHonesty {
         SettingsStateHonesty(
             recognition: ASREngine.visibleSelection(recognition)
-                ?? (recommendedRecognitionInstalled ? ASREngine.recommended : nil),
-            showCaptionTranslation: showCaptionTranslation && !isOff(captionTarget))
+                ?? (recommendedRecognitionInstalled ? ASREngine.recommended : nil))
     }
 
     /// "Not set" only while no recognizer is chosen. Auto describes the
@@ -27,9 +23,5 @@ struct SettingsStateHonesty: Equatable {
         // automatically, so an old preference cannot leak retired engine copy
         // into the UI.
         return String(localized: "Auto")
-    }
-
-    private static func isOff(_ target: String?) -> Bool {
-        target?.isEmpty != false
     }
 }

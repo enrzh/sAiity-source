@@ -295,10 +295,7 @@ final class AppState {
     }
 
     var style: CaptionStyle = CaptionStyle.current {
-        didSet {
-            enforceSettingsHonesty()
-            CaptionStyle.current = style
-        }
+        didSet { CaptionStyle.current = style }
     }
 
     private func applyModelInventory(_ inventory: ModelInventory) {
@@ -374,8 +371,8 @@ final class AppState {
         isLibraryLoading = false
     }
 
-    /// Re-reads the three settings that can claim work this Mac cannot do.
-    /// Writes the corrected values directly because `didSet` does not run for
+    /// Re-reads the settings that can claim work this Mac cannot do. Writes
+    /// the corrected values directly because `didSet` does not run for
     /// assignments made while `AppState` is still initializing.
     @ObservationIgnored private var enforcingHonesty = false
 
@@ -388,18 +385,10 @@ final class AppState {
         }
         let next = SettingsStateHonesty.reconcile(
             recognition: engine,
-            recommendedRecognitionInstalled: !ASREngine.recommended.needsDownload,
-            showCaptionTranslation: style.showTranslation,
-            captionTarget: translateTo)
+            recommendedRecognitionInstalled: !ASREngine.recommended.needsDownload)
         if engine != next.recognition {
             engine = next.recognition
             ASREngine.selected = next.recognition
-        }
-        if style.showTranslation != next.showCaptionTranslation {
-            var corrected = style
-            corrected.showTranslation = next.showCaptionTranslation
-            style = corrected
-            CaptionStyle.current = corrected
         }
     }
 
@@ -605,7 +594,12 @@ final class AppState {
         didSet {
             guard translateTo != oldValue else { return }
             UserDefaults.standard.set(translateTo, forKey: "translateTo")
-            enforceSettingsHonesty()
+            // Choosing a language from Off means "show me the translation";
+            // a hidden row would make the choice look broken. Before posting,
+            // because the observer sizes the bubble from this flag.
+            if oldValue?.isEmpty != false, translateTo?.isEmpty == false, !style.showTranslation {
+                style.showTranslation = true
+            }
             guard !applyingRemoteTarget else { return }
             NotificationCenter.default.post(name: .saiityTranslateTargetChanged, object: nil,
                                             userInfo: ["target": translateTo as Any])
