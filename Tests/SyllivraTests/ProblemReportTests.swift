@@ -51,13 +51,4 @@ import Testing
         #expect(DiagnosticsRedactor.redact("Syllivra live translated: private output")
             .contains("<redacted>"))
     }
-
-    @Test("the pause readout uses plain time, not model jargon")
-    func captionLatencyWording() {
-        let pause = CaptionLatencyCopy.pauseLength(milliseconds: 750)
-        #expect(pause.contains("0.75"))
-        #expect(!pause.localizedCaseInsensitiveContains("ms"))
-        #expect(CaptionLatencyCopy.pauseLength(milliseconds: 300).contains("0.3"))
-        #expect(CaptionLatencyCopy.pauseLength(milliseconds: 2000).contains("2.0"))
-    }
 }

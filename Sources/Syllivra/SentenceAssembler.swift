@@ -66,9 +66,6 @@ struct SentenceAssembler {
 
     var isEmpty: Bool { parts.isEmpty }
 
-    /// The open sentence including its volatile tail, for live translation.
-    var liveText: String { Self.joinClauses(parts + [lastVolatileText]) }
-
     /// What the bubble shows for the settled part of the sentence.
     var displayText: String { Self.trimmedForDisplay(parts) }
 

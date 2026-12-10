@@ -38,17 +38,17 @@ You can open setup again from Settings → General → **Run Setup Again…**.
 - Recognition decodes in 1120 ms chunks and shows words about a second after they are spoken. There is one speech model and no speed setting.
 - Recognition language is detected automatically. The app does not declare a list of supported spoken languages, and detection does not guarantee equal quality in every language.
 - Captions come from everything the Mac plays, apart from Syllivra itself.
+- A pause of about three quarters of a second ends a sentence, since most recognised speech carries no punctuation.
 
 Under **Advanced** on the Captions page:
 
-- **End a sentence on a pause**, with an adjustable pause length.
 - **Announce captions to VoiceOver**.
 
 ## Translation
 
 Pick a language under **Translate to** on the Captions page. Translation uses MADLAD-400-3B on MLX, a separate download of about 1.86 GB from the Models page. The picker lists MADLAD's target languages (roughly 450); it is a target list, not a promise of equal quality in every language.
 
-- **Translation timing**: **Whole sentences** translates when a sentence ends. **Realtime** translates interim words as the sentence grows and may change them; saved transcripts keep only the final translation.
+- A sentence is translated once, when it ends.
 - **Show translation on screen** controls whether the translation appears below the original.
 - When translation falls behind, some lines stay untranslated and the Captions page says so. The original caption is not delayed.
 

@@ -7,7 +7,8 @@ import Foundation
 /// translation targets nothing has written since, and (version 4) the
 /// features removed when the app was reduced to subtitles: speaker
 /// identification, the microphone mix, the caption vocabulary, the
-/// diagnostics history and per-app capture. Nothing
+/// diagnostics history, per-app capture, translation timing and the pause
+/// settings. Nothing
 /// reads them any more, but
 /// they stayed in existing users' preference files. Removed once, at launch;
 /// a raised `version` runs the removal again for installs that already ran an
@@ -33,7 +34,7 @@ enum LegacyDefaults {
         "includeMicrophone",
         "dictationVocabulary", "dictationCorrections",
         "saiityRecentRuntimeFailures", "saiityRecentRuntimeTimings",
-        "captureAppBundleID",
+        "captureAppBundleID", "translationTiming", "speechGapEnabled", "speechGapHoldMs",
     ]
 
     static func removeIfNeeded(from defaults: UserDefaults = .standard) {

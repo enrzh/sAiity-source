@@ -26,7 +26,6 @@ struct CaptionsView: View {
             translation
             advancedHeader
             if showsAdvanced {
-                listening
                 bubbleBehaviour
             }
         }
@@ -97,16 +96,6 @@ struct CaptionsView: View {
             }
             if state.translateTo != nil {
                 RequiredModelRow(state: state, asset: TranslationModel.asset)
-                Picker(selection: $state.translationTiming) {
-                    ForEach(TranslationTiming.allCases, id: \.self) { timing in
-                        Text(timing.displayName).tag(timing)
-                    }
-                } label: {
-                    Text("Translation timing")
-                    Text(state.translationTiming == .live
-                         ? "Follows the words as they come and may change. Saved transcripts keep the final translation."
-                         : "Appears when a sentence ends.")
-                }
                 Toggle("Show translation on screen", isOn: showsTranslation)
             }
         } header: {
@@ -166,36 +155,11 @@ struct CaptionsView: View {
                 }
                 .buttonStyle(.link)
                 .font(.callout)
-                .accessibilityHint(Text("Listening and bubble behavior"))
+                .accessibilityHint(Text("Bubble behavior"))
             }
             // Open, the first advanced section's header follows directly;
             // keep the two headers apart.
             .padding(.bottom, showsAdvanced ? Tokens.Space.m : 0)
-        }
-    }
-
-    @ViewBuilder
-    private var listening: some View {
-        Section {
-            Toggle(isOn: $state.speechGapEnabled) {
-                Text("End a sentence on a pause")
-                Text("Most speech has no punctuation, so a pause is what finishes a line for translation.")
-            }
-            if state.speechGapEnabled {
-                LabeledContent("Pause length") {
-                    HStack(spacing: Tokens.Space.s) {
-                        Slider(value: $state.speechGapHoldMs,
-                               in: Double(SpeechGap.range.lowerBound)...Double(SpeechGap.range.upperBound))
-                            .frame(maxWidth: 220)
-                        Text(verbatim: CaptionLatencyCopy.pauseLength(milliseconds: state.speechGapHoldMs))
-                            .monospacedDigit()
-                            .foregroundStyle(.secondary)
-                            .frame(minWidth: 60, alignment: .trailing)
-                    }
-                }
-            }
-        } header: {
-            Text("Listening")
         }
     }
 

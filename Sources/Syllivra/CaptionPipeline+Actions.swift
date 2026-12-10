@@ -98,7 +98,6 @@ extension CaptionPipeline {
     /// against the sentence ID means normal captions resume by themselves when
     /// the speaker starts the next one; there is no state to get stuck in.
     func clearCaption() {
-        translation.invalidateLiveTranslation()
         // Commit the current display state before hiding it. Volatile text is
         // cumulative, so it belongs after the settled parts and must not be
         // redisplayed by the next ASR revision.

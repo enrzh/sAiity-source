@@ -86,17 +86,14 @@ extension SavedTranscriptOperationTests {
             }
         }
 
-        @Test("Stop stops capture and cancels startup before a slow preview drains")
-        func stoppingCapturesBeforePreviewDrains() async throws {
+        @Test("Stop stops capture and cancels startup before a slow sentence translation drains")
+        func stoppingCapturesBeforeTranslationDrains() async throws {
             try await withIsolatedPreferences { _ in
                 try await TranscriptTestLibrary.withTemporaryDirectory { _ in
-                    let defaults = UserDefaults.standard
-                    let oldTiming = defaults.object(forKey: "translationTiming")
                     var style = CaptionStyle.current
                     style.hidden = false
                     style.showTranslation = true
                     CaptionStyle.current = style
-                    TranslationTiming.current = .live
                     let app = CaptionPipeline()
                     CaptionSession.shared.attach(app)
                     let translator = HeldTranslator()
@@ -105,19 +102,16 @@ extension SavedTranscriptOperationTests {
                         translator.finish()
                         startupContinuation?.resume()
                         app.setCaptionStateForTests(.idle)
-                        if let oldTiming { defaults.set(oldTiming, forKey: "translationTiming") }
-                        else { defaults.removeObject(forKey: "translationTiming") }
                     }
                     app.setCaptionStateForTests(.running)
                     app.translation.configureForTests(translator, target: "de")
-                    let text = "A complete sentence about shipping the project today"
-                    app.renderCaptionForTests(.init(text: text, isFinal: false, start: 0, end: 1))
-                    let previewDeadline = ContinuousClock.now + .seconds(5)
-                    while !translator.entered, ContinuousClock.now < previewDeadline {
+                    let text = "A complete sentence about shipping the project today."
+                    app.renderCaptionForTests(.init(text: text, isFinal: true, start: 0, end: 1))
+                    let translationDeadline = ContinuousClock.now + .seconds(5)
+                    while !translator.entered, ContinuousClock.now < translationDeadline {
                         try? await Task.sleep(for: .milliseconds(1))
                     }
                     try #require(translator.entered)
-                    app.renderCaptionForTests(.init(text: text, isFinal: true, start: 0, end: 1))
                     let starting = Task { @MainActor in
                         await withCheckedContinuation { startupContinuation = $0 }
                     }
@@ -135,11 +129,11 @@ extension SavedTranscriptOperationTests {
                     while !captureStopped, ContinuousClock.now < stopDeadline {
                         try? await Task.sleep(for: .milliseconds(1))
                     }
-                    #expect(captureStopped, "a held preview must not keep audio capture running")
-                    #expect(app.overlay.historyEntriesForTests.isEmpty, "Stop must close the bubble before preview/final work drains")
+                    #expect(captureStopped, "a held translation must not keep audio capture running")
+                    #expect(app.overlay.historyEntriesForTests.isEmpty, "Stop must close the bubble before translation work drains")
                     app.renderCaptionForTests(.init(text: "Synthetic late volatile speech", isFinal: false, start: 1, end: 2))
                     #expect(app.overlay.historyEntriesForTests.isEmpty, "late native callbacks must not reopen a stopped bubble")
-                    #expect(starting.isCancelled, "startup must be cancelled before waiting on preview inference")
+                    #expect(starting.isCancelled, "startup must be cancelled before waiting on translation inference")
                     #expect(app.statusLine == String(localized: "Stopping…"))
                     #expect(!stopped && CaptionSession.shared.isRunning && CaptionSession.shared.isStopping)
                     translator.finish()

@@ -32,20 +32,6 @@ import Testing
         }
     }
 
-    @Test("speech-gap settings keep their keys and defaults")
-    func captureSettings() {
-        withIsolatedPreferences { preferences in
-            let defaults = preferences.defaults
-            #expect(preferences.speechGapEnabled && preferences.speechGapHoldMs == 750)
-            #expect(SpeechGap.enabled && SpeechGap.holdMs == 750)
-            preferences.speechGapEnabled = false
-            preferences.speechGapHoldMs = 1200
-            #expect(defaults.object(forKey: "speechGapEnabled") as? Bool == false)
-            #expect(defaults.object(forKey: "speechGapHoldMs") as? Int == 1200)
-            #expect(!SpeechGap.enabled && SpeechGap.holdMs == 1200)
-        }
-    }
-
     @Test("transcript settings keep their keys and defaults")
     func transcriptSettings() {
         withIsolatedPreferences { preferences in

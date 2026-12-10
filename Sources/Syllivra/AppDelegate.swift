@@ -99,7 +99,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// tests call the same function, so a broken connection fails them.
     func connectSession() {
         // Every CaptionSession command (Start/Stop, recording,
-        // pause length, translation timing, bubble reset) goes to the pipeline
+        // bubble reset) goes to the pipeline
         // attached here, including stopping it and dropping loaded models
         // before a delete.
         CaptionSession.shared.attach(captions)

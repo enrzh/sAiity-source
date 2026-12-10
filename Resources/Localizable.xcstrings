@@ -1,15 +1,6 @@
 {
   "sourceLanguage": "en",
   "strings": {
-    "Listening and bubble behavior": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Zuhören und Verhalten der Blase" } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Écoute et comportement de la bulle" } },
-        "es": { "stringUnit": { "state": "translated", "value": "Escucha y comportamiento de la burbuja" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "聞き取りとバブルの動作" } }
-      }
-    },
     "Version, Mac, models and the last error, as text. Never your words.": {
       "extractionState": "manual",
       "localizations": {
@@ -719,64 +710,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "最新の字幕へ"
-          }
-        }
-      }
-    },
-    "Realtime": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Echtzeit"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tiempo real"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Temps réel"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "リアルタイム"
-          }
-        }
-      }
-    },
-    "Translation timing": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Übersetzungs-Timing"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tiempo de traducción"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rythme de traduction"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "翻訳の表示タイミング"
           }
         }
       }
@@ -2637,35 +2570,6 @@
         }
       }
     },
-    "End a sentence on a pause": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Satz bei einer Pause beenden"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Terminar la frase en una pausa"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Terminer une phrase sur une pause"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ポーズで文を区切る"
-          }
-        }
-      }
-    },
     "Error: %@": {
       "extractionState": "manual",
       "localizations": {
@@ -3618,35 +3522,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "ペースト"
-          }
-        }
-      }
-    },
-    "Pause length": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pausenlänge"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Duración de la pausa"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Durée de la pause"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ポーズの長さ"
           }
         }
       }
@@ -4932,35 +4807,6 @@
       "extractionState": "manual",
       "shouldTranslate": false
     },
-    "Whole sentences": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ganze Sätze"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Frases completas"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Phrases entières"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "文単位"
-          }
-        }
-      }
-    },
     "Window": {
       "extractionState": "manual",
       "localizations": {
@@ -5392,35 +5238,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "文字起こしを保存できませんでした"
-          }
-        }
-      }
-    },
-    "%@ seconds": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ Sekunden"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ segundos"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ secondes"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@秒"
           }
         }
       }
@@ -5865,24 +5682,6 @@
         "ja": { "stringUnit": { "state": "translated", "value": "翻訳が追いついていません。一部の行は翻訳されません。" } }
       }
     },
-    "Follows the words as they come and may change. Saved transcripts keep the final translation.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Folgt den Wörtern, während sie kommen, und kann sich ändern. Gespeicherte Transkripte behalten die endgültige Übersetzung." } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Suit les mots au fil de l’eau et peut changer. Les transcriptions enregistrées gardent la traduction finale." } },
-        "es": { "stringUnit": { "state": "translated", "value": "Sigue las palabras a medida que llegan y puede cambiar. Las transcripciones guardadas conservan la traducción final." } },
-        "ja": { "stringUnit": { "state": "translated", "value": "話された順に訳し、内容が変わることがあります。保存されるトランスクリプトには最終的な翻訳が残ります。" } }
-      }
-    },
-    "Appears when a sentence ends.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Erscheint, wenn ein Satz endet." } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Apparaît à la fin d’une phrase." } },
-        "es": { "stringUnit": { "state": "translated", "value": "Aparece cuando termina una frase." } },
-        "ja": { "stringUnit": { "state": "translated", "value": "文が終わると表示されます。" } }
-      }
-    },
     "Show translation on screen": {
       "extractionState": "manual",
       "localizations": {
@@ -5917,15 +5716,6 @@
         "fr": { "stringUnit": { "state": "translated", "value": "Bulle de sous-titres" } },
         "es": { "stringUnit": { "state": "translated", "value": "Burbuja de subtítulos" } },
         "ja": { "stringUnit": { "state": "translated", "value": "字幕バブル" } }
-      }
-    },
-    "Most speech has no punctuation, so a pause is what finishes a line for translation.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Gesprochenes hat meist keine Satzzeichen – eine Pause beendet daher die Zeile für die Übersetzung." } },
-        "fr": { "stringUnit": { "state": "translated", "value": "La parole n’a généralement pas de ponctuation : c’est une pause qui termine une ligne pour la traduction." } },
-        "es": { "stringUnit": { "state": "translated", "value": "El habla casi nunca tiene puntuación, así que una pausa es lo que cierra una línea para traducirla." } },
-        "ja": { "stringUnit": { "state": "translated", "value": "話し言葉にはほとんど句読点がないため、間（ポーズ）で行を区切って翻訳します。" } }
       }
     },
     "Only the top strip can be dragged; the rest clicks through to what is underneath.": {

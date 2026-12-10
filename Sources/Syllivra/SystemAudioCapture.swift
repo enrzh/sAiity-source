@@ -78,29 +78,15 @@ final class SystemAudioCapture: NSObject, SCStreamOutput, @unchecked Sendable {
     /// and adaptive to the material's own noise floor. RMS, not peak: a single
     /// click during a pause should not reset it. The hold decides where
     /// sentences end (the caption pipeline treats a gap as the end of a
-    /// thought), and its default is measured: at 450 ms it fired on the pause a
+    /// thought), and its value is measured: at 450 ms it fired on the pause a
     /// speaker leaves at a comma, and "Untertitel für alles, was der Mac
     /// abspielt, direkt auf dem Gerät." was split into three, each translated
     /// without the others.
     ///
-    /// Behind `SpeechGapGate` rather than held here directly, because the
-    /// Pause-length slider reaches this state from the main actor while
-    /// `classify` runs 50×/s on the capture queue, and the gate also owns the
-    /// enabled flag it mirrors from `SpeechGap.enabled` plus the diagnostics
-    /// window and the per-session fire count.
-    let gapGate = SpeechGapGate(holdFrames: 36_000)
-
-    /// Re-read the speech-gap setting. Called on start, and again whenever the
-    /// user moves the slider, so a change lands on the running session instead
-    /// of waiting for the next one.
-    ///
-    /// One call, one lock: the flag, the new hold and the reset that discards
-    /// the quiet banked under the old one cannot be seen apart by a capture
-    /// buffer arriving between them.
-    func applySpeechGapSettings(enabled: Bool = SpeechGap.enabled, holdFrames: Int? = nil) {
-        gapGate.apply(enabled: enabled,
-                      holdFrames: holdFrames ?? SpeechGap.holdFrames(at: Self.streamSampleRate))
-    }
+    /// Behind `SpeechGapGate` rather than held here directly, because
+    /// `classify` runs 50×/s on the capture queue while start and stop reset
+    /// the detector from the main actor.
+    let gapGate = SpeechGapGate(holdFrames: SpeechGap.holdFrames(at: SystemAudioCapture.streamSampleRate))
 
     /// SCStream delivers 48 kHz; the gap threshold is measured against the
     /// stream, not the resampled buffer the recogniser receives.
@@ -113,11 +99,6 @@ final class SystemAudioCapture: NSObject, SCStreamOutput, @unchecked Sendable {
         self.targetFormat = targetFormat
         self.onBuffer = onBuffer
         self.onState = onState
-        // The stream is 48 kHz regardless of the target format the recogniser
-        // wants, and `classify` measures the stream, so the conversion uses the
-        // stream's rate rather than the target's.
-        applySpeechGapSettings()
-
         // Permission was probed before the model loaded. `CGPreflight…` can go
         // stale inside a running process, so it is not asked again here; a
         // real refusal surfaces as this call failing.

@@ -47,11 +47,6 @@ final class Preferences: @unchecked Sendable {
 
         // Translation
         static let translateTo = "translateTo"
-        static let translationTiming = "translationTiming"
-
-        // Capture
-        static let speechGapEnabled = "speechGapEnabled"
-        static let speechGapHoldMs = "speechGapHoldMs"
 
         // Transcripts
         static let saveTranscript = "saveTranscript"
@@ -164,35 +159,6 @@ final class Preferences: @unchecked Sendable {
     var translateTo: String? {
         get { read(\.translateTo) { $0.string(forKey: Key.translateTo) } }
         set { write(\.translateTo) { $0.set(newValue, forKey: Key.translateTo) } }
-    }
-
-    /// Whole sentences or live. Stored by raw value; an unrecognised value
-    /// reads as the default.
-    var translationTiming: TranslationTiming {
-        get {
-            read(\.translationTiming) {
-                $0.string(forKey: Key.translationTiming).flatMap(TranslationTiming.init(rawValue:)) ?? .sentence
-            }
-        }
-        set { write(\.translationTiming) { $0.set(newValue.rawValue, forKey: Key.translationTiming) } }
-    }
-
-    // MARK: - Capture
-
-    /// Whether a pause in speech ends a sentence.
-    var speechGapEnabled: Bool {
-        get { read(\.speechGapEnabled) { $0.object(forKey: Key.speechGapEnabled) as? Bool ?? true } }
-        set { write(\.speechGapEnabled) { $0.set(newValue, forKey: Key.speechGapEnabled) } }
-    }
-
-    /// Milliseconds of quiet that end a sentence.
-    var speechGapHoldMs: Int {
-        get {
-            read(\.speechGapHoldMs) {
-                $0.object(forKey: Key.speechGapHoldMs) as? Int ?? SpeechGap.defaultHoldMs
-            }
-        }
-        set { write(\.speechGapHoldMs) { $0.set(newValue, forKey: Key.speechGapHoldMs) } }
     }
 
     // MARK: - Transcripts

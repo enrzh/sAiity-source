@@ -120,38 +120,16 @@ extension SavedTranscriptOperationTests {
         }
     }
 
-    @Test("Pause length and its switch reach the running capture's gap detector")
-    func speechGapReachesTheCapture() async {
+    @Test("An open sentence of the running session is not translated before it ends")
+    func openSentenceWaitsForItsEnd() async {
         await withIsolatedPreferences { preferences in
             let app = Self.launch(preferences)
-            let state = AppState(preferences: preferences)
-            let gate = app.pipeline.resources.capture.gapGate
-            let before = gate.settings
-
-            state.speechGapHoldMs = 900
-            let hold = SpeechGap.frames(holdMs: 900, at: SystemAudioCapture.streamSampleRate)
-            #expect(hold != before.holdFrames)
-            #expect(gate.settings.holdFrames == hold, "the slider did not reach the running capture")
-
-            state.speechGapEnabled = false
-            #expect(gate.settings.enabled == false, "the switch did not reach the running capture")
-            state.speechGapEnabled = true
-            #expect(gate.settings.enabled && gate.settings.holdFrames == hold)
-        }
-    }
-
-    @Test("Switching translation timing to Realtime translates the open sentence of the running session")
-    func translationTimingReachesTheSession() async {
-        await withIsolatedPreferences { preferences in
-            preferences.translationTiming = .sentence
-            let app = Self.launch(preferences)
-            // Realtime previews show only in a visible bubble with the
-            // translation row on.
+            // A visible bubble with the translation row on, so nothing but
+            // the sentence boundary holds the translation back.
             var style = preferences.captionStyle
             style.hidden = false
             style.showTranslation = true
             preferences.captionStyle = style
-            let state = AppState(preferences: preferences)
             let engine = TranslationProcedureTests.Engine()
             engine.outputs = ["Ein offener Satz"]
             app.pipeline.setCaptionStateForTests(.running)
@@ -161,13 +139,7 @@ extension SavedTranscriptOperationTests {
             app.pipeline.renderCaptionForTests(.init(text: "An open sentence about the project", isFinal: false,
                                                      start: 0, end: 1))
             try? await Task.sleep(for: .milliseconds(700))
-            #expect(engine.inputs.isEmpty, "whole-sentence timing translated an open sentence")
-
-            state.translationTiming = .live
-            #expect(preferences.translationTiming == .live)
-            #expect(await Self.eventually { !engine.inputs.isEmpty },
-                    "Realtime did not reach the running session's open sentence")
-            #expect(engine.inputs.first?.text == "An open sentence about the project")
+            #expect(engine.inputs.isEmpty, "an open sentence was translated before it ended")
             await app.pipeline.translation.unloadTranslator(reason: "test")
         }
     }

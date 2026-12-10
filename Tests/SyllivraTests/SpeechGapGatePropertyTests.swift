@@ -10,17 +10,15 @@ import Testing
 
     private enum Step {
         case buffer(rms: Float, frames: Int)
-        case apply(enabled: Bool, hold: Int)
         case reset
     }
 
-    /// Runs of speech-like and quiet buffers with occasional settings changes.
+    /// Runs of speech-like and quiet buffers with occasional session resets.
     private static func randomSteps(_ random: inout SeededRandom, size: Int) -> [Step] {
         var steps: [Step] = []
         for _ in 0..<(size / 3 + 2) {
             switch random.int(in: 0...9) {
-            case 0: steps.append(.apply(enabled: random.bool(0.8), hold: random.element(of: [1, 4_800, 19_200, 36_000, random.int(in: 0...60_000)])))
-            case 1: steps.append(.reset)
+            case 0, 1: steps.append(.reset)
             default:
                 let rms = random.element(of: [0, 0.0095, 0.035, 0.08, 0.3, Float.nan, .infinity])
                 let frames = random.element(of: [480, 960, 4_800])
@@ -30,7 +28,7 @@ import Testing
         return steps
     }
 
-    @Test("an enabled gate agrees with a bare detector, and fireCount equals the gaps it reported (B23)")
+    @Test("the gate agrees with a bare detector, and fireCount equals the gaps it reported (B23)")
     func agreesWithDetector() {
         var totalGaps = 0
         Property.check("SpeechGapGate model", maxSize: 90) { random, size in
@@ -53,14 +51,6 @@ import Testing
                         try require(reading.gap == nil && reading.speechStarted == nil, "gate invented an event")
                     }
                     try require(reading.noiseFloor.bitPattern == model.noiseFloor.bitPattern, "noise floor differs")
-                case .apply(let enabled, let hold):
-                    gate.apply(enabled: enabled, holdFrames: hold)
-                    model.holdFrames = hold
-                    model.reset()
-                    if !enabled {
-                        // Disabled: nothing may be reported until it is enabled again; checked in the next test.
-                        gate.apply(enabled: true, holdFrames: hold)
-                    }
                 case .reset:
                     gate.reset(); model.reset(); gaps = 0
                 }
@@ -71,50 +61,28 @@ import Testing
         if Property.replaySeed == nil { #expect(totalGaps > 0, "generator never produced a gap") }
     }
 
-    @Test("a disabled gate reports nothing and freezes; enabling it behaves like a new gate (B23)")
-    func disabledFreezes() {
-        Property.check("SpeechGapGate disabled", maxSize: 60) { random, size in
-            let hold = random.element(of: [4_800, 19_200, 36_000])
-            let gate = SpeechGapGate(holdFrames: hold, enabled: false)
-            for _ in 0..<(size * 2) {
-                let r = gate.consume(rms: random.element(of: [0, 0.035, 0.08, Float.nan]), frames: 960, sampleRate: Self.rate)
-                try require(r.gap == nil && r.speechStarted == nil && r.diagnostics == nil, "disabled gate reported \(r)")
-            }
-            try require(gate.fireCount == 0, "disabled gate counted a fire")
-            gate.apply(enabled: true, holdFrames: hold)
-            let fresh = SpeechGapGate(holdFrames: hold)
-            for _ in 0..<(size * 4) {
-                let rms: Float = random.element(of: [0, 0.0095, 0.035, 0.08])
-                let a = gate.consume(rms: rms, frames: 960, sampleRate: Self.rate)
-                let b = fresh.consume(rms: rms, frames: 960, sampleRate: Self.rate)
-                try require(a == b, "re-enabled gate differs from a fresh one: \(a) vs \(b)")
-            }
-            try require(gate.fireCount == fresh.fireCount, "fire counts differ")
-        }
-    }
-
-    @Test("apply resets banked quiet: after any apply, no gap until new speech starts (B23)")
-    func applyForgetsBankedQuiet() {
-        Property.check("SpeechGapGate apply", maxSize: 40) { random, size in
+    @Test("reset forgets banked quiet: after a reset, no gap until new speech starts (B23)")
+    func resetForgetsBankedQuiet() {
+        Property.check("SpeechGapGate reset", maxSize: 40) { random, size in
             let gate = SpeechGapGate(holdFrames: 36_000)
             func speak() {
                 for i in 0..<20 { _ = gate.consume(rms: i.isMultiple(of: 2) ? 0.08 : 0.035, frames: 4_800, sampleRate: Self.rate) }
             }
             speak()
-            // Bank part of a pause, then change the hold. The new hold is already exceeded by the banked quiet.
+            // Bank part of a pause, then start a new session.
             for _ in 0..<random.int(in: 1...20) { _ = gate.consume(rms: 0.0095, frames: 960, sampleRate: Self.rate) }
-            gate.apply(enabled: true, holdFrames: random.element(of: [1, 960, 4_800]))
+            gate.reset()
             var sawStart = false
             for _ in 0..<(size + 5) {
                 let r = gate.consume(rms: 0.0095, frames: 960, sampleRate: Self.rate)
-                try require(r.gap == nil && r.speechStarted == nil, "quiet after apply produced \(r)")
+                try require(r.gap == nil && r.speechStarted == nil, "quiet after reset produced \(r)")
             }
             // New speech arms again, so a later pause can fire.
             for i in 0..<20 {
                 let r = gate.consume(rms: i.isMultiple(of: 2) ? 0.08 : 0.035, frames: 4_800, sampleRate: Self.rate)
                 if r.speechStarted != nil { sawStart = true }
             }
-            try require(sawStart, "speech after apply did not arm")
+            try require(sawStart, "speech after reset did not arm")
         }
     }
 
@@ -175,7 +143,7 @@ import Testing
         }
     }
 
-    @Test("concurrent consume/apply never lose or double-count a gap: fireCount == gaps reported, and gaps really occur under contention (B23, threads)")
+    @Test("concurrent consume/fireCount reads never lose or double-count a gap: fireCount == gaps reported, and gaps really occur under contention (B23, threads)")
     func threadedConsumption() {
         let gate = SpeechGapGate(holdFrames: 4_800)
         let counter = NSLock()
@@ -183,8 +151,8 @@ import Testing
         let workers = 4
         DispatchQueue.concurrentPerform(iterations: workers + 1) { worker in
             if worker == workers {
-                // The "settings thread": re-applies the same settings while the others consume.
-                for _ in 0..<200 { gate.apply(enabled: true, holdFrames: 4_800); usleep(20) }
+                // A reader polling the count while the others consume.
+                for _ in 0..<200 { _ = gate.fireCount; usleep(20) }
                 return
             }
             var local = 0
@@ -207,12 +175,11 @@ import Testing
         DispatchQueue.concurrentPerform(iterations: 4) { worker in
             for i in 0..<3_000 {
                 if worker == 0, i.isMultiple(of: 7) { gate.reset() }
-                else if worker == 1, i.isMultiple(of: 11) { gate.apply(enabled: i.isMultiple(of: 22), holdFrames: 960 * (1 + i % 5)) }
                 else { _ = gate.consume(rms: i.isMultiple(of: 2) ? 0.08 : 0.01, frames: 960, sampleRate: Self.rate) }
                 _ = gate.fireCount
             }
         }
-        gate.apply(enabled: true, holdFrames: 4_800)
+        gate.reset()
         for i in 0..<20 { _ = gate.consume(rms: i.isMultiple(of: 2) ? 0.08 : 0.035, frames: 4_800, sampleRate: Self.rate) }
         var fired = false
         for _ in 0..<20 where gate.consume(rms: 0.0095, frames: 960, sampleRate: Self.rate).gap != nil { fired = true }

@@ -142,38 +142,6 @@ final class AppState {
     var modelError: String?
     var shortcutError: String?
 
-    /// Live previews must be invalidated immediately when timing changes.
-    var translationTiming: TranslationTiming {
-        get { preferences.translationTiming }
-        set {
-            guard newValue != preferences.translationTiming else { return }
-            preferences.translationTiming = newValue
-            CaptionSession.shared.translationTimingChanged()
-        }
-    }
-
-
-    /// Whether a pause in speech ends a sentence, and how long a pause has to
-    /// be. Telling the caption session is what makes a running capture pick
-    /// the change up.
-    var speechGapEnabled: Bool {
-        get { preferences.speechGapEnabled }
-        set {
-            guard newValue != preferences.speechGapEnabled else { return }
-            preferences.speechGapEnabled = newValue
-            CaptionSession.shared.speechGapChanged()
-        }
-    }
-    /// A Double for the slider; stored as whole milliseconds.
-    var speechGapHoldMs: Double {
-        get { Double(preferences.speechGapHoldMs) }
-        set {
-            guard Int(newValue) != preferences.speechGapHoldMs else { return }
-            preferences.speechGapHoldMs = Int(newValue)
-            CaptionSession.shared.speechGapChanged()
-        }
-    }
-
     var style: CaptionStyle {
         get { preferences.captionStyle }
         set { preferences.captionStyle = newValue }

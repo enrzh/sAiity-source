@@ -93,11 +93,9 @@ final class CaptionSession {
 
     /// The speech-gap setting changed; a running capture picks it up without
     /// waiting for the next session.
-    func speechGapChanged() { pipeline?.applySpeechGapSettings() }
 
     /// Live or end-of-sentence translation changed; live previews are
     /// invalidated immediately.
-    func translationTimingChanged() { pipeline?.translationTimingChanged() }
 
     /// Recording was switched on or off in Settings. Enabling it raises the
     /// one-time notice and, if a session is running, starts writing.

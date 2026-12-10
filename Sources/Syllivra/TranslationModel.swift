@@ -229,28 +229,6 @@ actor TranslationInferenceGate {
     }
 }
 
-/// When translation happens.
-///
-/// Whole sentences translates a finished thought once. Live coalesces interim
-/// words into revisable subtitle translations while speech continues. Saved
-/// transcripts always receive the authoritative translation at sentence close.
-enum TranslationTiming: String, CaseIterable, Sendable {
-    case sentence
-    case live
-
-    static var current: TranslationTiming {
-        get { Preferences.shared.translationTiming }
-        set { Preferences.shared.translationTiming = newValue }
-    }
-
-    var displayName: String {
-        switch self {
-        case .sentence: return String(localized: "Whole sentences")
-        case .live: return String(localized: "Realtime")
-        }
-    }
-}
-
 /// The one translation model: MADLAD-400-3B-MT on MLX, through the vendored
 /// MADLADKit. Its files, its size, its languages and how to build it.
 enum TranslationModel {

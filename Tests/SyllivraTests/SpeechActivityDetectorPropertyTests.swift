@@ -242,18 +242,18 @@ import Testing
         return nil
     }
 
-    /// Checked for all inputs in `SpeechGap.range`, with 10 ms buffers.
-    @Test("every hold in SpeechGap.range gives a distinct pause length: gap fires after hold rounded up to the buffer (I28)")
+    /// Checked for all inputs in `SpeechGapPropertyTests.holdSweep`, with 10 ms buffers.
+    @Test("every hold in SpeechGapPropertyTests.holdSweep gives a distinct pause length: gap fires after hold rounded up to the buffer (I28)")
     func everySelectableHoldIsDistinguishable() {
         var previous = 0
-        for hold in SpeechGap.range {
+        for hold in SpeechGapPropertyTests.holdSweep {
             let fired = Self.quietMsUntilGap(holdMs: hold)
             let expected = (hold + 9) / 10 * 10
             #expect(fired == expected, "hold \(hold) ms fired after \(String(describing: fired)) ms, expected \(expected)")
             #expect((fired ?? 0) >= previous, "gap latency not monotone at hold \(hold)")
             previous = fired ?? 0
         }
-        #expect(SpeechGap.range.lowerBound >= SpeechActivityDetector.Configuration().postRollMs,
+        #expect(SpeechGapPropertyTests.holdSweep.lowerBound >= SpeechActivityDetector.Configuration().postRollMs,
                 "range allows holds below the post-roll, which are indistinguishable")
     }
 

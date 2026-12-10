@@ -117,8 +117,6 @@ extension CaptionPipeline {
             if !suppressed {
                 overlay.show(text: sentence.displayText(volatile: text),
                              isFinal: false, sentenceID: displayLifecycle.sentenceID)
-                kickLiveTranslation(of: sentence.displayText(volatile: text),
-                                    sentenceID: displayLifecycle.sentenceID)
             }
             return
         }
@@ -142,11 +140,6 @@ extension CaptionPipeline {
         // from commitAtSpeechGap().
         if sentence.shouldClose {
             closeSentence()
-        } else if TranslationTiming.current == .live {
-            // The sentence is still open; in live mode, translate what exists
-            // of it so far. The close will produce the authoritative version.
-            kickLiveTranslation(of: sentence.lastFinalText,
-                                sentenceID: displayLifecycle.sentenceID)
         }
     }
 
@@ -164,10 +157,6 @@ extension CaptionPipeline {
         }
     }
 
-    func kickLiveTranslation(of text: String, sentenceID: Int) {
-        translation.kickLiveTranslation(of: text, sentenceID: sentenceID)
-    }
-
     /// Hand the assembled sentence on: language detection, translation, and the
     /// transcript all work on the whole thing rather than on a clause of it.
     @MainActor
@@ -176,10 +165,6 @@ extension CaptionPipeline {
         // Its original stays on screen until the next sentence starts rendering.
         displayLifecycle.closeSentence()
 
-        // A live partial queued behind the busy slot is now superseded: the
-        // close translates the full sentence anyway, so re-kicking the queued
-        // partial would translate the same words twice and race the result.
-        translation.invalidateLiveTranslation()
         // Sentence-final is the natural throttle: volatile revisions would
         // queue faster than VoiceOver speech or a braille display can render.
         if preferences.announceCaptions {

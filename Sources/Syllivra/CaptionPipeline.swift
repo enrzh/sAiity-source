@@ -206,12 +206,6 @@ final class CaptionPipeline {
         state.isActive ? stop() : start()
     }
 
-    /// The gap threshold decides where sentences break, so a change should
-    /// land on the session the user is watching rather than the next one.
-    func applySpeechGapSettings() {
-        resources.capture.applySpeechGapSettings()
-    }
-
     /// A new translation target from the menu bar or Settings. The caller
     /// swaps the translator afterwards.
     func setTranslationTarget(_ target: String?) {
@@ -222,14 +216,6 @@ final class CaptionPipeline {
         overlay.reservesTranslationRow =
             target != nil && preferences.captionStyle.showTranslation
         if target == nil { overlay.applyStyle(preferences.captionStyle) }
-    }
-
-    /// Live/at-sentence-end changed: drop what live mode had queued and
-    /// translate the open sentence under the new rule.
-    func translationTimingChanged() {
-        translation.invalidateLiveTranslation()
-        kickLiveTranslation(of: sentence.liveText,
-                            sentenceID: displayLifecycle.sentenceID)
     }
 
     /// The single place recording is turned on or off, wherever the request
@@ -274,7 +260,6 @@ final class CaptionPipeline {
     /// The backstop for a quit that never asked: closing the sentence is
     /// idempotent. The real flush is `flushOnQuit()`.
     func closeForTermination() {
-        translation.invalidateLiveTranslation()
         closeSentence()
     }
 
@@ -467,8 +452,6 @@ final class CaptionPipeline {
                 announce(String(localized: "Captions started"))
                 NSLog("Syllivra engine: started; preparing translator")
                 await translation.prepareTranslatorIfNeeded()
-                kickLiveTranslation(of: sentence.liveText,
-                                    sentenceID: displayLifecycle.sentenceID)
                 // Translator preparation may finish after the first caption.
                 // Never paint the listening placeholder over that caption.
                 if state == .running, !showedAnyCaption {
@@ -554,7 +537,6 @@ final class CaptionPipeline {
         translation.cancelSwap()
         await resources.stopCapture()
         if wasRunning { announce(String(localized: "Captions stopped")) }
-        await translation.stopLiveTranslation()
 
         // Cancel an in-flight start and WAIT for it. Cancellation alone is not
         // enough: the start Task may be suspended inside a model download, and
@@ -621,12 +603,6 @@ final class CaptionPipeline {
 extension CaptionPipeline: TranslationCoordinatorHost {
     var captionState: CaptionSessionState { state }
     var preparationSourceLanguage: String { detectedLanguage ?? fallbackSourceLanguage }
-    var liveDisplay: CaptionDisplayLifecycle { displayLifecycle }
-    var liveSentenceText: String { sentence.liveText }
     func translationStatus(_ text: String.LocalizationValue) { setStatus(text) }
     func translationStatus(localized text: String) { setStatus(localized: text) }
-    func showLiveTranslation(_ text: String, sentenceID: Int) {
-        overlay.showTranslation(text, forSentenceID: sentenceID)
-        shownTranslationID = sentenceID
-    }
 }

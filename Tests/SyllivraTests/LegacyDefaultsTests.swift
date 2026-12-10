@@ -11,7 +11,7 @@ import Testing
         defer { defaults.removePersistentDomain(forName: suite) }
         for key in LegacyDefaults.removedKeys { defaults.set("old", forKey: key) }
         let kept = ["assetLoadFailures",
-                    Preferences.Key.translationTiming, Preferences.Key.translateTo]
+                    Preferences.Key.saveTranscript, Preferences.Key.translateTo]
         for key in kept { defaults.set("live", forKey: key) }
 
         LegacyDefaults.removeIfNeeded(from: defaults)
@@ -38,10 +38,10 @@ import Testing
         let dead = ["asrEngine", "translationEngine", "nemotronChunkMs",
                     "captionsASRRTF.1120", "captionsASRRTF.2240", "captionsASROverloaded"]
         for key in dead { defaults.set("old", forKey: key) }
-        defaults.set("live", forKey: Preferences.Key.translationTiming)
+        defaults.set("live", forKey: Preferences.Key.saveTranscript)
         LegacyDefaults.removeIfNeeded(from: defaults)
         for key in dead { #expect(defaults.object(forKey: key) == nil, "\(key) survived") }
-        #expect(defaults.string(forKey: Preferences.Key.translationTiming) == "live")
+        #expect(defaults.string(forKey: Preferences.Key.saveTranscript) == "live")
         #expect(defaults.integer(forKey: LegacyDefaults.versionKey) == LegacyDefaults.version)
     }
 
@@ -65,7 +65,7 @@ import Testing
         "includeMicrophone",
         "dictationVocabulary", "dictationCorrections",
         "saiityRecentRuntimeFailures", "saiityRecentRuntimeTimings",
-        "captureAppBundleID",
+        "captureAppBundleID", "translationTiming", "speechGapEnabled", "speechGapHoldMs",
     ]
 
     @Test("an install that ran the version-3 cleanup drops the removed features' settings once")
@@ -95,7 +95,7 @@ import Testing
     @Test("the cleanup never names a key the app still stores")
     func neverRemovesLiveKeys() {
         let live: Set = ["AppleSymbolicHotKeys", Preferences.Key.announceCaptions, Preferences.Key.captionStyle,
-                         Preferences.Key.translationTiming, Preferences.Key.translateTo]
+                         Preferences.Key.saveTranscript, Preferences.Key.translateTo]
         #expect(live.isDisjoint(with: LegacyDefaults.removedKeys))
         #expect(Set(LegacyDefaults.removedKeys).count == LegacyDefaults.removedKeys.count)
     }

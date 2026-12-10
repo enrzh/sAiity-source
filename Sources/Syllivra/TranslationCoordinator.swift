@@ -8,19 +8,14 @@ protocol TranslationCoordinatorHost: AnyObject {
     /// The source language a translator is prepared against when the caller
     /// names none: the detected language, else the recogniser's locale.
     var preparationSourceLanguage: String { get }
-    /// The sentence on screen, which live translation must still match.
-    var liveDisplay: CaptionDisplayLifecycle { get }
-    /// The open sentence including its volatile tail.
-    var liveSentenceText: String { get }
     func translationStatus(_ text: String.LocalizationValue)
     func translationStatus(localized text: String)
-    func showLiveTranslation(_ text: String, sentenceID: Int)
 }
 
 /// Owns the caption translator for the app's lifetime: its target,
 /// loading and swapping it, shedding it under memory pressure or when idle,
-/// writing it off after repeated failures, and translating caption sentences
-/// — closed ones for the transcript and the open one live.
+/// writing it off after repeated failures, and translating closed caption
+/// sentences for the bubble and the transcript.
 @MainActor
 final class TranslationCoordinator {
     weak var host: (any TranslationCoordinatorHost)?
@@ -44,7 +39,6 @@ final class TranslationCoordinator {
     /// recovery in `.normal` only undoes what pressure did — it must not switch
     /// translation on for someone who never asked for it.
     private var translationSuspendedByMemory = false
-    private var previewMemoryPressure = false
 
     /// Bumped by `startSession()`, so a result from the previous caption
     /// session cannot patch this one.
@@ -76,36 +70,6 @@ final class TranslationCoordinator {
     private static let maxPendingTranslations = 4
     private var pendingTranslations = 0
 
-    /// Live-mode translation of the still-open sentence: single-flight with
-    /// latest-wins, because neither translator can be cancelled mid-decode —
-    /// queueing every clause would fall permanently behind, and what matters is
-    /// only ever the newest text.
-    private var liveTranslationBusy: Bool { liveTranslation.isBusy }
-    private lazy var liveTranslation = CaptionLiveTranslation(
-        resourceLimited: { [weak self] in
-            CaptionLiveTranslation.systemResourceLimited || self?.previewMemoryPressure == true
-        },
-        isCurrent: { [weak self] request in self?.isCurrentLiveTranslation(request) == true },
-        translate: { [weak self] request in
-            guard let self, self.isCurrentLiveTranslation(request),
-                  let engine = self.runtime.active else { return nil }
-            self.runtime.beginUse()
-            defer { self.runtime.endUse() }
-            switch await self.runCaptionTranslation(request.text, fallbackSource: request.source,
-                                                   target: request.target, engine: engine) {
-            case .translated(let value): return value
-            case .empty, .cancelled: return nil
-            case .failed:
-                if self.runtime.generation == request.translatorGeneration {
-                    self.retireFailedTranslator(reason: "live inference failed")
-                }
-                return nil
-            }
-        },
-        display: { [weak self] text, request in
-            self?.host?.showLiveTranslation(text, sentenceID: request.sentenceID)
-        })
-
     private var captionState: CaptionSessionState { host?.captionState ?? .idle }
 
     // MARK: - Session
@@ -121,7 +85,6 @@ final class TranslationCoordinator {
         sentenceTargets.removeAll()
         captionTranslationCache.removeAll(keepingCapacity: true)
         pendingTranslations = 0
-        liveTranslation.invalidate()
         sessionGeneration += 1
     }
 
@@ -146,9 +109,6 @@ final class TranslationCoordinator {
         for translation in translations { _ = await translation.value }
     }
 
-    func invalidateLiveTranslation() { liveTranslation.invalidate() }
-    func stopLiveTranslation() async { await liveTranslation.stop() }
-
     // MARK: - Translator lifecycle
 
     /// Serialises translator replacement, and lets a superseded swap bow out.
@@ -165,7 +125,6 @@ final class TranslationCoordinator {
     /// is constructed, so the peak is one model rather than two.
     func swapTranslator() {
         guard !CaptionSession.shared.isRemovingModels else { return }
-        liveTranslation.invalidate()
         sentenceTasks.values.forEach { $0.cancel() }
         sentenceTasks.removeAll()
         sentenceTargets.removeAll()
@@ -176,10 +135,6 @@ final class TranslationCoordinator {
             defer {
                 if let self, self.runtime.generation == generation {
                     self.runtime.swap = nil
-                    if let host = self.host {
-                        self.kickLiveTranslation(of: host.liveSentenceText,
-                                                 sentenceID: host.liveDisplay.sentenceID)
-                    }
                 }
             }
             await previous?.value
@@ -210,7 +165,6 @@ final class TranslationCoordinator {
     /// The system is short of memory. Give some back before it starts killing
     /// processes — quite possibly this one, mid-session.
     func handleMemoryPressure(_ level: MemoryPolicy.Pressure) {
-        previewMemoryPressure = level != .normal
         // Cached transcript text is the cheapest thing in the process to give
         // back — it is re-readable from disk, unlike a loaded model. It costs
         // a slower next search and nothing else, so it goes first and on any
@@ -442,7 +396,6 @@ final class TranslationCoordinator {
         guard runtime.ready,
               captionState == .idle,
               runtime.swap == nil,
-              !liveTranslationBusy,
               pendingTranslations == 0,
               runtime.users == 0 else { return }
         // The translator holds about 2 GB. A restart within half a minute stays
@@ -454,7 +407,6 @@ final class TranslationCoordinator {
                 return self.runtime.ready
                     && self.captionState == .idle
                     && self.runtime.swap == nil
-                    && !self.liveTranslationBusy
                     && self.pendingTranslations == 0
                     && self.runtime.users == 0
             },
@@ -466,58 +418,7 @@ final class TranslationCoordinator {
 
     // MARK: - Caption translation
 
-    /// Live-mode translation of the still-open sentence: display only, never
-    /// the transcript. Single-flight with latest-wins — neither translator can
-    /// be cancelled mid-decode, so queueing every clause would fall permanently
-    /// behind, and only the newest text is ever worth translating. A request
-    /// arriving while one runs replaces whatever was waiting, and the newest
-    /// waiter runs when the current one finishes.
-    func kickLiveTranslation(of text: String, sentenceID: Int) {
-        guard let display = host?.liveDisplay else { return }
-        // `!sentenceClosed`: once the sentence closes, the authoritative
-        // translation from emitSentence owns the row. The display ID does not
-        // bump until the NEXT sentence renders, so the ID check alone
-        // leaves a window where a stale partial still passes.
-        guard TranslationTiming.current == .live, captionState == .running,
-              text.contains(where: { $0.isLetter || $0.isNumber }),
-              sentenceID == display.sentenceID,
-              !display.sentenceClosed,
-              !display.isCleared(sentenceID),
-              translateTo != nil, runtime.ready, runtime.swap == nil,
-              pendingTranslations == 0,
-              preferences.captionStyle.showTranslation, !preferences.captionStyle.hidden else { return }
-        // The close path skips lines already in the target language; making
-        // the same call about the same text here keeps live mode from filling
-        // the row with a model's paraphrase of a line the close path then
-        // deliberately refuses to translate — which would stand for two
-        // sentences with nothing to correct it.
-        if alreadyInTargetLanguage(text) { return }
-        let source = Self.captionSourceLanguage(for: text)
-        guard let target = translateTo, runtime.active != nil else { return }
-        let request = CaptionLiveTranslation.Request(text: text,
-                                             sentenceID: sentenceID,
-                                             sessionGeneration: sessionGeneration,
-                                             translatorGeneration: runtime.generation,
-                                             source: source,
-                                             target: target)
-        liveTranslation.submit(request)
-    }
-
-    private func isCurrentLiveTranslation(_ request: CaptionLiveTranslation.Request) -> Bool {
-        guard let display = host?.liveDisplay else { return false }
-        return TranslationTiming.current == .live && captionState == .running
-            && request.sessionGeneration == sessionGeneration
-            && request.translatorGeneration == runtime.generation
-            && runtime.active != nil && request.target == translateTo
-            && runtime.swap == nil && pendingTranslations == 0
-            && request.sentenceID == display.sentenceID
-            && !display.sentenceClosed && !display.isCleared(request.sentenceID)
-            && preferences.captionStyle.showTranslation && !preferences.captionStyle.hidden
-    }
-
-    /// True when the line already reads as the target language. Shared by the
-    /// close path and live mode so both make the same call about the same
-    /// text. Under 12 characters detection is noise ("Ja." reads as Finnish),
+    /// True when the line already reads as the target language. Under 12 characters detection is noise ("Ja." reads as Finnish),
     /// so short lines never skip.
     private func alreadyInTargetLanguage(_ text: String) -> Bool {
         guard text.count >= 12, let target = translateTo else { return false }

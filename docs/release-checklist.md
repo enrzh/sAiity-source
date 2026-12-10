@@ -95,10 +95,9 @@ hardware, installed models and each outcome.
 | Permission denial/recovery | Setup trial explains Screen & System Audio Recording failure; returning from System Settings and retrying succeeds |
 | Captions | Start and stop from the menu, the shortcut and Settings; the bubble shows interim and final text from a video with speech |
 | Speech model upgrade | An existing 1120 ms install (`encoder.mlmodelc` + marker) starts captions with no download, also with `encoder_v2.mlmodelc` beside it, which is listed under Old model files. An install with only the old 2240 ms model shows a Download control; after it, captions start, and the 2240 ms folder appears under Old model files |
-| Translation | With MADLAD installed, whole-sentence and Realtime translation show below the original; stale previews never overwrite final translations; saved transcripts keep the final translation |
+| Translation | With MADLAD installed, each finished sentence's translation shows below the original and lands in the saved transcript |
 | Caption clear/restart | Clear the bubble during continuous speech and during a pause; new speech appears without restarting captioning |
 | Caption history | Scroll up while speech continues and translations arrive; the visible row stays in place; Jump to latest and manually reaching the bottom resume following; check the 50-row history limit and clearing |
-| Realtime power/load | On a laptop, enable/disable Low Power Mode during a session; repeat under sustained load; interim translations update less frequently, original captions continue, final translations complete |
 | Transcripts and export | Save, search, rename, delete and retention; SRT, WebVTT, Markdown and text export open in a player or editor with the expected text and translation |
 | Command line | `Syllivra --version` prints the build; `--selftest` passes; any other option prints the usage line and exits 2 |
 | Models page | Delete one model, Remove All, Interrupted downloads and Old model files behave as labelled and update the sizes shown |
