@@ -174,14 +174,6 @@ struct TypeRole: Equatable, Sendable {
         let f = nsFont
         return max(0, lineHeight - (f.ascender - f.descender + f.leading))
     }
-
-    /// AppKit attributes: font, tracking, colour and the line height.
-    func attributes(color: NSColor) -> [NSAttributedString.Key: Any] {
-        let paragraph = NSMutableParagraphStyle()
-        paragraph.minimumLineHeight = lineHeight
-        paragraph.maximumLineHeight = lineHeight
-        return [.font: nsFont, .kern: tracking, .foregroundColor: color, .paragraphStyle: paragraph]
-    }
 }
 
 extension View {

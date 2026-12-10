@@ -36,8 +36,6 @@ struct ControlBehavior {
     /// Pointer drags, as the fraction of the width under the pointer, with
     /// `done` on release (sliders).
     var drag: ((_ fraction: CGFloat, _ done: Bool) -> Void)?
-    /// Any other key; return true when handled (type-to-select).
-    var key: ((NSEvent) -> Bool)?
 }
 
 extension View {
@@ -109,7 +107,6 @@ final class ControlSurfaceView: NSView {
 
     override func keyDown(with event: NSEvent) {
         guard behavior.enabled else { return super.keyDown(with: event) }
-        if let key = behavior.key, key(event) { return }
         switch event.keyCode {
         case 49, 36, 76: // Space, Return, keypad Enter
             if canActivate {

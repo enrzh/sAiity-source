@@ -15,7 +15,6 @@ enum KitSpace {
     static let xl: CGFloat = 24
     static let xxl: CGFloat = 32
     static let xxxl: CGFloat = 48
-    static let scale: [CGFloat] = [xxs, xs, s, m, l, xl, xxl, xxxl]
 }
 
 /// Corner radii. Inner shapes follow `inner = outer − inset`.
@@ -26,9 +25,6 @@ enum KitRadius {
     static let lg: CGFloat = 8    // card, content panel
     static let xl: CGFloat = 10   // modal, picker
     static let capsule: CGFloat = 14
-
-    /// The radius of a shape `inset` points inside one of radius `outer`.
-    static func concentric(_ outer: CGFloat, inset: CGFloat) -> CGFloat { max(0, outer - inset) }
 }
 
 /// Window and settings layout.
