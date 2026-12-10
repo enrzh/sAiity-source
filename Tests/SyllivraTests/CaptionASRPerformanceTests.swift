@@ -1014,3 +1014,48 @@ extension CaptionASRPerformanceTests {
         }
     }
 }
+
+extension CaptionASRPerformanceTests {
+    /// Opt in with SYLLIVRA_SPEAKER_SOAK_MINUTES and SYLLIVRA_SPEAKER_BENCHMARK_DIR:
+    /// loops the first scenario through the real worker and attribution for
+    /// that much audio, as fast as it runs, and prints the footprint as it goes.
+    @Test("Installed speaker separation memory over a long session",
+          .enabled(if: ProcessInfo.processInfo.environment["SYLLIVRA_SPEAKER_SOAK_MINUTES"] != nil))
+    func installedSpeakerSoak() async throws {
+        let env = ProcessInfo.processInfo.environment
+        let minutes = try #require(env["SYLLIVRA_SPEAKER_SOAK_MINUTES"].flatMap(Int.init))
+        let root = URL(fileURLWithPath: try #require(env["SYLLIVRA_SPEAKER_BENCHMARK_DIR"]))
+        let manifest = try JSONDecoder().decode(SpeakerScenarios.self, from: Data(contentsOf: root.appendingPathComponent("speakers.json")))
+        let (samples, _) = try Self.mix(manifest.scenarios[0], in: root)
+        let inbox = CaptionSpeakerInbox()
+        let tracker = CaptionSpeakerTracker(engine: try CaptionSpeakerTracker.installedEngine(),
+                                            onFrames: { _ = inbox.put($0) }, onFailure: { print("SYLLIVRA_SPEAKER_SOAK failure \($0)") })
+        var attribution = CaptionSpeakerAttribution()
+        _ = attribution.engineStarted(at: 0)
+        var fed = 0, line = 0, decided = 0
+        let total = minutes * 60 * 16_000
+        let started = ContinuousClock.now
+        while fed < total {
+            for offset in stride(from: 0, to: samples.count, by: 3_200) where fed < total {
+                let batch = Array(samples[offset..<min(samples.count, offset + 3_200)])
+                tracker.feed(batch)
+                fed += batch.count
+                // Do not outrun the worker: its backlog is bounded on purpose.
+                while tracker.pendingSamples > 16_000 { try await Task.sleep(for: .milliseconds(2)) }
+                decided += attribution.append(inbox.take()).count
+                let seconds = Double(fed) / 16_000
+                if fed % (16_000 * 3) < 3_200 {
+                    decided += attribution.lineClosed(line, start: seconds - 3, end: seconds).count
+                    line += 1
+                }
+                if fed % (16_000 * 300) < 3_200 {
+                    print("SYLLIVRA_SPEAKER_SOAK audioMinutes=\(Int(seconds / 60)) footprintMB=\(MemoryPolicy.physicalFootprint() / 1_000_000) frames=\(attribution.timeline.frames.count) waiting=\(attribution.waitingLines) lines=\(line) decided=\(decided) speakers=\(attribution.speakerCount) wall=\(Self.durationSeconds(started.duration(to: .now)))")
+                }
+            }
+        }
+        await tracker.stop()
+        decided += attribution.append(inbox.take()).count + attribution.engineFinished().count
+        #expect(decided == line)
+        #expect(attribution.timeline.frames.count <= 1_201)
+    }
+}

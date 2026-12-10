@@ -239,10 +239,23 @@ improvement to Nemotron and not a general subsecond promise.
   canned text, Apple M4 / 16 GB / macOS 27.0.1) measured p95 below 1 ms for every
   case. It involved no audio, recognition or translation and says nothing about
   speech accuracy.
-- Speaker labels (2 October 2026, since removed): the implementation used
-  FluidAudio's LS-EEND DIHARD III model with a bounded CPU queue. No diarization accuracy or latency
-  claim was ever established; real speaker weights and multi-person audio were
-  not installed when the notes were written.
+- Speaker labels (10 December 2026, Mac mini M4, macOS 27.2; LS-EEND DIHARD III
+  100 ms, about 45 MB, CPU). Caption benchmark on `W/fixtures`, 2 × 3 runs per
+  fixture, OFF and ON interleaved (`SYLLIVRA_CAPTION_BENCHMARK_SPEAKERS`): first
+  words median 1.083 s both; mean RTF 0.0299 OFF vs 0.0294 ON (spread
+  0.013–0.072 either way, run order dominates); identical caption text; no
+  dropped audio. The diarizer attaches 0.2 s into the stream and trails the
+  audio by 1.1–1.2 s. Quality (`SYLLIVRA_SPEAKER_BENCHMARK_DIR`, synthetic `say`
+  dialogue, each recogniser line scored by text against its reference turn,
+  recognition lag 1.0 s): two distinct English voices 14/14 lines right; three
+  voices 10/11; rapid turns (0.25 s gaps) 12/12; one voice stays Speaker 1
+  12/12; overlap 7/9 right plus 2 flagged as overlap, 20 of 24 overlap frames
+  detected. Two similar male US voices and a German pair were merged into one
+  speaker (6/12 and 5/7 correct): such lines all read Speaker 1, never
+  flicker. Frame accuracy 0.88–0.90 where voices differ, 0.47–0.48 where they
+  merge. A 60-minute soak through the real worker kept two minutes of frames
+  and a flat 21–23 MB footprint. Live system audio and real (non-synthetic)
+  multi-person speech were not measured.
 - The 12-cohort natural-speech language evidence contract (9 October 2026) was
   part of the removed quality gate. The natural-speech cohorts stayed
   **UNVERIFIED**.
