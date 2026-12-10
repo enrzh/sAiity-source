@@ -237,11 +237,10 @@ extension CaptionPipeline {
                                     tr: nil, trLoc: nil,
                                     words: chunk.words.isEmpty ? nil : chunk.words,
                                     turn: turn ? true : nil))
-        captionSentenceIDs[idx] = sentenceID
 
         // Persist original speech in order, behind every line claimed before
         // it. Synchronous: the recorder freezes everything the write needs now.
-        recorder.record(chunk, index: idx, locale: srcCode, turn: turn,
+        recorder.record(chunk, locale: srcCode, turn: turn,
                         translation: translationTask, target: target)
     }
 }

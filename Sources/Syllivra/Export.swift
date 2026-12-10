@@ -54,10 +54,10 @@ enum Export {
     }
 
     /// SRT wants `HH:MM:SS,mmm` — comma, not period, and always three decimals.
-    private static func timestamp(_ ms: Int, separator: String) -> String {
+    private static func timestamp(_ ms: Int) -> String {
         let total = ms / 1000
         return String(format: "%02d:%02d:%02d", total / 3600, (total % 3600) / 60, total % 60)
-            + separator + String(format: "%03d", ms % 1000)
+            + "," + String(format: "%03d", ms % 1000)
     }
 
     // MARK: - Readability
@@ -444,8 +444,8 @@ enum Export {
         var out = ""
         // Renumbered from 1; Segment.i is never reused.
         for (offset, block) in blocks(segments).enumerated() {
-            out += "\(offset + 1)\n\(timestamp(block.start, separator: ",")) --> "
-                + "\(timestamp(block.end, separator: ","))\n\(block.body)\n\n"
+            out += "\(offset + 1)\n\(timestamp(block.start)) --> "
+                + "\(timestamp(block.end))\n\(block.body)\n\n"
         }
         return out
     }

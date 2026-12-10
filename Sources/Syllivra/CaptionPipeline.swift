@@ -109,7 +109,6 @@ final class CaptionPipeline {
         if state == .idle { start() }
     }
 
-    var captionSentenceIDs: [Int: Int] = [:]
     /// The session's lines and their opt-in on-disk copy.
     let recorder = TranscriptRecorder()
 
@@ -337,7 +336,6 @@ final class CaptionPipeline {
         overlay.reservesTranslationRow =
             translation.translateTo != nil && preferences.captionStyle.showTranslation
         recorder.startSession()
-        captionSentenceIDs.removeAll()
         shownTranslationID = nil
         displayLifecycle = CaptionDisplayLifecycle()
         // A recap flash from the previous session has nothing to restore into

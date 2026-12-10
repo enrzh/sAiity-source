@@ -80,7 +80,7 @@ final class TranscriptRecorder {
     /// Persist original speech in order without waiting for native translation.
     /// A separate append-only patch carries the translation by session/row.
     /// Everything that decides the write is frozen here, synchronously.
-    func record(_ chunk: TranscriptChunk, index idx: Int, locale recordingLocale: String,
+    func record(_ chunk: TranscriptChunk, locale recordingLocale: String,
                 turn: Bool, translation: Task<String?, Never>?, target: String?) {
         pendingWrites += 1
         let recordSource = recordingSince != nil

@@ -185,7 +185,6 @@ final class StreamingASRBackend: TranscriptionBackend, @unchecked Sendable {
     private var overflowing = false
     private let onPerformance: (@Sendable (Double, Double) -> Void)?
     private let onMetrics: (@Sendable (StreamingASRMetrics) -> Void)?
-    private let onBackpressure: (@Sendable (Double) -> Void)?
 
     /// How much un-processed audio may pile up before the oldest is dropped.
     ///
@@ -281,14 +280,12 @@ final class StreamingASRBackend: TranscriptionBackend, @unchecked Sendable {
     init(name: String,
          engine: any FluidStreamingEngine,
          onPerformance: (@Sendable (Double, Double) -> Void)? = nil,
-         onMetrics: (@Sendable (StreamingASRMetrics) -> Void)? = nil,
-         onBackpressure: (@Sendable (Double) -> Void)? = nil) {
+         onMetrics: (@Sendable (StreamingASRMetrics) -> Void)? = nil) {
         self.name = name
         self.engine = engine
         self.maxPendingSamples = Int(engine.sampleRate * Self.maxPendingSeconds)
         self.onPerformance = onPerformance
         self.onMetrics = onMetrics
-        self.onBackpressure = onBackpressure
     }
 
     var inputFormat: AVAudioFormat? {
@@ -471,7 +468,6 @@ final class StreamingASRBackend: TranscriptionBackend, @unchecked Sendable {
         guard n > 0 else { return }
         let src = UnsafeBufferPointer(start: ch[0], count: n)
         let cap = maxPendingSamples
-        var backpressureSeconds: Double?
         pendingLock.withLock {
             guard acceptingAudio else { return }
             pending.append(src)
@@ -489,11 +485,9 @@ final class StreamingASRBackend: TranscriptionBackend, @unchecked Sendable {
             if !overflowing {
                 overflowing = true
                 overloadEvents += 1
-                backpressureSeconds = Double(pending.count) / engine.sampleRate
                 NSLog("Syllivra asr: \(name) backlog over \(Int(Self.maxPendingSeconds))s — dropping oldest audio")
             }
         }
-        if let backpressureSeconds { onBackpressure?(backpressureSeconds) }
         let wake = pumpLock.withLock { wakeContinuation }
         wake?.yield(())
     }
