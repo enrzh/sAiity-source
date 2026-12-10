@@ -194,6 +194,51 @@ struct CaptionASRPerformanceTests {
         }
     }
 
+    /// The diarizer beside one benchmark run, wired as the app wires it.
+    final class SpeakerRun: @unchecked Sendable {
+        let sink = CaptionSpeakerSink()
+        private let lock = NSLock()
+        private var tracker: CaptionSpeakerTracker?
+        private var loading: Task<Void, Never>?
+        private var frames = 0
+        private var slots: Set<Int> = []
+        private var failures = 0
+        private(set) var offset: Double?
+        private var through = 0.0
+
+        init() { sink.reset() }
+
+        func start() {
+            loading = Task.detached(priority: .utility) { [self] in
+                do {
+                    let engine = try CaptionSpeakerTracker.installedEngine()
+                    let tracker = sink.attach { offset in
+                        CaptionSpeakerTracker(engine: engine, offset: offset, onFrames: { [self] new in
+                            lock.withLock {
+                                frames += new.count
+                                for frame in new where frame.speakers.count == 1 { slots.insert(frame.speakers[0]) }
+                                through = new.last?.end ?? through
+                            }
+                        }, onFailure: { [self] _ in lock.withLock { failures += 1 } })
+                    }
+                    lock.withLock { self.tracker = tracker; self.offset = tracker.offset }
+                } catch { lock.withLock { failures += 1 } }
+            }
+        }
+
+        var confirmedThrough: Double { lock.withLock { through } }
+
+        func stop() async {
+            await loading?.value
+            sink.detach()
+            await lock.withLock { tracker }?.stop()
+        }
+
+        func summary() -> (offset: Double?, frames: Int, voices: Int, failures: Int) {
+            lock.withLock { (offset, frames, slots.count, failures) }
+        }
+    }
+
     private final class MetricsBox: @unchecked Sendable {
         private let lock = NSLock()
         private var value: StreamingASRMetrics?
@@ -313,14 +358,17 @@ struct CaptionASRPerformanceTests {
     }
 
     private static func stream(_ samples: [Float],
-                               to backend: StreamingASRBackend) async throws {
+                               to backend: StreamingASRBackend,
+                               alongside speakers: CaptionSpeakerSink? = nil) async throws {
         let chunkSamples = 3_200 // 200 ms of the 16 kHz capture format.
         let paced = ProcessInfo.processInfo.environment["SYLLIVRA_CAPTION_BENCHMARK_REALTIME"] != "0"
         var offset = 0
         while offset < samples.count {
             try Task.checkCancellation()
             let end = min(offset + chunkSamples, samples.count)
-            backend.feed(audioBuffer(samples[offset..<end]))
+            let buffer = audioBuffer(samples[offset..<end])
+            backend.feed(buffer)
+            speakers?.feed(buffer)
             offset = end
             if paced, offset < samples.count {
                 try await Task.sleep(nanoseconds: 200_000_000)
@@ -338,15 +386,25 @@ struct CaptionASRPerformanceTests {
         let observation = Observation(started: started, translator: translator, target: target)
         metrics.reset()
         try await backend.start { observation.append($0) }
+        // Speaker separation as the app runs it: loaded beside the running
+        // recogniser, attached at the audio clock's current point.
+        let speakers = try Self.benchmarkConfiguration(profile: "captions")["speakers"] as? String == "on"
+            ? SpeakerRun() : nil
+        speakers?.start()
         do {
-            try await stream(fixture.samples, to: backend)
+            try await stream(fixture.samples, to: backend, alongside: speakers?.sink)
         } catch {
             await backend.stop()
+            await speakers?.stop()
             throw error
         }
+        let speakerLag = speakers.map { Double(fixture.samples.count) / 16_000 - $0.confirmedThrough }
         let stopStarted = ContinuousClock.now
         await backend.stop()
         let finalizationSeconds = durationSeconds(stopStarted.duration(to: .now))
+        let speakerStopStarted = ContinuousClock.now
+        await speakers?.stop()
+        let speakerStopSeconds = durationSeconds(speakerStopStarted.duration(to: .now))
         let translationDrainStarted = ContinuousClock.now
 
         let snapshot = observation.snapshot()
@@ -379,6 +437,15 @@ struct CaptionASRPerformanceTests {
             let languages = CaptionLanguageSpanDetector.analyze(output, fallbackLanguage: language).map { $0.language ?? "und" }
             fields.merge(try Self.translationFields(reference: fixture.expectedTranslations?[target],
                 output: output, target: target, languages: languages), uniquingKeysWith: { _, new in new })
+        }
+        if let speakers {
+            let summary = speakers.summary()
+            fields["speakerAttachOffsetSeconds"] = summary.offset ?? NSNull()
+            fields["speakerFrames"] = summary.frames
+            fields["speakerVoices"] = summary.voices
+            fields["speakerFailures"] = summary.failures
+            fields["speakerLagAtStreamEndSeconds"] = speakerLag ?? NSNull()
+            fields["speakerStopSeconds"] = speakerStopSeconds
         }
         if translationMetrics["translationFailures"] as? Int != 0 {
             throw BenchmarkError("\(fixture.name): native translation failed")
@@ -521,6 +588,11 @@ struct CaptionASRPerformanceTests {
               (1...10).contains(runs), ["0", "1"].contains(env[prefix + "REALTIME"] ?? "1") else {
             throw BenchmarkError("Unsupported benchmark tier, runs or realtime setting")
         }
+        let speakers = env[prefix + "SPEAKERS"] ?? "off"
+        guard ["off", "on"].contains(speakers) else { throw BenchmarkError("Unsupported speaker setting") }
+        if speakers == "on", !CaptionSpeakerTracker.isInstalled {
+            throw BenchmarkError("Install Speaker identification first; downloads disabled")
+        }
         let translation = env[prefix + "TRANSLATION"] ?? "off"
         let target = translation == "off" ? nil : env[prefix + "TARGET"] ?? "de"
         guard ["off", "madlad"].contains(translation),
@@ -530,7 +602,7 @@ struct CaptionASRPerformanceTests {
         return ["profile": profile, "language": "auto", "chunkMs": chunk, "runs": runs,
                 "realtime": (env[prefix + "REALTIME"] != "0") as Any,
                 "preview": NSNull(), "cleanup": "off", "cleanupModel": NSNull(),
-                "translation": translation, "target": target as Any? ?? NSNull()]
+                "translation": translation, "target": target as Any? ?? NSNull(), "speakers": speakers]
     }
 
     static func outputHash(_ text: String) -> String {
@@ -712,6 +784,233 @@ struct CaptionASRPerformanceTests {
         }
         #expect(throws: BenchmarkError.self) {
             try Self.benchmarkConfiguration(profile: "pipeline", environment: [:])
+        }
+    }
+}
+
+// MARK: - Speaker separation quality
+
+/// Opt in with SYLLIVRA_SPEAKER_BENCHMARK_DIR=/absolute/dir holding
+/// `speakers.json`: scenarios of reference turns (audio, speaker, text, gap
+/// before, optional overlap with the previous turn). Each scenario is mixed
+/// into one stream and measured twice: the diarizer's frames against the
+/// reference timeline, and the label every caption line actually gets
+/// through the recogniser and `CaptionSpeakerAttribution`, as the bubble
+/// would show it. Measures; asserts only the stability rules.
+extension CaptionASRPerformanceTests {
+    struct SpeakerScenarios: Decodable {
+        struct Turn: Decodable {
+            let audio: String
+            let speaker: String
+            let text: String
+            let gap: Double
+            let overlap: Double?
+        }
+        struct Scenario: Decodable {
+            let name: String
+            let turns: [Turn]
+        }
+        let scenarios: [Scenario]
+    }
+
+    private struct ReferenceTurn {
+        let start: Double
+        let end: Double
+        let speaker: String
+        let text: String
+    }
+
+    private static func load(_ url: URL) throws -> [Float] {
+        let file = try AVAudioFile(forReading: url)
+        guard file.fileFormat.sampleRate == 16_000, file.fileFormat.channelCount == 1,
+              let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length)) else {
+            throw BenchmarkError("\(url.lastPathComponent): expected 16 kHz mono")
+        }
+        try file.read(into: buffer)
+        return Array(UnsafeBufferPointer(start: buffer.floatChannelData![0], count: Int(buffer.frameLength)))
+    }
+
+    private static func mix(_ scenario: SpeakerScenarios.Scenario, in directory: URL) throws -> ([Float], [ReferenceTurn]) {
+        var samples: [Float] = []
+        var turns: [ReferenceTurn] = []
+        var end = 0
+        for turn in scenario.turns {
+            let url = turn.audio.hasPrefix("/") ? URL(fileURLWithPath: turn.audio) : directory.appendingPathComponent(turn.audio)
+            let audio = try load(url)
+            let start = max(0, end + Int(turn.gap * 16_000) - Int((turn.overlap ?? 0) * 16_000))
+            if samples.count < start + audio.count { samples += Array(repeating: 0, count: start + audio.count - samples.count) }
+            for (i, value) in audio.enumerated() { samples[start + i] += value }
+            turns.append(.init(start: Double(start) / 16_000, end: Double(start + audio.count) / 16_000,
+                               speaker: turn.speaker, text: turn.text))
+            end = max(end, start + audio.count)
+        }
+        samples += Array(repeating: 0, count: 16_000)
+        return (samples, turns)
+    }
+
+    private static func words(_ text: String) -> [String] {
+        text.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init)
+    }
+
+    /// The reference turn that shares the most words with `text`.
+    private static func referenceSpeaker(for text: String, in turns: [ReferenceTurn]) -> String? {
+        let line = Set(words(text))
+        let best = turns.map { turn in (turn.speaker, Set(words(turn.text)).intersection(line).count) }
+            .max { $0.1 < $1.1 }
+        guard let best, best.1 > 0, best.0 != "?" else { return nil }
+        return best.0
+    }
+
+    /// Accuracy under the best one-to-one mapping of predicted to reference
+    /// labels (greedy on co-occurrence).
+    private static func mappedAgreement<P: Hashable>(_ pairs: [(P, String)]) -> (agree: Int, mapping: [P: String]) {
+        var counts: [P: [String: Int]] = [:]
+        for (p, r) in pairs { counts[p, default: [:]][r, default: 0] += 1 }
+        var cells = counts.flatMap { p, row in row.map { (p, $0.key, $0.value) } }.sorted { $0.2 > $1.2 }
+        var mapping: [P: String] = [:]
+        var used: Set<String> = []
+        var agree = 0
+        while let cell = cells.first {
+            cells.removeFirst()
+            guard mapping[cell.0] == nil, !used.contains(cell.1) else { continue }
+            mapping[cell.0] = cell.1
+            used.insert(cell.1)
+            agree += cell.2
+        }
+        return (agree, mapping)
+    }
+
+    @Test("Installed speaker separation quality on mixed multi-voice dialogue",
+          .enabled(if: !(ProcessInfo.processInfo.environment["SYLLIVRA_SPEAKER_BENCHMARK_DIR"] ?? "").isEmpty))
+    func installedSpeakerQuality() async throws {
+        let root = URL(fileURLWithPath: try #require(ProcessInfo.processInfo.environment["SYLLIVRA_SPEAKER_BENCHMARK_DIR"]))
+        try #require(CaptionSpeakerTracker.isInstalled, "Install Speaker identification first; downloads disabled")
+        let directory = SpeechModel.directory()
+        let manifest = try JSONDecoder().decode(SpeakerScenarios.self,
+                                                from: Data(contentsOf: root.appendingPathComponent("speakers.json")))
+        let only = ProcessInfo.processInfo.environment["SYLLIVRA_SPEAKER_BENCHMARK_ONLY"]
+        let backend = StreamingASRBackend(name: "speaker quality", engine: InstalledNemotron(directory: directory))
+        try await backend.prepare { _ in }
+        defer { Task { await backend.release() } }
+        for scenario in manifest.scenarios where only == nil || only == scenario.name {
+            let (samples, turns) = try Self.mix(scenario, in: root)
+
+            // 1. Frames: the diarizer alone, as fast as it goes.
+            let engine = try CaptionSpeakerTracker.installedEngine()
+            var timeline: [CaptionSpeakerTimeline.Frame] = []
+            let diarizeStarted = ContinuousClock.now
+            for offset in stride(from: 0, to: samples.count, by: CaptionSpeakerTracker.batchSamples) {
+                timeline += try engine.process(Array(samples[offset..<min(samples.count, offset + CaptionSpeakerTracker.batchSamples)]))
+            }
+            timeline += try engine.finish()
+            engine.stop()
+            let diarizeSeconds = Self.durationSeconds(diarizeStarted.duration(to: .now))
+            var single: [(Int, String)] = []
+            var singleFrames = 0, missed = 0, overlapFrames = 0, overlapDetected = 0, silenceFrames = 0, falseSpeech = 0
+            for frame in timeline {
+                let mid = (frame.start + frame.end) / 2
+                let active = Set(turns.filter { $0.start <= mid && mid < $0.end }.map(\.speaker))
+                if active.isEmpty {
+                    silenceFrames += 1
+                    if !frame.speakers.isEmpty { falseSpeech += 1 }
+                } else if active.count > 1 {
+                    overlapFrames += 1
+                    if frame.speakers.count > 1 { overlapDetected += 1 }
+                } else if active.first != "?" {
+                    singleFrames += 1
+                    if frame.speakers.count == 1 { single.append((frame.speakers[0], active.first!)) } else { missed += 1 }
+                }
+            }
+            let frameMapping = Self.mappedAgreement(single)
+
+            // 2. Lines: recogniser and diarizer on the same paced stream, as the app runs them.
+            let lines = LinesBox()
+            try await backend.start { chunk in if chunk.isFinal { lines.add(chunk) } }
+            let run = SpeakerRun()
+            run.start()
+            try await Self.stream(samples, to: backend, alongside: run.sink)
+            await backend.stop()
+            let frames = FramesBox()
+            let lineEngine = try CaptionSpeakerTracker.installedEngine()
+            // Replays the live timeline in arrival order for the attribution;
+            // the paced run above measured the live lag.
+            for offset in stride(from: 0, to: samples.count, by: CaptionSpeakerTracker.batchSamples) {
+                frames.add(try lineEngine.process(Array(samples[offset..<min(samples.count, offset + CaptionSpeakerTracker.batchSamples)])), until: Double(min(samples.count, offset + CaptionSpeakerTracker.batchSamples)) / 16_000)
+            }
+            frames.add(try lineEngine.finish(), until: .infinity)
+            lineEngine.stop()
+            await run.stop()
+
+            // Each final chunk closes a line at its stamped end; frames are
+            // released only up to the audio the diarizer would have heard by then.
+            var attribution = CaptionSpeakerAttribution()
+            if let lag = ProcessInfo.processInfo.environment["SYLLIVRA_SPEAKER_LAG"].flatMap(Double.init) { attribution.lagSeconds = lag }
+            var decisions: [CaptionSpeakerDecision] = attribution.engineStarted(at: 0)
+            let chunks = lines.all
+            for (index, chunk) in chunks.enumerated() {
+                decisions += attribution.append(frames.take(through: chunk.end))
+                decisions += attribution.lineClosed(index, start: chunk.start, end: chunk.end)
+            }
+            decisions += attribution.append(frames.take(through: .infinity))
+            decisions += attribution.engineFinished()
+            #expect(decisions.map(\.line) == Array(chunks.indices), "every line decided once, in order")
+            let numbers = decisions.compactMap(\.speaker?.number)
+            var seen = 0
+            for number in numbers {
+                #expect(number <= seen + 1, "speakers numbered in order of first appearance")
+                seen = max(seen, number)
+            }
+            var pairs: [(Int, String)] = []
+            var unlabelled = 0, overlapped = 0, referenced = 0
+            for decision in decisions {
+                guard let reference = Self.referenceSpeaker(for: chunks[decision.line].text, in: turns) else { continue }
+                referenced += 1
+                if decision.overlapping { overlapped += 1 }
+                else if let speaker = decision.speaker { pairs.append((speaker.number, reference)) }
+                else { unlabelled += 1 }
+            }
+            let lineMapping = Self.mappedAgreement(pairs)
+            let fields: [String: Any] = [
+                "scenario": scenario.name,
+                "audioSeconds": Double(samples.count) / 16_000,
+                "referenceSpeakers": Set(turns.map(\.speaker)).subtracting(["?"]).count,
+                "diarizerSeconds": diarizeSeconds,
+                "frameSingleSpeaker": singleFrames, "frameMissed": missed,
+                "frameMappedAgree": frameMapping.agree,
+                "frameAccuracy": singleFrames == 0 ? NSNull() : Double(frameMapping.agree) / Double(singleFrames) as Any,
+                "frameVoicesFound": Set(single.map(\.0)).count,
+                "overlapFrames": overlapFrames, "overlapDetected": overlapDetected,
+                "silenceFrames": silenceFrames, "falseSpeechFrames": falseSpeech,
+                "lines": chunks.count, "linesWithReference": referenced,
+                "linesLabelled": pairs.count, "linesCorrect": lineMapping.agree,
+                "linesUnlabelled": unlabelled, "linesOverlapFlagged": overlapped,
+                "speakersNamed": attribution.speakerCount,
+                "liveAttachOffsetSeconds": run.offset ?? NSNull(),
+                "lineMapping": lineMapping.mapping.map { "Speaker \($0.key)=\($0.value)" }.sorted(),
+                "lineDetail": decisions.map { d in
+                    "\(Self.referenceSpeaker(for: chunks[d.line].text, in: turns) ?? "-")→\(d.overlapping ? "overlap" : d.speaker.map { "S\($0.number)" } ?? "none")" },
+            ]
+            let data = try JSONSerialization.data(withJSONObject: fields, options: [.sortedKeys])
+            print("SYLLIVRA_SPEAKER_QUALITY " + String(decoding: data, as: UTF8.self))
+        }
+    }
+
+    final class LinesBox: @unchecked Sendable {
+        private let lock = NSLock()
+        private var chunks: [TranscriptChunk] = []
+        func add(_ chunk: TranscriptChunk) { lock.withLock { chunks.append(chunk) } }
+        var all: [TranscriptChunk] { lock.withLock { chunks } }
+    }
+
+    final class FramesBox: @unchecked Sendable {
+        private var queued: [(available: Double, frame: CaptionSpeakerTimeline.Frame)] = []
+        func add(_ frames: [CaptionSpeakerTimeline.Frame], until heard: Double) {
+            queued += frames.map { (heard, $0) }
+        }
+        func take(through heard: Double) -> [CaptionSpeakerTimeline.Frame] {
+            let ready = queued.prefix { $0.available <= heard }
+            queued.removeFirst(ready.count)
+            return ready.map(\.frame)
         }
     }
 }
