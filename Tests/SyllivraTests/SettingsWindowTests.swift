@@ -395,6 +395,7 @@ extension SavedTranscriptOperationTests {
             let properties: [(String, ReferenceWritableKeyPath<AppState, Bool>)] = [
                 ("captionClickThrough", \.preferences.captionClickThrough),
                 ("announceCaptions", \.preferences.announceCaptions),
+                ("speakerSeparation", \.preferences.speakerSeparation),
             ]
             for (key, property) in properties {
                 defaults.set(false, forKey: key)

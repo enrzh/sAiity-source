@@ -156,4 +156,5 @@ enum AssetID {
     /// is never attributed to it.
     static let speech = "asr.nemotron.fast"
     static let madlad = "mt.madlad"
+    static let speakers = CaptionSpeakerTracker.assetID
 }

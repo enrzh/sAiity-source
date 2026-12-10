@@ -36,7 +36,8 @@ struct ModelRegistryTests {
         }
         #expect(ids.filter { $0.hasPrefix("asr.") } == [AssetID.speech],
                 "exactly one speech model; the 2240 ms tier is gone")
-        #expect(!ids.contains("captions.speakers.lseend"), "speaker identification was removed; a stale asset remains")
+        #expect(ids.filter { $0 == CaptionSpeakerTracker.assetID }.count == 1,
+                "the optional local speaker model must be represented exactly once")
         #expect(!ids.contains { $0.contains("diarization") }, "a retired diarization asset remains")
         // Apple went the same way: its translator needed no download but could
         // only reach the pairs macOS had, and it kept a whole second code path
@@ -380,10 +381,7 @@ struct ModelRegistryTests {
         #expect(orphans.first { $0.name == "stray.gguf" }?.bytes == 5)
         #expect(orphans.first { $0.name == "link" }?.bytes == 0, "a symlink is sized as the link")
         let owned = ModelRegistry.ownedTopLevelNames(of: ModelRegistry.assets(), in: ModelRegistry.root)
-        #expect(owned.isSuperset(of: ["madlad", "nemotron-multilingual"]))
-        // The removed speaker model's folder is no longer owned, so an
-        // existing download is offered as old model files.
-        #expect(!owned.contains("caption-speakers"))
+        #expect(owned.isSuperset(of: ["madlad", "nemotron-multilingual", "caption-speakers"]))
     }
 
     @Test("Deleting an old entry never reaches the root, a kept asset, Sessions or a symlink target")

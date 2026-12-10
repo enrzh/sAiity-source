@@ -41,6 +41,10 @@ final class Preferences: @unchecked Sendable {
         // Captions
         static let captionClickThrough = "captionClickThrough"
         static let announceCaptions = "announceCaptions"
+        /// Not `captionIdentifySpeakers`: LegacyDefaults version 4 removes
+        /// that name (and `speakerLabelsEnabled`) once, from the build that
+        /// had no speaker labels.
+        static let speakerSeparation = "speakerSeparation"
         static let captionStyle = "captionStyle"
         static let captionFrame = "captionFrame"
         static let captionUserWidth = "captionUserWidth"
@@ -89,6 +93,13 @@ final class Preferences: @unchecked Sendable {
     var announceCaptions: Bool {
         get { read(\.announceCaptions) { $0.bool(forKey: Key.announceCaptions) } }
         set { write(\.announceCaptions) { $0.set(newValue, forKey: Key.announceCaptions) } }
+    }
+
+    /// Label who is speaking in captions and transcripts. Defaults ON; an
+    /// explicit "off" wins.
+    var speakerSeparation: Bool {
+        get { read(\.speakerSeparation) { $0.object(forKey: Key.speakerSeparation) as? Bool ?? true } }
+        set { write(\.speakerSeparation) { $0.set(newValue, forKey: Key.speakerSeparation) } }
     }
 
     /// The caption bubble's look. JSON-encoded `CaptionStyle`; anything that

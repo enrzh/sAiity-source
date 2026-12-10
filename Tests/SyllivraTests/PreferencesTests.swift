@@ -17,6 +17,10 @@ import Testing
             #expect(!preferences.captionClickThrough)
             preferences.announceCaptions = true
             #expect(defaults.object(forKey: "announceCaptions") as? Bool == true)
+            // Speaker labels default on, under a key the version-4 cleanup never removes.
+            #expect(preferences.speakerSeparation)
+            preferences.speakerSeparation = false
+            #expect(defaults.object(forKey: "speakerSeparation") as? Bool == false)
         }
     }
 

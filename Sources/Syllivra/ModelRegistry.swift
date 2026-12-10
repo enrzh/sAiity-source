@@ -167,7 +167,7 @@ enum ModelRegistry {
     // MARK: - The catalogue
 
     static func assets() -> [ModelAsset] {
-        [SpeechModel.asset(), TranslationModel.asset]
+        [SpeechModel.asset(), TranslationModel.asset, CaptionSpeakerTracker.asset]
     }
 
     /// Fast readiness check for failure bookkeeping. It deliberately avoids
