@@ -184,22 +184,6 @@ unmeasured by the gate), real devices, Bluetooth, sleep/wake and long sessions;
 those stay on the [release checklist](../release-checklist.md). The tests are
 `python3 Tests/caption_quality_test.py`.
 
-### Speaker identification
-
-The opt-in test `CaptionSpeakerTests.installedModel` needs the Speaker
-identification model installed and `SYLLIVRA_SPEAKER_BENCHMARK_DIR` pointing to a
-directory with `speakers.wav` (16 kHz mono PCM, at most 60 seconds) and
-`speakers.json` (a `turns` array of `start`, `end`, `speaker`, `overlapping`).
-Reference speaker names need not match the model's anonymous numbers. It has no
-published result in this repository.
-
-```sh
-SYLLIVRA_SPEAKER_BENCHMARK_DIR=/absolute/speaker-fixtures \
-DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer \
-xcrun swift test -c release -Xswiftc -enable-testing \
-  --filter CaptionSpeakerTests.installedModel
-```
-
 ## Historical notes
 
 Everything below is a dated record from before the app was reduced to live

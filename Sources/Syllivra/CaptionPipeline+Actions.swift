@@ -61,8 +61,7 @@ extension CaptionPipeline {
         let recent = recorder.lines.suffix(3).enumerated().map { index, segment in
             CaptionHistoryEntry(sentenceID: -1_000_000 - index,
                                  original: segment.text,
-                                 translation: segment.tr,
-                                 speakerLabel: segment.speakerLabel)
+                                 translation: segment.tr)
         }
         guard !recent.isEmpty else { return }
         recentFlashTask?.cancel()

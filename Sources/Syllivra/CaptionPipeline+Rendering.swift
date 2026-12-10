@@ -291,7 +291,6 @@ extension CaptionPipeline {
                                     words: chunk.words.isEmpty ? nil : chunk.words,
                                     turn: turn ? true : nil))
         captionSentenceIDs[idx] = sentenceID
-        refreshCaptionSpeakers()
 
         // Persist original speech in order, behind every line claimed before
         // it. Synchronous: the recorder freezes everything the write needs now.

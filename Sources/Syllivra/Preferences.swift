@@ -41,7 +41,6 @@ final class Preferences: @unchecked Sendable {
         // Captions
         static let captionClickThrough = "captionClickThrough"
         static let announceCaptions = "announceCaptions"
-        static let captionIdentifySpeakers = "captionIdentifySpeakers"
         static let captionStyle = "captionStyle"
         static let captionFrame = "captionFrame"
         static let captionUserWidth = "captionUserWidth"
@@ -74,8 +73,6 @@ final class Preferences: @unchecked Sendable {
         static let settingsSidebarVisible = "syllivra.settings.sidebarVisible"
         /// Sparkle's own key; Sparkle reads it directly.
         static let automaticUpdateChecks = "SUEnableAutomaticChecks"
-        /// Replaced by `captionIdentifySpeakers`; only ever removed.
-        static let speakerLabelsEnabled = "speakerLabelsEnabled"
 
         static func shortcut(_ action: HotKeyCenter.Action) -> String { "shortcut.\(action.rawValue)" }
         static func permissionAsked(_ permission: AppPermission) -> String {
@@ -104,12 +101,6 @@ final class Preferences: @unchecked Sendable {
     var announceCaptions: Bool {
         get { read(\.announceCaptions) { $0.bool(forKey: Key.announceCaptions) } }
         set { write(\.announceCaptions) { $0.set(newValue, forKey: Key.announceCaptions) } }
-    }
-
-    /// Label caption lines by speaker.
-    var captionIdentifySpeakers: Bool {
-        get { read(\.captionIdentifySpeakers) { $0.bool(forKey: Key.captionIdentifySpeakers) } }
-        set { write(\.captionIdentifySpeakers) { $0.set(newValue, forKey: Key.captionIdentifySpeakers) } }
     }
 
     /// The caption bubble's look. JSON-encoded `CaptionStyle`; anything that
@@ -331,12 +322,6 @@ final class Preferences: @unchecked Sendable {
     var settingsSidebarVisible: Bool {
         get { read(\.settingsSidebarVisible) { $0.object(forKey: Key.settingsSidebarVisible) as? Bool ?? true } }
         set { write(\.settingsSidebarVisible) { $0.set(newValue, forKey: Key.settingsSidebarVisible) } }
-    }
-
-    /// Drops the retired speaker-labels switch so it cannot look like an
-    /// active hidden mode.
-    func removeRetiredSpeakerLabelsPreference() {
-        defaults.removeObject(forKey: Key.speakerLabelsEnabled)
     }
 
     // MARK: - Helpers

@@ -9,7 +9,6 @@ import Testing
         case upsertOriginal(String, Int)
         case upsertTranslation(String, Int, stale: Bool)
         case markStale(Int)
-        case setSpeaker(String?, Int)
         case replace([CaptionHistoryEntry])
         case clear
 
@@ -18,7 +17,6 @@ import Testing
             case .upsertOriginal(let t, let id): "upsertOriginal(\(t.debugDescription), \(id))"
             case .upsertTranslation(let t, let id, let s): "upsertTranslation(\(t.debugDescription), \(id), stale: \(s))"
             case .markStale(let id): "markStale(\(id))"
-            case .setSpeaker(let l, let id): "setSpeaker(\(String(describing: l)), \(id))"
             case .replace(let e): "replace(\(e.map(\.sentenceID)))"
             case .clear: "clear"
             }
@@ -48,9 +46,6 @@ import Testing
             case .markStale(let id):
                 guard let i = entries.firstIndex(where: { $0.sentenceID == id }), entries[i].translation != nil else { return }
                 entries[i].translationIsStale = true
-            case .setSpeaker(let label, let id):
-                guard let i = entries.firstIndex(where: { $0.sentenceID == id }) else { return }
-                entries[i].speakerLabel = label
             case .replace(let new): entries = Array(new.suffix(capacity))
             case .clear: entries.removeAll()
             }
@@ -62,7 +57,6 @@ import Testing
         case .upsertOriginal(let t, let id): history.upsertOriginal(t, sentenceID: id)
         case .upsertTranslation(let t, let id, let s): history.upsertTranslation(t, forSentenceID: id, stale: s)
         case .markStale(let id): history.markTranslationStale(forSentenceID: id)
-        case .setSpeaker(let l, let id): history.setSpeaker(l, forSentenceID: id)
         case .replace(let e): history.replace(with: e)
         case .clear: history.clear()
         }
@@ -88,7 +82,7 @@ import Testing
         case 0, 1, 2: return .upsertOriginal(text, id)
         case 3: return .upsertTranslation(text, id, stale: random.bool())
         case 4: return .markStale(id)
-        case 5: return .setSpeaker(random.bool() ? "Speaker \(random.int(in: 1...3))" : nil, id)
+        case 5: return .markStale(id)
         case 6: return .clear
         case 7: return .upsertOriginal(text, id)
         default:
@@ -124,11 +118,10 @@ import Testing
             let target = random.int(in: -1...(size + 3))
             let before = history.entries
             let op: Op
-            switch random.int(in: 0...3) {
+            switch random.int(in: 0...2) {
             case 0: op = .upsertOriginal(random.bool() ? "new" : "", target)
             case 1: op = .upsertTranslation(random.bool() ? "neu" : "", target, stale: random.bool())
-            case 2: op = .markStale(target)
-            default: op = .setSpeaker("S", target)
+            default: op = .markStale(target)
             }
             Self.apply(op, &history)
             for (old, new) in zip(before, history.entries) where old.sentenceID != target {
@@ -150,16 +143,15 @@ import Testing
         }
     }
 
-    @Test("a revised original resets the stale flag but keeps the translation and speaker (B25)")
+    @Test("a revised original resets the stale flag but keeps the translation (B25)")
     func revisionKeepsTranslation() {
         var h = CaptionHistory()
         h.upsertOriginal("a", sentenceID: 1)
         h.upsertTranslation("t", forSentenceID: 1, stale: false)
-        h.setSpeaker("S", forSentenceID: 1)
         h.markTranslationStale(forSentenceID: 1)
         #expect(h.entries[0].translationIsStale)
         h.upsertOriginal("a2", sentenceID: 1)
-        #expect(h.entries[0] == CaptionHistoryEntry(sentenceID: 1, original: "a2", translation: "t", translationIsStale: false, speakerLabel: "S"))
+        #expect(h.entries[0] == CaptionHistoryEntry(sentenceID: 1, original: "a2", translation: "t", translationIsStale: false))
     }
 
     // MARK: I22
@@ -198,7 +190,7 @@ import Testing
         var ops: [Op] = []
         for id in 1...3 {
             ops += [.upsertOriginal("a", id), .upsertOriginal("", id), .upsertTranslation("t", id, stale: false),
-                    .upsertTranslation("", id, stale: true), .markStale(id), .setSpeaker("S", id)]
+                    .upsertTranslation("", id, stale: true), .markStale(id)]
         }
         ops.append(.clear)
         var explored = 0
@@ -215,6 +207,6 @@ import Testing
         }
         for capacity in 1...3 { step(CaptionHistory(capacity: capacity), Model(capacity: capacity), 4, []) }
         #expect(failure == nil, "\(failure ?? "")")
-        #expect(explored == 3 * (19 + 361 + 6_859 + 130_321), "explored \(explored)")
+        #expect(explored == 3 * (16 + 256 + 4_096 + 65_536), "explored \(explored)")
     }
 }

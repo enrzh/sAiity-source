@@ -203,14 +203,6 @@ struct CaptionsView: View {
                 Text("Include my microphone")
                 Text("For calls: adds your own voice, which system audio does not carry.")
             }
-            Toggle(isOn: stored.captionIdentifySpeakers) {
-                Text("Identify speakers")
-                Text("Labels voices in captions and transcripts. Applies to the next session.")
-            }
-            .disabled(state.isCaptioning)
-            if state.preferences.captionIdentifySpeakers {
-                RequiredModelRow(state: state, asset: CaptionSpeakerTracker.asset)
-            }
             Toggle(isOn: $state.speechGapEnabled) {
                 Text("End a sentence on a pause")
                 Text("Most speech has no punctuation, so a pause is what finishes a line for translation.")

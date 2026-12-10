@@ -109,7 +109,6 @@ final class CaptionPipeline {
         if state == .idle { start() }
     }
 
-    var captionSpeakerTimeline = CaptionSpeakerTimeline()
     var captionSentenceIDs: [Int: Int] = [:]
     /// The session's lines and their opt-in on-disk copy.
     let recorder = TranscriptRecorder()
@@ -401,7 +400,6 @@ final class CaptionPipeline {
         overlay.reservesTranslationRow =
             translation.translateTo != nil && preferences.captionStyle.showTranslation
         recorder.startSession()
-        captionSpeakerTimeline = CaptionSpeakerTimeline()
         captionSentenceIDs.removeAll()
         shownTranslationID = nil
         displayLifecycle = CaptionDisplayLifecycle()
@@ -489,11 +487,6 @@ final class CaptionPipeline {
                     throw BackendError.notPrepared
                 }
 
-                if preferences.captionIdentifySpeakers, fmt.sampleRate == 16_000 {
-                    prepareCaptionSpeakers()
-                    await resources.speakerPreparation?.value
-                    try Task.checkCancellation()
-                }
                 try Task.checkCancellation()
                 captureFormat = fmt
                 let captureStart = ContinuousClock.now
@@ -506,9 +499,8 @@ final class CaptionPipeline {
                     // unsynchronised read/write of a class reference. Binding it
                     // once also guarantees the audio goes to the engine the
                     // stream was configured for.
-                    onBuffer: { [captureSink = resources.sink, speakerSink = resources.speakerSink] buf in
+                    onBuffer: { [captureSink = resources.sink] buf in
                         captureSink.feed(buf)
-                        speakerSink.feed(buf)
                     },
                     onState: { audio in
                         Task { @MainActor [self] in self.captureStateChanged(audio) }
@@ -677,10 +669,7 @@ final class CaptionPipeline {
     /// two callers can both run it without coordinating.
     @MainActor
     private func releaseSessionResources() async {
-        if let timeline = await resources.stopAudio() {
-            captionSpeakerTimeline = timeline
-            refreshCaptionSpeakers()
-        }
+        await resources.stopAudio()
         closeSentence()
         await translation.waitForSentenceTranslations()
         await recorder.finishPendingWrites()
@@ -695,10 +684,6 @@ final class CaptionPipeline {
         await stopAsync()
         // A second deletion request can arrive while stopAsync is already in
         // .stopping. Wait for the optional native owner too before unlinking.
-        resources.speakerSink.point(at: nil)
-        resources.speakerPreparation?.cancel()
-        await resources.speakerPreparation?.value
-        await resources.speakerTracker?.stop()
         await resources.pool.invalidate()
         await translation.unloadTranslator(reason: "model deletion")
     }

@@ -215,7 +215,7 @@ struct TranscriptStoreTests {
             let store = TranscriptStore()
             let session = try TranscriptStore.saveSession(
                 [Segment(i: 0, t0: 0, t1: 2, text: "原文", loc: "ja", tr: "Original", trLoc: "en", words: nil,
-                         turn: true, speaker: "voice-2", overlappingSpeech: true)],
+                         turn: true)],
                 locale: "ja", translateTo: "en")
             let segments = TranscriptStore.segments(of: session)
             let srtBefore = Export.srt(segments)
@@ -501,31 +501,35 @@ struct TranscriptStoreTests {
             #expect(TranscriptStore.list().first?.url == first.url)
         }
     }
-    @Test("late speaker labels patch their original session and survive export/reopening")
-    func lateSpeakerPatches() async throws {
+    @Test("a session saved with speaker labels still opens and exports, without the labels")
+    func legacySpeakerLabelsAreDropped() async throws {
         try await withTemporaryLibrary { _ in
-            let store = TranscriptStore()
-            try await store.begin(locale: "en", translateTo: "de")
-            let recorded = try #require(try await store.append(chunk("Hello", 0, 1), locale: "en", translation: nil, translateTo: nil))
-            try await store.end()
-            let first = try #require(TranscriptStore.list().first { $0.url == recorded.session })
-            try await store.begin(locale: "en", translateTo: nil)
-            try await store.append(chunk("New session", 0, 1), locale: "en", translation: nil, translateTo: nil)
-            try await store.appendSpeaker(.init(speaker: "voice-2", overlapping: false), to: recorded)
-            try await store.appendTranslation("Hallo", to: recorded, target: "de")
-            let lines = TranscriptStore.segments(of: first)
-            #expect(lines.first?.speaker == "voice-2")
-            #expect(lines.first?.tr == "Hallo")
-            #expect(Export.txt(lines).contains("[Speaker 2] Hello"))
-            #expect(first.meta.lineCount == 1)
-            try await store.appendSpeaker(.init(speaker: nil, overlapping: true), to: recorded)
-            #expect(TranscriptStore.segments(of: first).first?.overlappingSpeech == true)
-            #expect(TranscriptStore.segments(of: first).first?.speaker == nil)
-            try await store.end()
-            let second = try #require(TranscriptStore.list().first { $0.url != recorded.session })
-            #expect(TranscriptStore.segments(of: second).first?.speaker == nil)
+            let session = try TranscriptStore.saveSession(
+                [Segment(i: 0, t0: 0, t1: 1, text: "Hello", loc: "en"),
+                 Segment(i: 1, t0: 1, t1: 2, text: "Bye", loc: "en")],
+                locale: "en", translateTo: "de")
+            // What a build with speaker identification wrote: labels on the
+            // rows themselves and as late patches.
+            let file = session.url.appendingPathComponent("segments.jsonl")
+            let legacy = #"""
+                {"i":0,"t0":0,"t1":1,"text":"Hello","loc":"en","speaker":"voice-2","overlappingSpeech":false}
+                {"i":1,"t0":1,"t1":2,"text":"Bye","loc":"en"}
+                {"speakerFor":1,"speaker":null,"overlappingSpeech":true}
+                {"translationFor":0,"tr":"Hallo","trLoc":"de"}
+                {"speakerFor":0,"speaker":"voice-3","overlappingSpeech":false}
+
+                """#
+            try Data(legacy.utf8).write(to: file)
+            let lines = TranscriptStore.segments(of: session)
+            #expect(lines.map(\.text) == ["Hello", "Bye"])
+            #expect(lines.map(\.tr) == ["Hallo", nil])
+            #expect(Export.txt(lines) == "Hello\nHallo\nBye")
+            let srt = Export.srt(lines)
+            #expect(srt.contains("Hello") && srt.contains("Bye"))
+            #expect(!srt.contains("Speaker") && !srt.contains("voice") && !srt.contains("Overlapping"))
         }
     }
+
     @Test("original rows survive pending translation and patches target the original closed session")
     func independentTranslationPatches() async throws {
         try await withTemporaryLibrary { _ in
@@ -568,8 +572,7 @@ struct TranscriptStoreTests {
                 Segment(i: 0, t0: 0, t1: 1.2, text: "Hallo world", loc: "de",
                         tr: "Hello world", trLoc: "en", words: nil),
                 Segment(i: 1, t0: 1.3, t1: 2.4, text: "你好", loc: "zh",
-                        tr: "Hello", trLoc: "en", words: nil,
-                        speaker: "speaker-1")
+                        tr: "Hello", trLoc: "en", words: nil)
             ]
             let session = try TranscriptStore.saveSession(segments, locale: "de-DE",
                                                            translateTo: "en",
@@ -581,7 +584,6 @@ struct TranscriptStoreTests {
             #expect(session.meta.translateTo == "en")
             #expect(TranscriptStore.segments(of: session).map(\.text) == ["Hallo world", "你好"])
             #expect(TranscriptStore.segments(of: session).map(\.tr) == ["Hello world", "Hello"])
-            #expect(TranscriptStore.segments(of: session).map(\.speaker) == [nil, "speaker-1"])
         }
     }
 
@@ -859,7 +861,7 @@ struct TranscriptStoreTests {
     func publicationPreservesSessionFiles() async throws {
         try await withTemporaryLibrary { _ in
             let originalSegment = Segment(i: 0, t0: 0, t1: 1, text: "hello", loc: "en", tr: nil, trLoc: nil, words: nil,
-                                          turn: true, speaker: "voice-2", overlappingSpeech: true)
+                                          turn: true)
             let session = try TranscriptStore.saveSession([originalSegment], locale: "en", translateTo: nil)
             let file = session.url.appendingPathComponent("segments.jsonl")
             let source = try Data(contentsOf: file)
@@ -880,7 +882,7 @@ struct TranscriptStoreTests {
             try await TranscriptStore.shared.publishRetranslation([translated], to: session, source: source, target: "de")
             let stored = try #require(TranscriptStore.segments(of: session).first)
             #expect(stored.text == "hello" && stored.tr == "hallo" && stored.trLoc == "de")
-            #expect(stored.turn == true && stored.speaker == "voice-2" && stored.overlappingSpeech == true)
+            #expect(stored.turn == true)
             let metadata = try #require(TranscriptStore.list().first).meta
             #expect(metadata.lineCount == 42 && metadata.endedAt == latest.endedAt && metadata.translateTo == "de")
             #expect(try Data(contentsOf: summary) == kept)

@@ -19,8 +19,7 @@ struct ExportCueTests {
         let untitled = try decoder.decode(SessionMeta.self, from: legacy)
         let titled = try decoder.decode(SessionMeta.self, from: JSONSerialization.data(withJSONObject: fields))
         let segments = [Segment(i: 0, t0: 0, t1: 2, text: "日本語の原文。", loc: "ja",
-                                tr: "Deutsche Übersetzung.", trLoc: "de", words: nil,
-                                speaker: "voice-2")]
+                                tr: "Deutsche Übersetzung.", trLoc: "de", words: nil)]
         let original = Export.markdown(segments, meta: untitled, localized: false)
         let named = Export.markdown(segments, meta: titled, localized: false)
         #expect(named.hasPrefix("# \(title)\n\n"), "new Markdown must display the saved session title")
@@ -28,7 +27,7 @@ struct ExportCueTests {
         #expect(named.split(separator: "\n", omittingEmptySubsequences: false).dropFirst()
                 == original.split(separator: "\n", omittingEmptySubsequences: false).dropFirst(),
                 "naming must leave metadata and every spoken line unchanged")
-        #expect(Export.txt(segments) == "[Speaker 2] 日本語の原文。\nDeutsche Übersetzung.")
+        #expect(Export.txt(segments) == "日本語の原文。\nDeutsche Übersetzung.")
         #expect(Export.txt(segments, meta: untitled) == Export.txt(segments))
         #expect(Export.txt(segments, meta: titled) == title + "\n\n" + Export.txt(segments))
         #expect(Export.txt([], meta: titled) == title + "\n\n")

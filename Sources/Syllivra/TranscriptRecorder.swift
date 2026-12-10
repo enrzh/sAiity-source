@@ -5,7 +5,7 @@ import Foundation
 /// Every line a session closes lands in `lines`, whether or not saving is on:
 /// copy, "what did I miss" and Save to Transcripts all read it. When saving
 /// is on, each line is also appended to `TranscriptStore` in claim order, and
-/// translation and speaker results follow as append-only patches.
+/// translation results follow as append-only patches.
 ///
 /// Recording is deliberately separate from captioning and defaults to OFF:
 /// captions are ephemeral, a transcript is a durable record of a conversation
@@ -32,10 +32,6 @@ final class TranscriptRecorder {
     /// The menu-bar status line.
     var onStatus: (String.LocalizationValue) -> Void = { _ in }
 
-    /// Bumped by `startSession()`, so an async result from the previous
-    /// session cannot patch a line of this one that happens to share an index.
-    private var generation = 0
-    private var recordedSegments: [Int: TranscriptStore.RecordedSegment] = [:]
     /// Serialises transcript-store appends into claim order. Each link awaits
     /// the previous, so the jsonl's line order matches the spoken order even
     /// when translations finish out of order.
@@ -53,9 +49,7 @@ final class TranscriptRecorder {
     /// A new caption session: forget the previous one's lines.
     func startSession() {
         lines.removeAll()
-        recordedSegments.removeAll()
         sessionStartedAt = Date()
-        generation += 1
         writeChain = nil
     }
 
@@ -79,32 +73,6 @@ final class TranscriptRecorder {
         lines[index].trLoc = target
     }
 
-    /// Apply speaker labels from `timeline` to recent lines. Returns the lines
-    /// whose label changed, so the caller can repaint them.
-    func applySpeakers(_ timeline: CaptionSpeakerTimeline) -> [(index: Int, annotation: CaptionSpeakerAnnotation)] {
-        var changed: [(index: Int, annotation: CaptionSpeakerAnnotation)] = []
-        for index in lines.indices.reversed() {
-            let line = lines[index]
-            if line.t1 < timeline.confirmedThrough - CaptionSpeakerTimeline.retainedSeconds { break }
-            guard let annotation = timeline.annotation(start: line.t0, end: line.t1),
-                  line.speaker != annotation.speaker || (line.overlappingSpeech == true) != annotation.overlapping else { continue }
-            lines[index].speaker = annotation.speaker
-            lines[index].overlappingSpeech = annotation.overlapping ? true : nil
-            changed.append((index, annotation))
-            if let recorded = recordedSegments[index] { recordSpeaker(annotation, to: recorded) }
-        }
-        return changed
-    }
-
-    private func recordSpeaker(_ annotation: CaptionSpeakerAnnotation, to recorded: TranscriptStore.RecordedSegment) {
-        pendingWrites += 1
-        Task { @MainActor in
-            defer { self.pendingWrites -= 1 }
-            do { try await TranscriptStore.shared.appendSpeaker(annotation, to: recorded) }
-            catch { Diagnostics.recordFailure(operation: "transcript.speaker", reason: DiagnosticsRedactor.redact(error.localizedDescription)) }
-        }
-    }
-
     // MARK: - Persistent recording
 
     /// Queue line `index` for the store, behind every line claimed before it.
@@ -114,7 +82,6 @@ final class TranscriptRecorder {
     /// Everything that decides the write is frozen here, synchronously.
     func record(_ chunk: TranscriptChunk, index idx: Int, locale recordingLocale: String,
                 turn: Bool, translation: Task<String?, Never>?, target: String?) {
-        let generation = self.generation
         pendingWrites += 1
         let recordSource = recordingSince != nil
         let recording = Task { @MainActor [previous = writeChain] () -> TranscriptStore.RecordedSegment? in
@@ -127,13 +94,6 @@ final class TranscriptRecorder {
                         translation: nil, translateTo: nil,
                         turn: turn)
                     if recorded != nil { self.recordedLines += 1 }
-                    if let recorded, self.generation == generation {
-                        self.recordedSegments[idx] = recorded
-                        let line = self.lines[idx]
-                        if line.speaker != nil || line.overlappingSpeech == true {
-                            self.recordSpeaker(.init(speaker: line.speaker, overlapping: line.overlappingSpeech == true), to: recorded)
-                        }
-                    }
                     return recorded
                 } catch {
                     self.recordingFailed(error)

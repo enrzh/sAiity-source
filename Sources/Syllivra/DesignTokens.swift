@@ -58,9 +58,6 @@ enum Tokens {
         static let maxLineEms: CGFloat = 30
         /// Earlier pairs step back so the newest line is found at a glance.
         static let historyOpacity: CGFloat = 0.78
-        /// Speaker labels sit above the line they belong to.
-        static let speakerFontSize: CGFloat = 13
-        static let speakerGap: CGFloat = 2
 
         // MARK: Background setting (see `BubbleBackdrop`)
 

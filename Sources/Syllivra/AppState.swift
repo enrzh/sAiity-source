@@ -101,10 +101,6 @@ final class AppState {
         // regular assignment would run `didSet` and broadcast a change.
         translateTo = preferences.translateTo
         self.preferences = preferences
-        // The old speaker-labels switch was replaced by "Identify speakers"
-        // (captionIdentifySpeakers). Drop its stale preference so it cannot
-        // look like an active hidden mode.
-        preferences.removeRetiredSpeakerLabelsPreference()
         loadHealthObserver = NotificationCenter.default.addObserver(
             forName: LoadHealth.changed, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor [weak self] in self?.loadFailures = LoadHealth.all }

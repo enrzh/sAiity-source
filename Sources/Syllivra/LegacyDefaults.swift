@@ -4,7 +4,9 @@ import Foundation
 /// Qwen and Granite recognizers, the GGUF cleanup models, and (version 2) the
 /// recognition/translation engine choice, the speech-model latency tier and
 /// the adaptive tier policy's measurements, and (version 3) the recent
-/// translation targets nothing has written since. Nothing reads them any more, but
+/// translation targets nothing has written since, and (version 4) the
+/// features removed when the app was reduced to subtitles: speaker
+/// identification. Nothing reads them any more, but
 /// they stayed in existing users' preference files. Removed once, at launch;
 /// a raised `version` runs the removal again for installs that already ran an
 /// earlier one.
@@ -13,7 +15,7 @@ import Foundation
 /// the caption vocabulary is still stored under those names.
 enum LegacyDefaults {
     static let versionKey = "legacyDefaultsCleanupVersion"
-    static let version = 3
+    static let version = 4
     static let removedKeys = [
         "cleanupModelFile", "customLLMModels", "dictationBubbleStyle", "dictationChord",
         "dictationCleanupEnabled", "dictationEnabled", "dictationNemotronChunkMs",
@@ -27,6 +29,8 @@ enum LegacyDefaults {
         "captionsASRRTF.1120", "captionsASRRTF.2240", "captionsASROverloaded",
         // Version 3: read to seed the target pickers, never written since.
         "recentTranslateTargets",
+        // Version 4: features removed to keep the app to live subtitles.
+        "captionIdentifySpeakers", "speakerLabelsEnabled",
     ]
 
     static func removeIfNeeded(from defaults: UserDefaults = .standard) {

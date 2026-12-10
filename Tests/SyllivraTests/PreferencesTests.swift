@@ -13,13 +13,10 @@ import Testing
             let defaults = preferences.defaults
             #expect(preferences.captionClickThrough)
             #expect(!preferences.announceCaptions)
-            #expect(!preferences.captionIdentifySpeakers)
             defaults.set(false, forKey: "captionClickThrough")
             #expect(!preferences.captionClickThrough)
             preferences.announceCaptions = true
-            preferences.captionIdentifySpeakers = true
             #expect(defaults.object(forKey: "announceCaptions") as? Bool == true)
-            #expect(defaults.object(forKey: "captionIdentifySpeakers") as? Bool == true)
         }
     }
 
@@ -178,9 +175,6 @@ import Testing
             #expect(preferences.settingsSidebarVisible)
             preferences.settingsSidebarVisible = false
             #expect(defaults.object(forKey: "syllivra.settings.sidebarVisible") as? Bool == false)
-            defaults.set(true, forKey: "speakerLabelsEnabled")
-            preferences.removeRetiredSpeakerLabelsPreference()
-            #expect(defaults.object(forKey: "speakerLabelsEnabled") == nil)
         }
     }
 

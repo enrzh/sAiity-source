@@ -56,7 +56,36 @@ import Testing
         LegacyDefaults.removeIfNeeded(from: defaults)
         #expect(defaults.object(forKey: "recentTranslateTargets") == nil)
         #expect(defaults.string(forKey: Preferences.Key.translateTo) == "de")
-        #expect(defaults.integer(forKey: LegacyDefaults.versionKey) == 3)
+        #expect(defaults.integer(forKey: LegacyDefaults.versionKey) == LegacyDefaults.version)
+    }
+
+    /// Settings of the features removed to keep the app to live subtitles.
+    static let removedFeatureKeys = [
+        "captionIdentifySpeakers", "speakerLabelsEnabled",
+    ]
+
+    @Test("an install that ran the version-3 cleanup drops the removed features' settings once")
+    func versionFourRunsAfterVersionThree() throws {
+        let suite = "syllivra.LegacyDefaultsTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set(3, forKey: LegacyDefaults.versionKey)
+        for key in Self.removedFeatureKeys { defaults.set(true, forKey: key) }
+        defaults.set("de", forKey: Preferences.Key.translateTo)
+        defaults.set(true, forKey: Preferences.Key.announceCaptions)
+        LegacyDefaults.removeIfNeeded(from: defaults)
+        for key in Self.removedFeatureKeys {
+            #expect(defaults.object(forKey: key) == nil, "\(key) survived")
+            #expect(LegacyDefaults.removedKeys.contains(key))
+        }
+        #expect(defaults.string(forKey: Preferences.Key.translateTo) == "de")
+        #expect(defaults.bool(forKey: Preferences.Key.announceCaptions))
+        #expect(defaults.integer(forKey: LegacyDefaults.versionKey) == 4)
+
+        // Once: a key written again after the cleanup stays.
+        defaults.set(true, forKey: Self.removedFeatureKeys[0])
+        LegacyDefaults.removeIfNeeded(from: defaults)
+        #expect(defaults.object(forKey: Self.removedFeatureKeys[0]) != nil)
     }
 
     @Test("the cleanup never names a key the app still stores")

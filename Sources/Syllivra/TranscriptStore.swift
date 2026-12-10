@@ -87,18 +87,17 @@ struct Segment: Codable, Sendable {
     /// A turn break in the audio clock. Optional so sessions written before
     /// the field decode unchanged.
     var turn: Bool? = nil
-    /// Anonymous session-local voice id. Old speaker-* metadata still round-
-    /// trips, but only new voice-* evidence is displayed as speaker labels.
-    var speaker: String? = nil
-    var overlappingSpeech: Bool? = nil
 
+    // Sessions saved while speaker identification existed also carry
+    // `speaker` and `overlappingSpeech` keys and `speakerFor` patch lines.
+    // Both are ignored when read: such lines decode, their labels are dropped.
     private enum CodingKeys: String, CodingKey {
-        case i, t0, t1, text, loc, tr, trLoc, words, turn, speaker, overlappingSpeech
+        case i, t0, t1, text, loc, tr, trLoc, words, turn
     }
 
     init(i: Int, t0: Double, t1: Double, text: String, loc: String,
          tr: String? = nil, trLoc: String? = nil, words: [TimedWord]? = nil,
-         turn: Bool? = nil, speaker: String? = nil, overlappingSpeech: Bool? = nil) {
+         turn: Bool? = nil) {
         self.i = i
         self.t0 = t0
         self.t1 = t1
@@ -108,12 +107,6 @@ struct Segment: Codable, Sendable {
         self.trLoc = tr?.isEmpty == false ? trLoc : nil
         self.words = words
         self.turn = turn
-        self.speaker = speaker
-        self.overlappingSpeech = overlappingSpeech
-    }
-
-    var speakerLabel: String? {
-        CaptionSpeakerAnnotation.label(speaker: speaker, overlapping: overlappingSpeech == true)
     }
 
     /// A late translation. An empty one leaves no language behind.
@@ -136,9 +129,7 @@ extension Segment {
                   tr: try c.decodeIfPresent(String.self, forKey: .tr),
                   trLoc: try c.decodeIfPresent(String.self, forKey: .trLoc),
                   words: try c.decodeIfPresent([TimedWord].self, forKey: .words),
-                  turn: try c.decodeIfPresent(Bool.self, forKey: .turn),
-                  speaker: try c.decodeIfPresent(String.self, forKey: .speaker),
-                  overlappingSpeech: try c.decodeIfPresent(Bool.self, forKey: .overlappingSpeech))
+                  turn: try c.decodeIfPresent(Bool.self, forKey: .turn))
     }
 }
 
@@ -203,11 +194,6 @@ actor TranscriptStore {
         let translationFor: Int
         let tr: String
         let trLoc: String
-    }
-    private struct SpeakerUpdate: Codable {
-        let speakerFor: Int
-        let speaker: String?
-        let overlappingSpeech: Bool
     }
     static let shared = TranscriptStore()
     private static let listCache = TranscriptListCache()
@@ -336,11 +322,6 @@ actor TranscriptStore {
     /// for that exact session and row, including after recording has closed.
     func appendTranslation(_ text: String, to recorded: RecordedSegment, target: String) throws {
         try appendUpdate(TranslationUpdate(translationFor: recorded.index, tr: text, trLoc: target), to: recorded)
-    }
-
-    func appendSpeaker(_ annotation: CaptionSpeakerAnnotation, to recorded: RecordedSegment) throws {
-        try appendUpdate(SpeakerUpdate(speakerFor: recorded.index, speaker: annotation.speaker,
-                                      overlappingSpeech: annotation.overlapping), to: recorded)
     }
 
     private func appendUpdate<T: Encodable>(_ update: T, to recorded: RecordedSegment) throws {
@@ -582,10 +563,6 @@ actor TranscriptStore {
             } else if let update = try? dec.decode(TranslationUpdate.self, from: data),
                       let position = positions[update.translationFor] {
                 segs[position].setTranslation(update.tr, language: update.trLoc)
-            } else if let update = try? dec.decode(SpeakerUpdate.self, from: data),
-                      let position = positions[update.speakerFor] {
-                segs[position].speaker = update.speaker
-                segs[position].overlappingSpeech = update.overlappingSpeech ? true : nil
             }
             if let lineObserver {
                 lineCount += 1

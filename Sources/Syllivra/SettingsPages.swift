@@ -769,9 +769,6 @@ struct TranscriptViewerSheet: View {
                             .font(.caption.monospacedDigit())
                             .foregroundStyle(.secondary)
                         VStack(alignment: .leading, spacing: 2) {
-                            if let label = seg.speakerLabel {
-                                Text(verbatim: label).font(.caption).foregroundStyle(.secondary)
-                            }
                             Text(seg.text).font(.system(size: readingSize)).textSelection(.enabled)
                             if let tr = seg.tr, !tr.isEmpty {
                                 Text(tr).font(.system(size: readingSize)).foregroundStyle(.secondary)

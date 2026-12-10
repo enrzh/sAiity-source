@@ -18,7 +18,7 @@ enum Export {
 
     static func txt(_ segments: [Segment], meta: SessionMeta? = nil) -> String {
         let body = segments.map { seg in
-            var line = labelled(seg.text, for: seg)
+            var line = seg.text
             if let tr = seg.tr, !tr.isEmpty { line += "\n\(tr)" }
             // A turn break reads as a paragraph break — the silence was real,
             // the paragraph is how text spells it.
@@ -57,7 +57,7 @@ enum Export {
             // reader sees the floor change hands without anyone claiming to
             // know whose it became.
             if seg.turn == true { out += "---\n\n" }
-            out += "**\(clock(seg.t0))** \(labelled(seg.text, for: seg))\n"
+            out += "**\(clock(seg.t0))** \(seg.text)\n"
             if let tr = seg.tr, !tr.isEmpty { out += "> \(tr)\n" }
             out += "\n"
         }
@@ -441,11 +441,10 @@ enum Export {
             let limit = index + 1 < segments.count ? sane(segments[index + 1].t0) : nil
             if let tr = seg.tr, !tr.isEmpty {
                 all += applyReadabilityFloor(
-                    [(sane(seg.t0), sane(seg.t1), labelled(seg.text, for: seg) + "\n" + tr)], limit: limit)
+                    [(sane(seg.t0), sane(seg.t1), seg.text + "\n" + tr)], limit: limit)
                 continue
             }
-            let labelledCues = cues(from: seg).map { (t0: $0.t0, t1: $0.t1, text: labelled($0.text, for: seg)) }
-            all += applyReadabilityFloor(labelledCues, limit: limit)
+            all += applyReadabilityFloor(cues(from: seg), limit: limit)
         }
         return settle(all)
     }
@@ -504,12 +503,6 @@ enum Export {
                 + "\(timestamp(block.end, separator: "."))\n\(block.body)\n\n"
         }
         return out
-    }
-
-    private static func labelled(_ text: String, for segment: Segment) -> String {
-        guard let label = CaptionSpeakerAnnotation.label(speaker: segment.speaker,
-            overlapping: segment.overlappingSpeech == true, localized: false) else { return text }
-        return "[\(label)] \(text)"
     }
 
     // MARK: - Saving

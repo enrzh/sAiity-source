@@ -230,10 +230,6 @@ struct SnapshotRenderTests {
         CaptionHistoryEntry(sentenceID: 2, original: "Ehrlich gesagt können wir eine Woche früher liefern.",
                             translation: "Honestly, we can deliver a week earlier."),
     ]
-    private let speakers = [
-        CaptionHistoryEntry(sentenceID: 1, original: "Can everyone see the slides?", speakerLabel: "Speaker 1"),
-        CaptionHistoryEntry(sentenceID: 2, original: "Yes, but the text is a little small.", speakerLabel: "Speaker 2"),
-    ]
 
     /// What the bubble is drawn over: the photo-like stage of the mode, or a
     /// flat worst case.
@@ -315,12 +311,11 @@ struct SnapshotRenderTests {
         }
     }
 
-    @Test("caption bubble: text, translation, speakers, controls", arguments: Snapshot.Mode.allCases)
+    @Test("caption bubble: text, translation, controls", arguments: Snapshot.Mode.allCases)
     func bubbleStates(_ mode: Snapshot.Mode) throws {
         let base = CaptionStyle()
         try bubbleShot(name: "bubble-two-lines", mode: mode, style: base, entries: twoLines)
         try bubbleShot(name: "bubble-translation", mode: mode, style: base, entries: translated)
-        try bubbleShot(name: "bubble-speakers", mode: mode, style: base, entries: speakers)
         try bubbleShot(name: "bubble-controls", mode: mode, style: base, entries: twoLines,
                        controlsVisible: true, recording: true)
         try bubbleShot(name: "bubble-controls-saved", mode: mode, style: base, entries: twoLines,

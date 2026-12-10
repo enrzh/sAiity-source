@@ -109,10 +109,9 @@ struct OrderingTests {
     }
 
     @Test("legacy speaker metadata is ignored by exports")
-    func legacySpeakerMetadataDoesNotLeakIntoExports() {
-        let legacy = Segment(i: 0, t0: 0, t1: 2, text: "Hallo world.",
-                             loc: "de-DE", tr: "Hello world.", trLoc: "en",
-                             words: nil, speaker: "speaker-1")
+    func legacySpeakerMetadataDoesNotLeakIntoExports() throws {
+        let json = #"{"i":0,"t0":0,"t1":2,"text":"Hallo world.","loc":"de-DE","tr":"Hello world.","trLoc":"en","speaker":"voice-1","overlappingSpeech":true}"#
+        let legacy = try JSONDecoder().decode(Segment.self, from: Data(json.utf8))
         #expect(Export.txt([legacy]) == "Hallo world.\nHello world.")
         #expect(Export.srt([legacy]).contains("\nHallo world.\nHello world.\n"))
         #expect(Export.vtt([legacy]).contains("\nHallo world.\nHello world.\n"))

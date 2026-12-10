@@ -7,7 +7,6 @@ import SwiftUI
 /// apart from the view.
 struct BubblePreviewModel: Equatable {
     struct Line: Equatable {
-        var speaker: String?
         var original: String
         var translation: String?
     }
@@ -27,7 +26,7 @@ struct BubblePreviewModel: Equatable {
         self.style = effective
         let showsTranslation = translating && style.showTranslation
         lines = Self.sample.map { line in
-            Line(speaker: line.speaker, original: line.original,
+            Line(original: line.original,
                  translation: showsTranslation ? line.translation : nil)
         }
         dimmed = style.hidden
@@ -35,11 +34,9 @@ struct BubblePreviewModel: Equatable {
 
     /// Sample content, not interface text: what captions look like.
     static let sample: [Line] = [
-        Line(speaker: nil,
-             original: "So the first thing we need to figure out is where the budget is going.",
+        Line(original: "So the first thing we need to figure out is where the budget is going.",
              translation: "Zuerst müssen wir klären, wohin das Budget fließt."),
-        Line(speaker: nil,
-             original: "And honestly, I think we can ship a week earlier.",
+        Line(original: "And honestly, I think we can ship a week earlier.",
              translation: "Ehrlich gesagt können wir eine Woche früher liefern."),
     ]
 

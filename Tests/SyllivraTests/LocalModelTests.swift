@@ -9,11 +9,9 @@ struct LocalModelTests {
     @Test("Nothing is badged in use before it is downloaded")
     func nothingClaimsToBeInUseWhenEmpty() {
         withIsolatedPreferences { preferences in
-            // Speaker labels off is "nothing chosen" for that row. The speech
-            // and translation models count as in use only with their files,
-            // so even a translation target set does not badge them.
+            // The speech and translation models count as in use only with
+            // their files, so even a translation target set does not badge them.
             preferences.translateTo = "de"
-            preferences.captionIdentifySpeakers = false
             for a in ModelRegistry.snapshot() where !a.isInstalled {
                 #expect(!a.asset.isInUse(), "\(a.asset.id) claims to be in use without its files")
             }

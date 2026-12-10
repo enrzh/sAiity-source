@@ -160,7 +160,7 @@ struct ExportPropertyTests {
             let translated = r.bool(0.35)
             return Segment(i: r.int(in: 0...5), t0: anyTime(&r), t1: anyTime(&r), text: anyText(&r), loc: "en",
                            tr: translated ? anyText(&r) : (r.bool(0.1) ? "" : nil), trLoc: "de", words: words,
-                           turn: r.bool(0.2) ? true : nil, speaker: r.bool(0.2) ? "voice-1" : nil)
+                           turn: r.bool(0.2) ? true : nil)
         }
     }
 

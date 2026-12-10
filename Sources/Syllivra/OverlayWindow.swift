@@ -809,7 +809,6 @@ final class GlyphOutlineView: NSView {
 
 private final class CaptionRowView: NSView {
     let original = CaptionTextField(labelWithString: "")
-    private let speaker = CaptionTextField(labelWithString: "")
     let translation = CaptionTextField(labelWithString: "")
     private var style = CaptionStyle()
     private var originalPointSize: CGFloat?
@@ -827,18 +826,12 @@ private final class CaptionRowView: NSView {
         // scroll document is first being displayed on macOS 27.
         translatesAutoresizingMaskIntoConstraints = true
         // The glyph outlines sit under all the text.
-        for text in [original, translation, speaker] {
+        for text in [original, translation] {
             text.outlineView.isHidden = true
             addSubview(text.outlineView)
         }
         addSubview(original)
         addSubview(translation)
-        addSubview(speaker)
-        speaker.font = .systemFont(ofSize: Tokens.Bubble.speakerFontSize, weight: .semibold)
-        speaker.textColor = .secondaryLabelColor
-        speaker.alignment = .center
-        speaker.isHidden = true
-        speaker.setAccessibilityRole(.staticText)
         for text in [original, translation] {
             text.alignment = .center
             text.lineBreakMode = .byWordWrapping
@@ -870,10 +863,6 @@ private final class CaptionRowView: NSView {
                                               width: width,
                                               maxLines: style.original.maxLines)
         var top = bounds.height
-        if !speaker.isHidden {
-            speaker.frame = NSRect(x: 0, y: max(0, top - 18), width: width, height: 16)
-            top -= 20
-        }
         original.frame = NSRect(x: 0,
                                 y: max(0, top - originalHeight),
                                 width: width,
@@ -914,8 +903,6 @@ private final class CaptionRowView: NSView {
         self.style = style
         original.font = style.original.font
         original.textColor = style.original.color
-        speaker.textColor = style.original.color
-        speaker.alphaValue = style.original.opacity * 0.75
         // Translucent surfaces: a soft shadow keeps the letters' edges
         // readable where a bright picture shows through the glass. As the
         // Background setting fades the surface, it grows into a halo and a
@@ -923,7 +910,7 @@ private final class CaptionRowView: NSView {
         let shadow = BubbleLegibility.textShadow(for: style.glassStyle,
                                                  backgroundOpacity: style.backgroundOpacity)
         let outlineAlpha = BubbleBackdrop(style: style).glyphOutlineAlpha
-        for text in [original, translation, speaker] {
+        for text in [original, translation] {
             text.shadow = shadow
             text.outlineAlpha = outlineAlpha
         }
@@ -940,8 +927,6 @@ private final class CaptionRowView: NSView {
 
     func set(entry: CaptionHistoryEntry, style: CaptionStyle, staleDim: CGFloat,
              reserveTranslation: Bool) {
-        speaker.stringValue = entry.speakerLabel ?? ""
-        speaker.isHidden = entry.speakerLabel == nil
         original.stringValue = entry.original
         translation.stringValue = entry.translation ?? ""
         apply(style: style,
@@ -990,7 +975,6 @@ private final class CaptionRowView: NSView {
                                                      maxLines: style.original.maxLines)
         let original = textHeight(entry.original, font: originalFont,
                                   width: width, maxLines: style.original.maxLines)
-            + (entry.speakerLabel == nil ? 0 : 20)
         guard style.showTranslation,
               reserveTranslation || !(entry.translation ?? "").isEmpty else {
             return original
@@ -1653,11 +1637,6 @@ final class OverlayWindow: NSPanel {
             history.upsertTranslation(text, forSentenceID: sentenceID, stale: stale)
         }
         renderHistory(changedSentenceID: text.isEmpty ? nil : sentenceID, immediate: true)
-    }
-
-    func showSpeaker(_ label: String?, forSentenceID sentenceID: Int) {
-        history.setSpeaker(label, forSentenceID: sentenceID)
-        renderHistory(changedSentenceID: sentenceID, immediate: true)
     }
 
     /// The source moved on while this translation stayed. Same dimming as
