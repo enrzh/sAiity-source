@@ -259,7 +259,7 @@ struct UISnapshotTests {
         }
         let scenes: [(String, StatusMenuModel.Input, Date?, (StatusPanelModel) -> Void)] = [
             ("idle", input(.idle, status: "Captions off"), nil, { _ in }),
-            ("running", input(.running, status: "Listening · Zoom"), Date().addingTimeInterval(-754), { m in
+            ("running", input(.running, status: "Listening · German"), Date().addingTimeInterval(-754), { m in
                 m.highlighted = 1 }),
             ("recording", input(.running, status: "Listening", recording: 12), Date().addingTimeInterval(-754), { _ in }),
             ("submenu", input(.idle, status: "Captions off"), nil, { m in
