@@ -61,5 +61,27 @@ enum Tokens {
         /// Speaker labels sit above the line they belong to.
         static let speakerFontSize: CGFloat = 13
         static let speakerGap: CGFloat = 2
+
+        // MARK: Background setting (see `BubbleBackdrop`)
+
+        /// What the content view still paints once the container fades: below
+        /// what the eye can see (under 1 % black), above zero, so the window
+        /// server keeps treating the bubble's region as part of the window.
+        static let hitFloorAlpha: CGFloat = 1.5 / 255
+        /// The dark outline around each glyph with no background at all.
+        static let glyphOutlineAlpha: CGFloat = 0.85
+        /// The outline's total stroke width, as a percentage of the point
+        /// size (half of it lies outside the glyph): about 1.8 pt at 30 pt.
+        static let glyphOutlineWidthPercent: CGFloat = 12
+        /// The soft shadow around the outlined glyphs with no background.
+        static let haloShadowAlpha: CGFloat = 0.9
+        static let haloShadowBlur: CGFloat = 3.5
+        /// The dark disc behind each hover control and the pill behind the
+        /// status text with no background.
+        static let controlBackingAlpha: CGFloat = 0.5
+        /// The faint outline that shows the bubble's extent on hover.
+        static let hoverOutlineWidth: CGFloat = 1
+        static let hoverOutlineLight: CGFloat = 0.7
+        static let hoverOutlineDark: CGFloat = 0.45
     }
 }

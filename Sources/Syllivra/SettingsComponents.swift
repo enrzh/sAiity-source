@@ -190,6 +190,58 @@ struct BubbleTextSizeSlider: View {
     }
 }
 
+/// How much of the bubble's background is drawn, for every look: 100 % is
+/// the look as designed, 0 % leaves only the text floating over the picture.
+/// Applied while dragging, to the preview above and to the live bubble.
+struct BubbleBackgroundSlider: View {
+    @Binding var style: CaptionStyle
+    /// Reduce Transparency or Increase Contrast is on: the system keeps an
+    /// opaque backing, so the slider is disabled and says why.
+    var systemKeepsBackground = false
+
+    private var opacity: Binding<Double> {
+        Binding(
+            get: { systemKeepsBackground ? 1 : style.backgroundOpacity },
+            set: { value in
+                var updated = style
+                updated.backgroundOpacity = CaptionStyle.clampedBackgroundOpacity(value)
+                style = updated
+            })
+    }
+
+    private var percent: Int { Int((opacity.wrappedValue * 100).rounded()) }
+
+    var body: some View {
+        LabeledContent {
+            HStack(spacing: Tokens.Space.xs) {
+                Image(systemName: "square.dashed")
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+                Slider(value: opacity, in: 0...1)
+                    .frame(maxWidth: 200)
+                    .accessibilityLabel(Text("Background"))
+                    .accessibilityValue(Text("\(percent) percent"))
+                Image(systemName: "square.fill")
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+                Text("\(percent)%")
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+                    .frame(width: 44, alignment: .trailing)
+                    .accessibilityHidden(true)
+            }
+        } label: {
+            Text("Background")
+            if systemKeepsBackground {
+                Text("Reduce Transparency or Increase Contrast is on in System Settings, so the bubble keeps its background.")
+            } else {
+                Text("Lower it to let the text float over the picture. The bubble can still be moved and resized.")
+            }
+        }
+        .disabled(systemKeepsBackground)
+    }
+}
+
 // MARK: - Confirmation
 
 /// Deleting a model is a multi-hundred-megabyte download to undo, so the

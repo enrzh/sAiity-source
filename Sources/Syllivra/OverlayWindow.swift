@@ -92,11 +92,22 @@ final class AccessibleIconButton: NSImageView {
     /// Symbol has its own insets, which left the circles at uneven heights.
     override var alignmentRectInsets: NSEdgeInsets { NSEdgeInsetsZero }
 
+    /// A dark disc under the soft circle, for when the bubble's own
+    /// background is faded and nothing else separates the control from the
+    /// picture. 0 (none) with the full background.
+    var backingAlpha: CGFloat = 0 {
+        didSet { if backingAlpha != oldValue { needsDisplay = true } }
+    }
+
     /// A soft circle behind the symbol, so the control reads as a button over
     /// any picture rather than as a loose glyph.
     override func draw(_ dirtyRect: NSRect) {
         let side = min(bounds.width, bounds.height) - 1
         let circle = NSRect(x: bounds.midX - side / 2, y: bounds.midY - side / 2, width: side, height: side)
+        if backingAlpha > 0 {
+            NSColor.black.withAlphaComponent(backingAlpha).setFill()
+            NSBezierPath(ovalIn: circle).fill()
+        }
         NSColor.white.withAlphaComponent(0.16).setFill()
         NSBezierPath(ovalIn: circle).fill()
         super.draw(dirtyRect)
@@ -206,11 +217,23 @@ final class BubbleContentView: NSView {
     private let recordDot = NSView()
     private let recordLabel = NSTextField(labelWithString: String(localized: "Saving transcript"))
     private var copyFlashWork: DispatchWorkItem?
-    private var scrim: NSColor?
+    private(set) var backdrop = BubbleBackdrop(style: CaptionStyle())
     private var surfaceRadius: CGFloat = Tokens.Radius.bubble
+    /// The faint outline that shows where the bubble is while the pointer is
+    /// over it, or while it is being moved or resized.
+    private let outline = BubbleOutlineView()
+    /// Small backings behind the status pills, shown as the background fades.
+    private let recordingBacking = NSView()
+    private let statusBacking = NSView()
+    private var pointerInside = false
+    private var isDraggingBubble = false
+    private var isResizingBubble = false
 
     var isRecording = false {
-        didSet { recordingPill.isHidden = !isRecording }
+        didSet {
+            recordingPill.isHidden = !isRecording
+            recordingBacking.isHidden = !isRecording
+        }
     }
 
     /// The hover controls, in reading order. The test harness reveals them.
@@ -222,17 +245,84 @@ final class BubbleContentView: NSView {
     }
     required init?(coder: NSCoder) { fatalError() }
 
-    /// The minimum darkness under the text on translucent surfaces.
-    func applySurface(scrim: NSColor?, cornerRadius: CGFloat) {
-        self.scrim = scrim
+    /// The minimum darkness under the text on translucent surfaces, and the
+    /// backings the Background setting needs as the container fades.
+    func applySurface(backdrop: BubbleBackdrop, cornerRadius: CGFloat) {
+        self.backdrop = backdrop
         surfaceRadius = cornerRadius
+        outline.cornerRadius = cornerRadius
+        for button in [copyButton, saveButton, clearButton, jumpButton] {
+            button.backingAlpha = backdrop.controlBackingAlpha
+        }
+        for backing in [recordingBacking, statusBacking] {
+            backing.layer?.backgroundColor = NSColor.black.withAlphaComponent(backdrop.controlBackingAlpha).cgColor
+        }
+        updateOutline(animated: false)
         needsDisplay = true
     }
 
+    /// The fill under everything: the scrim, and at a faded background at
+    /// least the invisible hit floor, so no pixel of the bubble is fully
+    /// transparent (see `BubbleBackdrop.contentFillAlpha`).
     override func draw(_ dirtyRect: NSRect) {
-        guard let scrim else { return }
-        scrim.setFill()
+        let alpha = backdrop.contentFillAlpha
+        guard alpha > 0 else { return }
+        NSColor.black.withAlphaComponent(alpha).setFill()
         NSBezierPath(roundedRect: bounds, xRadius: surfaceRadius, yRadius: surfaceRadius).fill()
+    }
+
+    // MARK: - Hover outline
+
+    /// Whether the outline is showing: the pointer is over the bubble, or the
+    /// bubble is being moved or resized.
+    var showsHoverOutline: Bool { pointerInside || isDraggingBubble || isResizingBubble }
+
+    /// The outline's current target alpha. 0 at rest and at the full
+    /// background, whose own edge already shows the extent.
+    var hoverOutlineAlpha: CGFloat { showsHoverOutline ? backdrop.hoverOutlineAlpha : 0 }
+
+    /// Sets the pointer-inside state the tracking area normally reports; the
+    /// snapshot harness and tests use it to show the hover state.
+    func setPointerInside(_ inside: Bool, animated: Bool = true) {
+        pointerInside = inside
+        updateOutline(animated: animated)
+    }
+
+    private func updateOutline(animated: Bool) {
+        let target = hoverOutlineAlpha
+        guard outline.alphaValue != target else { return }
+        let duration = animated
+            ? Self.controlFadeDuration(reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+            : 0
+        guard duration > 0 else {
+            outline.alphaValue = target
+            return
+        }
+        NSAnimationContext.runAnimationGroup { ctx in
+            ctx.duration = duration
+            ctx.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            outline.animator().alphaValue = target
+        }
+    }
+
+    /// Whether the pointer is over the bubble right now, for after a drag or
+    /// a resize, when no enter or exit event may have arrived.
+    private func pointerIsInsideNow() -> Bool {
+        guard let window else { return false }
+        return bounds.contains(convert(window.mouseLocationOutsideOfEventStream, from: nil))
+    }
+
+    override func viewWillStartLiveResize() {
+        super.viewWillStartLiveResize()
+        isResizingBubble = true
+        updateOutline(animated: true)
+    }
+
+    override func viewDidEndLiveResize() {
+        super.viewDidEndLiveResize()
+        isResizingBubble = false
+        pointerInside = pointerIsInsideNow()
+        updateOutline(animated: true)
     }
 
     private static func symbol(_ name: String) -> NSImage? {
@@ -316,6 +406,23 @@ final class BubbleContentView: NSView {
             b.onAccessibilityFocus = { [weak self] in self?.setControls(visible: true) }
         }
 
+        // First, so it sits under the text and the controls. Never hit:
+        // it only draws.
+        outline.frame = bounds
+        outline.autoresizingMask = [.width, .height]
+        outline.alphaValue = 0
+        addSubview(outline)
+        for backing in [recordingBacking, statusBacking] {
+            backing.wantsLayer = true
+            backing.layer?.cornerRadius = 8
+            backing.layer?.backgroundColor = NSColor.clear.cgColor
+            backing.translatesAutoresizingMaskIntoConstraints = false
+            backing.setAccessibilityElement(false)
+            addSubview(backing)
+        }
+        recordingBacking.isHidden = true
+        statusBacking.isHidden = true
+
         for v in [copyButton, saveButton, clearButton, jumpButton, recordingPill, transcriptStatus] {
             v.translatesAutoresizingMaskIntoConstraints = false
             addSubview(v)
@@ -339,6 +446,15 @@ final class BubbleContentView: NSView {
             transcriptStatus.leadingAnchor.constraint(greaterThanOrEqualTo: leadingAnchor, constant: Tokens.Space.l),
             transcriptStatus.centerYAnchor.constraint(equalTo: centerY, constant: controlStripHeight / 2),
             transcriptStatus.heightAnchor.constraint(equalToConstant: size),
+            // The backings frame the pills without moving them.
+            recordingBacking.leadingAnchor.constraint(equalTo: recordingPill.leadingAnchor, constant: -Tokens.Space.xs),
+            recordingBacking.trailingAnchor.constraint(equalTo: recordingPill.trailingAnchor, constant: Tokens.Space.xs),
+            recordingBacking.topAnchor.constraint(equalTo: recordingPill.topAnchor, constant: -Tokens.Space.xxs),
+            recordingBacking.bottomAnchor.constraint(equalTo: recordingPill.bottomAnchor, constant: Tokens.Space.xxs),
+            statusBacking.leadingAnchor.constraint(equalTo: transcriptStatus.leadingAnchor, constant: -Tokens.Space.xxs),
+            statusBacking.trailingAnchor.constraint(equalTo: transcriptStatus.trailingAnchor, constant: Tokens.Space.xxs),
+            statusBacking.topAnchor.constraint(equalTo: transcriptStatus.topAnchor, constant: Tokens.Space.xxs),
+            statusBacking.bottomAnchor.constraint(equalTo: transcriptStatus.bottomAnchor, constant: -Tokens.Space.xxs),
         ]
         for b in [saveButton, copyButton, clearButton, jumpButton] {
             constraints += [
@@ -354,6 +470,7 @@ final class BubbleContentView: NSView {
         openTranscript = open
         transcriptStatus.title = message
         transcriptStatus.isHidden = false
+        statusBacking.isHidden = false
         transcriptStatus.isEnabled = open != nil
         transcriptStatus.toolTip = open == nil ? message : String(localized: "Open transcript")
         transcriptStatus.setAccessibilityLabel(message)
@@ -400,10 +517,13 @@ final class BubbleContentView: NSView {
 
     override func mouseEntered(with event: NSEvent) {
         setControls(visible: true)
+        setPointerInside(true)
     }
 
     override func mouseExited(with event: NSEvent) {
         setControls(visible: false)
+        // A drag in progress keeps the outline until it ends.
+        setPointerInside(false)
         NSCursor.arrow.set()
         // Always fall back to click-through when the cursor leaves.
         window?.ignoresMouseEvents = true
@@ -411,11 +531,7 @@ final class BubbleContentView: NSView {
 
     override func mouseMoved(with event: NSEvent) {
         let p = convert(event.locationInWindow, from: nil)
-        // The resize band stays live even in click-through mode. It is 8 pt, so
-        // it costs the video underneath almost nothing, and without it the
-        // bubble is resizable in principle and ungrabbable in practice.
-        let interactive = dragRegion.insetBy(dx: -armSlack, dy: -armSlack).contains(p)
-            || resizeCursor(at: p) != nil
+        let interactive = isInteractive(at: p)
         if window?.ignoresMouseEvents != !interactive {
             window?.ignoresMouseEvents = !interactive
         }
@@ -430,6 +546,20 @@ final class BubbleContentView: NSView {
         } else {
             NSCursor.openHand.set()
         }
+    }
+
+    /// Whether a click at `p` belongs to the bubble rather than to the app
+    /// below: the drag region (the top strip, or the whole bubble when clicks
+    /// do not pass through) and the resize band. Geometry only: it does not
+    /// depend on what the bubble draws, so the Background setting never
+    /// changes it.
+    ///
+    /// The resize band stays live even in click-through mode. It is 8 pt, so
+    /// it costs the video underneath almost nothing, and without it the
+    /// bubble is resizable in principle and ungrabbable in practice.
+    func isInteractive(at p: NSPoint) -> Bool {
+        dragRegion.insetBy(dx: -armSlack, dy: -armSlack).contains(p)
+            || resizeCursor(at: p) != nil
     }
 
     /// How wide the grab band around each edge is. Matches the band `mouseDown`
@@ -545,7 +675,13 @@ final class BubbleContentView: NSView {
         // performDrag hands the gesture to the window server: exact, and it keeps
         // the window participating in Space switching. It works even with
         // isMovable = false, which is what kills accidental background drags.
+        // The outline stays while the bubble moves.
+        isDraggingBubble = true
+        updateOutline(animated: true)
         window?.performDrag(with: event)
+        isDraggingBubble = false
+        pointerInside = pointerIsInsideNow()
+        updateOutline(animated: true)
     }
 
     private func flashCopied() {
@@ -563,15 +699,118 @@ final class BubbleContentView: NSView {
     }
 }
 
+/// The faint outline of the bubble's extent. A light line inside a dark one,
+/// so it shows over bright and dark pictures alike. Draws only: hit testing
+/// passes through it to the bubble.
+final class BubbleOutlineView: NSView {
+    var cornerRadius: CGFloat = Tokens.Radius.bubble {
+        didSet { if cornerRadius != oldValue { needsDisplay = true } }
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let width = Tokens.Bubble.hoverOutlineWidth
+        let outer = bounds.insetBy(dx: width / 2, dy: width / 2)
+        let dark = NSBezierPath(roundedRect: outer, xRadius: cornerRadius, yRadius: cornerRadius)
+        dark.lineWidth = width * 2
+        NSColor.black.withAlphaComponent(Tokens.Bubble.hoverOutlineDark).setStroke()
+        dark.stroke()
+        let inner = bounds.insetBy(dx: width * 1.5, dy: width * 1.5)
+        let light = NSBezierPath(roundedRect: inner, xRadius: max(0, cornerRadius - width),
+                                 yRadius: max(0, cornerRadius - width))
+        light.lineWidth = width
+        NSColor.white.withAlphaComponent(Tokens.Bubble.hoverOutlineLight).setStroke()
+        light.stroke()
+    }
+
+    override func isAccessibilityElement() -> Bool { false }
+}
+
 /// A single original/translation pair in the scrollable subtitle history.
 final class FlippedDocumentView: NSView {
     override var isFlipped: Bool { true }
 }
 
+/// A caption label that can have a dark outline around its glyphs, for when
+/// the bubble's background is faded and the text floats over the picture.
+///
+/// The label itself draws exactly as a plain label: overriding its drawing
+/// changes how AppKit renders the text, which would alter the full-background
+/// look. The outline is a sibling view under the label (`GlyphOutlineView`)
+/// that follows its frame, alpha and visibility, and is hidden while the
+/// outline is off.
+final class CaptionTextField: NSTextField {
+    let outlineView = GlyphOutlineView()
+
+    /// Alpha of the outline, 0…1. 0 hides it.
+    var outlineAlpha: CGFloat = 0 {
+        didSet {
+            guard outlineAlpha != oldValue else { return }
+            outlineView.strength = outlineAlpha
+            syncOutline()
+        }
+    }
+
+    override var frame: NSRect { didSet { outlineView.frame = frame } }
+    override var alphaValue: CGFloat { didSet { outlineView.alphaValue = alphaValue } }
+    override var isHidden: Bool { didSet { syncOutline() } }
+    override var shadow: NSShadow? { didSet { syncOutline() } }
+    override var stringValue: String { didSet { outlineView.needsDisplay = true } }
+    override var font: NSFont? { didSet { outlineView.needsDisplay = true } }
+
+    private func syncOutline() {
+        outlineView.label = self
+        outlineView.isHidden = isHidden || outlineAlpha <= 0
+        outlineView.shadow = outlineView.isHidden ? nil : shadow
+        outlineView.frame = frame
+        outlineView.alphaValue = alphaValue
+        outlineView.needsDisplay = true
+    }
+}
+
+/// The dark outline under a `CaptionTextField`'s glyphs: the label's own text
+/// stroked, with the label's layout, so the label drawn on top covers the
+/// inner half and only the part outside each glyph shows. Never hit-tested
+/// and not an accessibility element.
+final class GlyphOutlineView: NSView {
+    weak var label: NSTextField?
+    var strength: CGFloat = 0 {
+        didSet { if strength != oldValue { needsDisplay = true } }
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    override func isAccessibilityElement() -> Bool { false }
+
+    override func draw(_ dirtyRect: NSRect) {
+        guard strength > 0, let label, !label.stringValue.isEmpty,
+              let cell = label.cell?.copy() as? NSTextFieldCell,
+              let context = NSGraphicsContext.current?.cgContext else { return }
+        let stroked = NSMutableAttributedString(attributedString: label.attributedStringValue)
+        let range = NSRange(location: 0, length: stroked.length)
+        // A positive width strokes without filling.
+        stroked.addAttributes([.strokeColor: NSColor.black,
+                               .strokeWidth: Tokens.Bubble.glyphOutlineWidthPercent,
+                               .foregroundColor: NSColor.black], range: range)
+        stroked.removeAttribute(.shadow, range: range)
+        cell.attributedStringValue = stroked
+        context.saveGState()
+        // Round joins: no miter spikes at sharp corners like "v" and "w".
+        context.setLineJoin(.round)
+        // One transparency layer, so where neighbouring glyphs' outlines
+        // overlap they do not darken twice.
+        context.setAlpha(strength)
+        context.beginTransparencyLayer(auxiliaryInfo: nil)
+        cell.drawInterior(withFrame: bounds, in: self)
+        context.endTransparencyLayer()
+        context.restoreGState()
+    }
+}
+
 private final class CaptionRowView: NSView {
-    let original = NSTextField(labelWithString: "")
-    private let speaker = NSTextField(labelWithString: "")
-    let translation = NSTextField(labelWithString: "")
+    let original = CaptionTextField(labelWithString: "")
+    private let speaker = CaptionTextField(labelWithString: "")
+    let translation = CaptionTextField(labelWithString: "")
     private var style = CaptionStyle()
     private var originalPointSize: CGFloat?
     private var translationPointSize: CGFloat?
@@ -587,6 +826,11 @@ private final class CaptionRowView: NSView {
         // free of Auto Layout also removes a second re-entry point while the
         // scroll document is first being displayed on macOS 27.
         translatesAutoresizingMaskIntoConstraints = true
+        // The glyph outlines sit under all the text.
+        for text in [original, translation, speaker] {
+            text.outlineView.isHidden = true
+            addSubview(text.outlineView)
+        }
         addSubview(original)
         addSubview(translation)
         addSubview(speaker)
@@ -673,9 +917,16 @@ private final class CaptionRowView: NSView {
         speaker.textColor = style.original.color
         speaker.alphaValue = style.original.opacity * 0.75
         // Translucent surfaces: a soft shadow keeps the letters' edges
-        // readable where a bright picture shows through the glass.
-        let shadow = BubbleLegibility.textShadow(for: style.glassStyle)
-        for text in [original, translation, speaker] { text.shadow = shadow }
+        // readable where a bright picture shows through the glass. As the
+        // Background setting fades the surface, it grows into a halo and a
+        // dark outline borders every glyph, so the text floats legibly.
+        let shadow = BubbleLegibility.textShadow(for: style.glassStyle,
+                                                 backgroundOpacity: style.backgroundOpacity)
+        let outlineAlpha = BubbleBackdrop(style: style).glyphOutlineAlpha
+        for text in [original, translation, speaker] {
+            text.shadow = shadow
+            text.outlineAlpha = outlineAlpha
+        }
         original.alphaValue = style.original.opacity
         original.maximumNumberOfLines = style.original.maxLines
         translation.font = style.translation.font

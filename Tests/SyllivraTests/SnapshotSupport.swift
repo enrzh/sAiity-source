@@ -243,9 +243,13 @@ enum Snapshot {
 
     /// Draws a blurred, tinted copy of the backdrop under `frame`, standing in
     /// for the window-server material that offscreen rendering cannot capture.
+    /// `alpha` is the app's own material alpha (`BubbleBackdrop.materialAlpha`):
+    /// the stand-in fades exactly as much as the real material is told to,
+    /// and at 0 nothing is drawn, so a render cannot show a container the app
+    /// did not draw.
     static func glassUnderlay(on stage: NSBitmapImageRep, frame: CGRect, cornerRadius: CGFloat,
-                              tint: NSColor) {
-        guard let cg = stage.cgImage else { return }
+                              tint: NSColor, alpha: CGFloat = 1) {
+        guard alpha > 0, let cg = stage.cgImage else { return }
         let context = CIContext()
         let input = CIImage(cgImage: cg)
         let blurred = input.clampedToExtent()
@@ -257,11 +261,29 @@ enum Snapshot {
         draw(into: stage) { _ in
             NSGraphicsContext.saveGraphicsState()
             NSBezierPath(roundedRect: frame, xRadius: cornerRadius, yRadius: cornerRadius).addClip()
-            blurredRep.draw(in: CGRect(origin: .zero, size: stage.size))
-            tint.setFill()
-            frame.fill()
+            if alpha >= 1 {
+                blurredRep.draw(in: CGRect(origin: .zero, size: stage.size))
+                tint.setFill()
+                frame.fill()
+            } else {
+                blurredRep.draw(in: CGRect(origin: .zero, size: stage.size),
+                                from: .zero, operation: .sourceOver, fraction: alpha,
+                                respectFlipped: false, hints: nil)
+                tint.withAlphaComponent(tint.alphaComponent * alpha).setFill()
+                frame.fill(using: .sourceOver)
+            }
             NSGraphicsContext.restoreGraphicsState()
         }
+    }
+
+    /// A flat stage, for the worst cases: a white frame and a black one.
+    static func flatStage(size: NSSize, color: NSColor) -> NSBitmapImageRep {
+        let rep = makeRep(size: size)
+        draw(into: rep) { r in
+            color.setFill()
+            r.fill()
+        }
+        return rep
     }
 
     static func composite(_ foreground: NSBitmapImageRep, onto stage: NSBitmapImageRep, at origin: CGPoint) {

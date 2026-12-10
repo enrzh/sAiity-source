@@ -53,8 +53,28 @@ struct BubblePreviewModel: Equatable {
     var width: CGFloat {
         BubbleGeometry.readableWidth(fontSize: CGFloat(style.original.fontSize)) * Self.scale
     }
-    var showsShadow: Bool { BubbleLegibility.textShadow(for: style.glassStyle) != nil }
-    var scrimOpacity: Double { Double(BubbleLegibility.scrim(for: style.glassStyle)?.alphaComponent ?? 0) }
+    /// How much of the container the live bubble draws, from the same
+    /// `BubbleBackdrop` it uses.
+    var backdrop: BubbleBackdrop { BubbleBackdrop(style: style) }
+    /// The Background setting as drawn, 0…1 (1 under Reduce Transparency or
+    /// Increase Contrast).
+    var backgroundOpacity: Double { backdrop.opacity }
+    var materialOpacity: Double { Double(backdrop.materialAlpha) }
+    var showsShadow: Bool {
+        BubbleLegibility.textShadow(for: style.glassStyle, backgroundOpacity: style.backgroundOpacity) != nil
+    }
+    var scrimOpacity: Double { Double(backdrop.scrimAlpha) }
+    /// The glyph outline's alpha; SwiftUI has no stroked text, so the preview
+    /// draws it as a tight dark shadow.
+    var outlineOpacity: Double { Double(backdrop.glyphOutlineAlpha) }
+    var shadowOpacity: Double {
+        Double(BubbleLegibility.textShadow(for: style.glassStyle, backgroundOpacity: style.backgroundOpacity)?
+            .shadowColor?.alphaComponent ?? 0)
+    }
+    var shadowRadius: CGFloat {
+        (BubbleLegibility.textShadow(for: style.glassStyle, backgroundOpacity: style.backgroundOpacity)?
+            .shadowBlurRadius ?? 0) * Self.scale
+    }
 
     /// What VoiceOver reads for the preview as a whole.
     var accessibilityLabel: String {
@@ -105,16 +125,36 @@ struct BubblePreview: View {
     @ViewBuilder
     private var surface: some View {
         let shape = RoundedRectangle(cornerRadius: model.cornerRadius)
+        // The material fades with the Background setting; the scrim is
+        // already scaled by it, so it sits outside the fade.
         switch model.style.glassStyle {
         case CaptionStyle.solidGlass:
             shape.fill(Color(nsColor: model.style.tintColor ?? NSColor(white: 0.06, alpha: 1)))
+                .opacity(model.materialOpacity)
         case CaptionStyle.liquidGlass, CaptionStyle.clearGlass:
-            shape.fill(Color.black.opacity(model.scrimOpacity))
-                .glassEffect(.regular, in: shape)
+            if model.backdrop.isFull {
+                shape.fill(Color.black.opacity(model.scrimOpacity))
+                    .glassEffect(.regular, in: shape)
+            } else {
+                faded(shape)
+            }
         default:
-            shape.fill(.ultraThinMaterial)
-                .environment(\.colorScheme, .dark)
-                .overlay(shape.fill(Color.black.opacity(model.scrimOpacity)))
+            ZStack {
+                shape.fill(.ultraThinMaterial)
+                    .environment(\.colorScheme, .dark)
+                    .opacity(model.materialOpacity)
+                shape.fill(Color.black.opacity(model.scrimOpacity))
+            }
+        }
+    }
+
+    /// Liquid Glass below the full background: the glass fades on its own,
+    /// with the (already scaled) scrim over it.
+    private func faded(_ shape: RoundedRectangle) -> some View {
+        ZStack {
+            Color.clear.glassEffect(.regular, in: shape)
+                .opacity(model.materialOpacity)
+            shape.fill(Color.black.opacity(model.scrimOpacity))
         }
     }
 
@@ -138,7 +178,13 @@ struct BubblePreview: View {
             }
         }
         .multilineTextAlignment(.center)
-        .shadow(color: .black.opacity(model.showsShadow ? 0.55 : 0), radius: 1.5, y: 1)
+        // The glyph outline as two tight shadows (each darkens the edge the
+        // previous one drew), then the soft halo.
+        .shadow(color: .black.opacity(model.outlineOpacity), radius: 0.5)
+        .shadow(color: .black.opacity(model.outlineOpacity), radius: 1)
+        .shadow(color: .black.opacity(model.showsShadow ? model.shadowOpacity : 0),
+                radius: model.backdrop.isFull ? 1.5 : max(1.5, model.shadowRadius),
+                y: model.backdrop.isFull ? 1 : 0)
         .padding(.horizontal, model.padding)
         .padding(.top, Tokens.Bubble.topPadding * BubblePreviewModel.scale)
         .padding(.bottom, Tokens.Bubble.bottomPadding * BubblePreviewModel.scale)

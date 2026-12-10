@@ -136,6 +136,18 @@ struct CaptionStyle: Equatable, Codable, Sendable {
     static let liquidGlass = 3
     var glassStyle: Int = regularGlass // regular, clear, solid, or Liquid Glass
     var tintHex: String = ""           // empty = untinted glass
+    /// How much of the bubble's own surface is drawn, 0…1, for every look:
+    /// 1 is the look as designed; lower values fade its material, blur,
+    /// glass, tint and scrim together, and 0 leaves no visible container,
+    /// only the text floating over the picture. The window keeps its frame
+    /// and stays interactive at every value (see `BubbleBackdrop`).
+    var backgroundOpacity: Double = 1
+
+    /// Stored values are clamped, and anything that is not a number reads as
+    /// the full background, so a damaged preference never hides the bubble.
+    static func clampedBackgroundOpacity(_ value: Double) -> Double {
+        value.isFinite ? min(1, max(0, value)) : 1
+    }
 
     var backgroundIsTransparent: Bool {
         get { glassStyle != Self.solidGlass }
@@ -164,7 +176,7 @@ struct CaptionStyle: Equatable, Codable, Sendable {
     var hidden: Bool = false           // hide the bubble without stopping capture
 
     private enum CodingKeys: String, CodingKey {
-        case original, translation, lineGap, cornerRadius, glassStyle, tintHex
+        case original, translation, lineGap, cornerRadius, glassStyle, tintHex, backgroundOpacity
         case widthFraction, screenMargin, maxHeight, autoResize, showTranslation, hidden
     }
 
@@ -175,6 +187,7 @@ struct CaptionStyle: Equatable, Codable, Sendable {
         cornerRadius = 22
         glassStyle = 0
         tintHex = ""
+        backgroundOpacity = 1
         widthFraction = 0.62
         screenMargin = 24
         maxHeight = 260
@@ -193,6 +206,11 @@ struct CaptionStyle: Equatable, Codable, Sendable {
         cornerRadius = try c.decodeIfPresent(Double.self, forKey: .cornerRadius) ?? 22
         glassStyle = try c.decodeIfPresent(Int.self, forKey: .glassStyle) ?? 0
         tintHex = try c.decodeIfPresent(String.self, forKey: .tintHex) ?? ""
+        // Added after the first release: a style saved without it keeps the
+        // full background it was saved with. A value of the wrong type reads
+        // as the default rather than discarding the whole style.
+        backgroundOpacity = Self.clampedBackgroundOpacity(
+            (try? c.decodeIfPresent(Double.self, forKey: .backgroundOpacity)) ?? 1)
         widthFraction = try c.decodeIfPresent(Double.self, forKey: .widthFraction) ?? 0.62
         screenMargin = try c.decodeIfPresent(Double.self, forKey: .screenMargin) ?? 24
         maxHeight = try c.decodeIfPresent(Double.self, forKey: .maxHeight) ?? 260
@@ -359,6 +377,9 @@ extension CaptionStyle {
         var st = self
         if reduceTransparency || increaseContrast {
             st.glassStyle = CaptionStyle.solidGlass
+            // The same answer covers the Background slider: the system
+            // setting asks for an opaque backing, so the bubble keeps it.
+            st.backgroundOpacity = 1
         }
         if increaseContrast {
             st.original.weight = max(st.original.weight, 0.3)
@@ -375,12 +396,78 @@ extension CaptionStyle {
     }
 }
 
+/// How much of the bubble's container is drawn for a style, and what keeps
+/// the text readable as it fades. One value, read by the live bubble, the
+/// settings preview, the tests and the snapshot harness, so there is no second
+/// formula anywhere.
+///
+/// Everything the container is made of (material, blur, glass, tint, solid
+/// fill, scrim) scales with `backgroundOpacity`; the text never does. The
+/// window itself is never faded or hidden: at 0 it keeps its frame, its
+/// tracking area and its accessibility elements, and the content view still
+/// paints `hitFloorAlpha` so the window server treats the region as part of
+/// the window (a fully transparent pixel can fall through to the app below).
+struct BubbleBackdrop: Equatable {
+    /// The stored setting after the system accessibility settings and the
+    /// clamp: 0…1.
+    let opacity: Double
+    let glassStyle: Int
+
+    init(style: CaptionStyle) {
+        opacity = CaptionStyle.clampedBackgroundOpacity(style.backgroundOpacity)
+        glassStyle = style.glassStyle
+    }
+
+    var isFull: Bool { opacity >= 1 }
+
+    /// Alpha of the material views (blur, glass, solid fill and tint, and the
+    /// glass edge they draw). 1 is today's look; 0 draws nothing.
+    var materialAlpha: CGFloat { CGFloat(opacity) }
+
+    /// The dark scrim under the text on the translucent looks, faded with the
+    /// material. None on the solid look, whose fill is already dark.
+    var scrimAlpha: CGFloat {
+        (BubbleLegibility.scrim(for: glassStyle)?.alphaComponent ?? 0) * CGFloat(opacity)
+    }
+
+    /// What the content view fills its rounded rect with: the scrim, but never
+    /// less than the invisible hit floor once the container fades. At 1 it is
+    /// exactly today's scrim (nothing on the solid look).
+    var contentFillAlpha: CGFloat {
+        isFull ? scrimAlpha : max(scrimAlpha, Tokens.Bubble.hitFloorAlpha)
+    }
+
+    /// 0 with the full background, 1 with none. Drives the glyph halo and the
+    /// small backings behind the controls. Grows faster than the background
+    /// fades (1 − o²), so the halo is already strong mid-slider, where a
+    /// half-faded scrim alone would not hold the contrast floor.
+    var floatStrength: CGFloat {
+        let o = CGFloat(opacity)
+        return 1 - o * o
+    }
+
+    /// Peak alpha of the faint outline shown while the pointer is over the
+    /// bubble or it is being moved or resized. None at the full background,
+    /// whose edge is visible anyway.
+    var hoverOutlineAlpha: CGFloat { 1 - CGFloat(opacity) }
+
+    /// Alpha of the dark backing behind each hover control and the status
+    /// pills, so they stay visible when the container is not.
+    var controlBackingAlpha: CGFloat { Tokens.Bubble.controlBackingAlpha * (1 - CGFloat(opacity)) }
+
+    /// Alpha of the dark outline drawn around the glyphs.
+    var glyphOutlineAlpha: CGFloat { Tokens.Bubble.glyphOutlineAlpha * floatStrength }
+}
+
 /// What keeps caption text readable whatever is playing underneath.
 ///
 /// Translucent surfaces show the picture through, so their worst case is a
 /// white frame. Each gets a dark scrim strong enough that white text keeps at
 /// least 3:1 over white (the WCAG minimum for text of caption size) and a
-/// soft shadow on the letters; the solid surface needs neither.
+/// soft shadow on the letters; the solid surface needs neither. As the
+/// Background setting fades the surface, a dark outline around the glyphs
+/// takes over (`BubbleBackdrop.floatStrength`), so the floor holds at every
+/// value down to no background at all.
 enum BubbleLegibility {
     /// Black, drawn under the text on translucent surfaces.
     static func scrim(for glassStyle: Int) -> NSColor? {
@@ -391,22 +478,50 @@ enum BubbleLegibility {
     }
 
     static func textShadow(for glassStyle: Int) -> NSShadow? {
-        guard glassStyle != CaptionStyle.solidGlass else { return nil }
+        textShadow(for: glassStyle, backgroundOpacity: 1)
+    }
+
+    /// The soft shadow on the letters. At the full background it is today's
+    /// (none on the solid look); as the background fades it widens and
+    /// darkens into a halo around the glyph outline.
+    static func textShadow(for glassStyle: Int, backgroundOpacity: Double) -> NSShadow? {
+        var style = CaptionStyle()
+        style.glassStyle = glassStyle
+        style.backgroundOpacity = backgroundOpacity
+        let strength = BubbleBackdrop(style: style).floatStrength
+        let solid = glassStyle == CaptionStyle.solidGlass
+        guard !solid || strength > 0 else { return nil }
+        // The resting shadow each look starts from at the full background.
+        let baseAlpha: CGFloat = solid ? 0 : 0.55
+        let baseBlur: CGFloat = solid ? 0 : 3
+        let baseOffset: CGFloat = solid ? 0 : -1
         let shadow = NSShadow()
-        shadow.shadowColor = NSColor(white: 0, alpha: 0.55)
-        shadow.shadowOffset = NSSize(width: 0, height: -1)
-        shadow.shadowBlurRadius = 3
+        shadow.shadowColor = NSColor(white: 0, alpha: baseAlpha + (Tokens.Bubble.haloShadowAlpha - baseAlpha) * strength)
+        shadow.shadowOffset = NSSize(width: 0, height: baseOffset * (1 - strength))
+        shadow.shadowBlurRadius = baseBlur + (Tokens.Bubble.haloShadowBlur - baseBlur) * strength
         return shadow
     }
 
-    /// The surface the text sits on in the worst case: the scrim over a white
-    /// frame, or the opaque fill of the solid surface.
+    /// The surface the text sits on in the worst case: a white frame under
+    /// whatever the container still draws (the solid fill, the scrim), with
+    /// the glyph outline on top, since that outline is what borders every
+    /// letter. At the full background this is exactly the scrim over white,
+    /// or the opaque fill of the solid surface.
     static func worstCaseBackground(for style: CaptionStyle) -> NSColor {
-        if style.glassStyle == CaptionStyle.solidGlass {
-            return style.tintColor ?? NSColor(white: 0.06, alpha: 1)
+        let backdrop = BubbleBackdrop(style: style)
+        var color = (r: CGFloat(1), g: CGFloat(1), b: CGFloat(1))
+        func over(_ top: NSColor, alpha: CGFloat) {
+            guard alpha > 0, let c = top.usingColorSpace(.sRGB) else { return }
+            color = (c.redComponent * alpha + color.r * (1 - alpha),
+                     c.greenComponent * alpha + color.g * (1 - alpha),
+                     c.blueComponent * alpha + color.b * (1 - alpha))
         }
-        let alpha = scrim(for: style.glassStyle)?.alphaComponent ?? 0
-        return NSColor(white: 1 - alpha, alpha: 1)
+        if style.glassStyle == CaptionStyle.solidGlass {
+            over(style.tintColor ?? NSColor(white: 0.06, alpha: 1), alpha: backdrop.materialAlpha)
+        }
+        over(.black, alpha: backdrop.scrimAlpha)
+        over(.black, alpha: backdrop.glyphOutlineAlpha)
+        return NSColor(srgbRed: color.r, green: color.g, blue: color.b, alpha: 1)
     }
 
     /// WCAG relative luminance of an opaque sRGB colour.

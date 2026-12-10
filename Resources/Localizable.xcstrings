@@ -1,6 +1,42 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Background": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Hintergrund" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Arrière-plan" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Fondo" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "背景" } }
+      }
+    },
+    "%lld percent": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "%lld Prozent" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "%lld pour cent" } },
+        "es": { "stringUnit": { "state": "translated", "value": "%lld por ciento" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "%lld パーセント" } }
+      }
+    },
+    "Lower it to let the text float over the picture. The bubble can still be moved and resized.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Verringere ihn, damit der Text frei über dem Bild schwebt. Die Blase lässt sich weiterhin verschieben und in der Größe ändern." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Réduisez-le pour que le texte flotte sur l’image. La bulle peut toujours être déplacée et redimensionnée." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Redúcelo para que el texto flote sobre la imagen. La burbuja se puede seguir moviendo y redimensionando." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "下げるとテキストが映像の上に浮かんで表示されます。バブルは引き続き移動やサイズ変更ができます。" } }
+      }
+    },
+    "Reduce Transparency or Increase Contrast is on in System Settings, so the bubble keeps its background.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "In den Systemeinstellungen ist „Transparenz reduzieren“ oder „Kontrast erhöhen“ aktiv, daher behält die Blase ihren Hintergrund." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "« Réduire la transparence » ou « Augmenter le contraste » est activé dans Réglages Système : la bulle garde donc son arrière-plan." } },
+        "es": { "stringUnit": { "state": "translated", "value": "«Reducir transparencia» o «Aumentar contraste» está activado en Ajustes del Sistema, así que la burbuja mantiene su fondo." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "システム設定で「透明度を下げる」または「コントラストを上げる」がオンのため、バブルは背景を保持します。" } }
+      }
+    },
     "Needs downloading again": {
       "extractionState": "manual",
       "localizations": {

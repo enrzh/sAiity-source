@@ -157,6 +157,10 @@ struct CaptionsView: View {
             if showsBubble.wrappedValue {
                 BubbleStylePicker(style: $state.style)
                 BubbleTextSizeSlider(style: $state.style)
+                BubbleBackgroundSlider(
+                    style: $state.style,
+                    systemKeepsBackground: NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
+                        || NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast)
             }
         } header: {
             Text("Caption bubble")
