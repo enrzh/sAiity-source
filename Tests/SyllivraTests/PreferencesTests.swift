@@ -107,20 +107,6 @@ import Testing
         }
     }
 
-    @Test("vocabulary keeps its dictation-era keys and formats")
-    func vocabularyStorage() throws {
-        try withIsolatedPreferences { preferences in
-            let defaults = preferences.defaults
-            #expect(preferences.vocabulary == nil && preferences.vocabularyCorrections.isEmpty)
-            CaptionVocabulary.terms = ["Syllivra"]
-            CaptionVocabulary.corrections = [.init(heard: "silly vera", replacement: "Syllivra")]
-            #expect(defaults.array(forKey: "dictationVocabulary") as? [String] == ["Syllivra"])
-            let data = try #require(defaults.data(forKey: "dictationCorrections"))
-            #expect(try JSONDecoder().decode([CaptionVocabulary.Correction].self, from: data)
-                    == [.init(heard: "silly vera", replacement: "Syllivra")])
-        }
-    }
-
     @Test("shortcuts are JSON per action, empty data means none, absent means the default")
     func shortcutStorage() {
         withIsolatedPreferences { preferences in

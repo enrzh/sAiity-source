@@ -42,7 +42,6 @@ Under **Advanced** on the Captions page:
 
 - **Listen to**: everything the Mac plays, or one running app.
 - **End a sentence on a pause**, with an adjustable pause length.
-- **Vocabulary**: up to 50 names and terms to spell your way, and explicit whole-phrase corrections (heard text and its replacement). Nothing is learned automatically.
 - **Announce captions to VoiceOver**.
 
 ## Translation

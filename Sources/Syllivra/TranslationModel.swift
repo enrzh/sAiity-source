@@ -52,10 +52,9 @@ enum TranslationProcedure {
         guard TranslationLanguage.satisfiesOutputVariant(in: text, target: target) else { return false }
         // A high-confidence dominant reading can hide a short foreign word
         // ("Can you bitte send it today?"). Such words must reach translation.
-        let protected = CaptionVocabulary.termsPresent(in: text)
         let words = text.split(whereSeparator: { !$0.isLetter }).map(String.init)
         if words.contains(where: { word in
-            guard word.count >= 4, !protected.contains(word),
+            guard word.count >= 4,
                   let reading = LanguageRecognizerPool.shared.classify(word), reading.probability >= 0.9 else { return false }
             return !TranslationLanguage.isSame(reading.language.rawValue, as: target)
         }) { return false }

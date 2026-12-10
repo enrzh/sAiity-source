@@ -7,7 +7,7 @@ import Observation
 /// values. Key names and stored formats are those earlier builds wrote, so
 /// existing users keep their settings; nothing here migrates anything.
 ///
-/// Not tied to an actor: hot keys, the caption vocabulary and the speech-gap
+/// Not tied to an actor: hot keys and the speech-gap
 /// detector read their settings off the main thread. The only stored state is
 /// the `UserDefaults` itself (thread-safe) and the decoded-style cache, which
 /// has its own lock. Every accessor reports reads and writes to Observation,
@@ -44,10 +44,6 @@ final class Preferences: @unchecked Sendable {
         static let captionStyle = "captionStyle"
         static let captionFrame = "captionFrame"
         static let captionUserWidth = "captionUserWidth"
-        // The caption vocabulary predates the removal of dictation; it keeps
-        // the dictation-era names so existing lists survive.
-        static let vocabulary = "dictationVocabulary"
-        static let vocabularyCorrections = "dictationCorrections"
 
         // Translation
         static let translateTo = "translateTo"
@@ -160,26 +156,6 @@ final class Preferences: @unchecked Sendable {
                 if let newValue { $0.set(newValue, forKey: Key.captionUserWidth) }
                 else { $0.removeObject(forKey: Key.captionUserWidth) }
             }
-        }
-    }
-
-    /// Names and terms whose spelling captions protect. nil when never set.
-    var vocabulary: [String]? {
-        get { read(\.vocabulary) { $0.array(forKey: Key.vocabulary) as? [String] } }
-        set { write(\.vocabulary) { $0.set(newValue, forKey: Key.vocabulary) } }
-    }
-
-    /// "Heard → replacement" pairs, JSON-encoded. Undecodable data reads empty.
-    var vocabularyCorrections: [CaptionVocabulary.Correction] {
-        get {
-            read(\.vocabularyCorrections) {
-                $0.data(forKey: Key.vocabularyCorrections)
-                    .flatMap { try? JSONDecoder().decode([CaptionVocabulary.Correction].self, from: $0) } ?? []
-            }
-        }
-        set {
-            guard let data = try? JSONEncoder().encode(newValue) else { return }
-            write(\.vocabularyCorrections) { $0.set(data, forKey: Key.vocabularyCorrections) }
         }
     }
 

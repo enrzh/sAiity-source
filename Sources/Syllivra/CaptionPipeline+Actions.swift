@@ -6,7 +6,7 @@ import Foundation
 extension CaptionPipeline {
     func copyCurrentLine() {
         let line = sentence.lastFinalText.isEmpty
-            ? CaptionVocabulary.preservingSpelling(in: sentence.lastVolatileText) : sentence.lastFinalText
+            ? sentence.lastVolatileText : sentence.lastFinalText
         guard !line.isEmpty else { return }
         Clipboard.copy(line)
         setStatus("Line copied")

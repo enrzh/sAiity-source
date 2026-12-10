@@ -171,7 +171,6 @@ enum TranslationOutputValidator {
         guard !value.isEmpty else { return false }
         if value.lowercased() == "ok" { return true }
         if value.lowercased() == "no", ["en", "es", "it"].contains(TranslationLanguage.baseCode(target)) { return true }
-        if CaptionVocabulary.termsPresent(in: input).contains(value) { return true }
         let identifierCharacters = expressions.expression(for: #"^[\p{script=Latin}\p{M}\p{N}_]+$"#)
         func continuesIdentifier(_ character: Character?) -> Bool {
             guard let character, let identifierCharacters else { return false }

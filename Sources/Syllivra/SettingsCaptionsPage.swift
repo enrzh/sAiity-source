@@ -11,7 +11,6 @@ struct CaptionsView: View {
     @State private var permissions = PermissionMonitor()
     @State private var diagnosticsRevision = 0
     @State private var showsAdvanced: Bool
-    @State private var showsVocabulary = false
 
     init(state: AppState, showsAdvanced: Bool = false) {
         self.state = state
@@ -43,16 +42,6 @@ struct CaptionsView: View {
             TranslationTargetPicker(state: state,
                                     target: $state.translateTo,
                                     title: "Translate captions to")
-        }
-        .sheet(isPresented: $showsVocabulary) {
-            SheetShell(title: "Vocabulary",
-                       subtitle: "Used by captions.",
-                       width: 520, height: 460) {
-                ScrollView {
-                    VocabularyEditor()
-                        .padding(16)
-                }
-            }
         }
     }
 
@@ -215,12 +204,6 @@ struct CaptionsView: View {
                             .frame(minWidth: 60, alignment: .trailing)
                     }
                 }
-            }
-            LabeledContent {
-                Button("Edit…") { showsVocabulary = true }
-            } label: {
-                Text("Vocabulary")
-                Text("Names and terms to spell your way.")
             }
         } header: {
             Text("Listening")

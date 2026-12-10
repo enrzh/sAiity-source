@@ -44,7 +44,7 @@ struct SentenceAssembler {
     /// run on without spaces, and inserting one produces text a native reader
     /// sees as broken — and a translator sees as two words.
     static func joinClauses(_ parts: [String]) -> String {
-        CaptionVocabulary.preservingSpelling(in: CaptionTextMerger.join(parts))
+        CaptionTextMerger.join(parts)
     }
 
     static func trimmedForDisplay(_ parts: [String]) -> String {

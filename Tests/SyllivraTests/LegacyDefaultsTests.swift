@@ -10,7 +10,7 @@ import Testing
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         for key in LegacyDefaults.removedKeys { defaults.set("old", forKey: key) }
-        let kept = ["dictationVocabulary", "dictationCorrections", "assetLoadFailures",
+        let kept = ["assetLoadFailures",
                     Preferences.Key.translationTiming, Preferences.Key.translateTo]
         for key in kept { defaults.set("live", forKey: key) }
 
@@ -63,6 +63,7 @@ import Testing
     static let removedFeatureKeys = [
         "captionIdentifySpeakers", "speakerLabelsEnabled",
         "includeMicrophone",
+        "dictationVocabulary", "dictationCorrections",
     ]
 
     @Test("an install that ran the version-3 cleanup drops the removed features' settings once")
@@ -91,7 +92,7 @@ import Testing
 
     @Test("the cleanup never names a key the app still stores")
     func neverRemovesLiveKeys() {
-        let live: Set = [Preferences.Key.vocabulary, Preferences.Key.vocabularyCorrections, "AppleSymbolicHotKeys",
+        let live: Set = ["AppleSymbolicHotKeys", Preferences.Key.announceCaptions, Preferences.Key.captionStyle,
                          Preferences.Key.translationTiming, Preferences.Key.translateTo]
         #expect(live.isDisjoint(with: LegacyDefaults.removedKeys))
         #expect(Set(LegacyDefaults.removedKeys).count == LegacyDefaults.removedKeys.count)

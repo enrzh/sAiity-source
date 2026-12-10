@@ -696,276 +696,6 @@
         }
       }
     },
-    "Names and terms": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Namen und Begriffe"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Noms et termes"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nombres y términos"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "名前と用語"
-          }
-        }
-      }
-    },
-    "Name or term": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Name oder Begriff"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nom ou terme"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nombre o término"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "名前または用語"
-          }
-        }
-      }
-    },
-    "Add name or term": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Name oder Begriff hinzufügen"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ajouter un nom ou un terme"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Añadir nombre o término"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "名前または用語を追加"
-          }
-        }
-      }
-    },
-    "Corrections": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Korrekturen"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Corrections"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Correcciones"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "置換"
-          }
-        }
-      }
-    },
-    "Remove correction for": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Korrektur entfernen für"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Supprimer la correction de"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Eliminar corrección de"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "次の置換を削除"
-          }
-        }
-      }
-    },
-    "Heard phrase": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Erkannter Ausdruck"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Expression reconnue"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Frase reconocida"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "認識された表現"
-          }
-        }
-      }
-    },
-    "Replace with": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ersetzen durch"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Remplacer par"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reemplazar por"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "置換後の表現"
-          }
-        }
-      }
-    },
-    "Add correction": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Korrektur hinzufügen"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ajouter une correction"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Añadir corrección"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "置換を追加"
-          }
-        }
-      }
-    },
-    "Keep recognized names and technical terms spelled correctly.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Erkannte Namen und Fachbegriffe behalten ihre Schreibweise." } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Préservez l’orthographe des noms et termes reconnus." } },
-        "es": { "stringUnit": { "state": "translated", "value": "Mantén la ortografía de nombres y términos reconocidos." } },
-        "ja": { "stringUnit": { "state": "translated", "value": "認識された名前と専門用語の表記を保持します。" } }
-      }
-    },
-    "Only phrases you add are replaced. Up to 50 names and 50 corrections, 64 characters per field. Nothing is learned automatically.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nur eingetragene Ausdrücke werden ersetzt. Bis zu 50 Namen und 50 Korrekturen, 64 Zeichen pro Feld. Es wird nichts automatisch gelernt."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Seules les expressions ajoutées sont remplacées. Jusqu’à 50 noms et 50 corrections, 64 caractères par champ. Aucun apprentissage automatique."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Solo se reemplazan las frases que añadas. Hasta 50 nombres y 50 correcciones, 64 caracteres por campo. No se aprende nada automáticamente."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "追加した表現だけを置換します。名前と置換を各50件まで、各欄64文字まで保存できます。自動学習は行いません。"
-          }
-        }
-      }
-    },
     "Realtime": {
       "extractionState": "manual",
       "localizations": {
@@ -1629,34 +1359,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "バージョン"
-          }
-        }
-      }
-    },
-    "Add": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hinzufügen"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Añadir"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ajouter"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "追加"
           }
         }
       }
@@ -6371,35 +6073,6 @@
         }
       }
     },
-    "Vocabulary": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vokabular"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vocabulario"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vocabulaire"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "語彙"
-          }
-        }
-      }
-    },
     "Start or stop captions": {
       "extractionState": "manual",
       "localizations": {
@@ -6622,15 +6295,6 @@
         "ja": { "stringUnit": { "state": "translated", "value": "話し言葉にはほとんど句読点がないため、間（ポーズ）で行を区切って翻訳します。" } }
       }
     },
-    "Names and terms to spell your way.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Namen und Begriffe in deiner Schreibweise." } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Noms et termes à écrire à votre façon." } },
-        "es": { "stringUnit": { "state": "translated", "value": "Nombres y términos escritos a tu manera." } },
-        "ja": { "stringUnit": { "state": "translated", "value": "あなたの表記で書きたい名前や用語。" } }
-      }
-    },
     "Only the top strip can be dragged; the rest clicks through to what is underneath.": {
       "extractionState": "manual",
       "localizations": {
@@ -6658,15 +6322,6 @@
         "ja": { "stringUnit": { "state": "translated", "value": "プレビューを表示" } }
       }
     },
-    "Edit…": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Bearbeiten …" } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Modifier…" } },
-        "es": { "stringUnit": { "state": "translated", "value": "Editar…" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "編集…" } }
-      }
-    },
     "Reset Appearance": {
       "extractionState": "manual",
       "localizations": {
@@ -6692,15 +6347,6 @@
         "fr": { "stringUnit": { "state": "translated", "value": "Avancé" } },
         "es": { "stringUnit": { "state": "translated", "value": "Avanzado" } },
         "ja": { "stringUnit": { "state": "translated", "value": "詳細" } }
-      }
-    },
-    "Used by captions.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Wird für Untertitel verwendet." } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Utilisé par les sous-titres." } },
-        "es": { "stringUnit": { "state": "translated", "value": "Lo usan los subtítulos." } },
-        "ja": { "stringUnit": { "state": "translated", "value": "字幕で使われます。" } }
       }
     },
     "Delete %@?": {
