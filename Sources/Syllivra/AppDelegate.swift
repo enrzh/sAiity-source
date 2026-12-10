@@ -31,11 +31,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ note: Notification) {
-        // First, before permissions or onboarding can be keyed to the wrong
-        // path: an app running off the DMG or out of Downloads should move
-        // home. If the user says yes the process relaunches from
-        // /Applications and nothing below this line matters for this one.
-        MoveToApplications.offerIfNeeded()
         LegacyDefaults.removeIfNeeded()
         // Apply the retention policy before anything can list transcripts, so
         // an expired session never appears and then vanishes — then keep

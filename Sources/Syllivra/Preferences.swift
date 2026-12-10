@@ -58,7 +58,6 @@ final class Preferences: @unchecked Sendable {
         static let onboardingCompletedVersion = "onboardingCompletedVersion"
         static let onboardingDismissedVersion = "onboardingDismissedVersion"
         static let onboardingResumeStep = "onboardingResumeStep"
-        static let suppressMoveToApplications = "suppressMoveToApplications"
         static let settingsSidebarVisible = "syllivra.settings.sidebarVisible"
         /// Sparkle's own key; Sparkle reads it directly.
         static let automaticUpdateChecks = "SUEnableAutomaticChecks"
@@ -231,12 +230,6 @@ final class Preferences: @unchecked Sendable {
 
     func setPermissionAsked(_ permission: AppPermission) {
         defaults.set(true, forKey: Key.permissionAsked(permission))
-    }
-
-    /// "Do not ask again" on the move-to-Applications offer.
-    var suppressMoveToApplications: Bool {
-        get { read(\.suppressMoveToApplications) { $0.bool(forKey: Key.suppressMoveToApplications) } }
-        set { write(\.suppressMoveToApplications) { $0.set(newValue, forKey: Key.suppressMoveToApplications) } }
     }
 
     /// Sparkle checks for updates on its own. Sparkle reads the key itself,

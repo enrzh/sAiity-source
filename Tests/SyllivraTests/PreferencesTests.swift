@@ -134,8 +134,6 @@ import Testing
 
             preferences.setPermissionAsked(.screenRecording)
             #expect(defaults.bool(forKey: "permissionAsked.screenRecording"))
-            preferences.suppressMoveToApplications = true
-            #expect(defaults.bool(forKey: "suppressMoveToApplications"))
             #expect(preferences.settingsSidebarVisible)
             preferences.settingsSidebarVisible = false
             #expect(defaults.object(forKey: "syllivra.settings.sidebarVisible") as? Bool == false)

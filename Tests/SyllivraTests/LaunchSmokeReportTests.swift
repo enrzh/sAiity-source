@@ -79,10 +79,10 @@ struct LaunchSmokeReportTests {
 
     /// Pure: the argument domain is process-wide, so the test reads the table
     /// rather than installing it into the test runner.
-    @Test("a smoke launch never waits on the Move to Applications alert or deletes transcripts")
+    @Test("a smoke launch never waits on onboarding or deletes transcripts")
     func smokeLaunchPinsPreferences() {
         let pinned = LaunchSmokeTest.launchPreferences
-        #expect(pinned[Preferences.Key.suppressMoveToApplications] as? Bool == true)
+        #expect(pinned.count == 2)
         #expect(pinned[Preferences.Key.transcriptRetentionDays] as? Int == 0)
         #expect(pinned[Preferences.Key.onboardingCompletedVersion] as? Int == Onboarding.currentVersion)
     }

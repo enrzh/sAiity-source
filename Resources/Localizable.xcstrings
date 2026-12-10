@@ -2109,35 +2109,6 @@
         }
       }
     },
-    "Could not move Syllivra": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Syllivra konnte nicht bewegt werden"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No se pudo mover Syllivra"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Impossible de déplacer Syllivra"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Syllivraを移動できませんでした"
-          }
-        }
-      }
-    },
     "Could not start recording": {
       "extractionState": "manual",
       "localizations": {
@@ -3092,64 +3063,6 @@
         }
       }
     },
-    "Move Syllivra to the Applications folder?": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Syllivra in den Ordner „Programme“ bewegen?"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "¿Mover Syllivra a la carpeta Aplicaciones?"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Déplacer Syllivra vers le dossier Applications ?"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Syllivraをアプリケーションフォルダに移動しますか？"
-          }
-        }
-      }
-    },
-    "Move to Applications": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "In „Programme“ bewegen"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mover a Aplicaciones"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Déplacer vers Applications"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "アプリケーションへ移動"
-          }
-        }
-      }
-    },
     "NVIDIA Nemotron (streaming, on-device)": {
       "extractionState": "manual",
       "localizations": {
@@ -3291,35 +3204,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "権限"
-          }
-        }
-      }
-    },
-    "Not Now": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Später"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ahora no"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Plus tard"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "今はしない"
           }
         }
       }
@@ -4836,35 +4720,6 @@
         }
       }
     },
-    "a temporary location": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ein temporärer Ort"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "una ubicación temporal"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "un emplacement temporaire"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "一時的な場所"
-          }
-        }
-      }
-    },
     "audio stream stopped": {
       "extractionState": "manual",
       "localizations": {
@@ -5010,35 +4865,6 @@
         }
       }
     },
-    "Syllivra is running from %@. From Applications, the Screen Recording permission sticks across launches and updates can install themselves. This is one copy, done once.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Syllivra läuft gerade von hier: %@. Aus dem Ordner „Programme“ bleibt die Bildschirmaufnahme-Berechtigung über Starts hinweg erhalten, und Updates können sich installieren. Eine Kopie, einmalig."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Syllivra se está ejecutando desde %@. Desde Aplicaciones, el permiso de Grabación de pantalla se mantiene entre aperturas y las actualizaciones pueden instalarse solas. Es una sola copia, hecha una vez."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Syllivra s'exécute depuis %@. Depuis Applications, l'autorisation Enregistrement de l'écran persiste d'un lancement à l'autre et les mises à jour peuvent s'installer elles-mêmes. C'est une seule copie, faite une seule fois."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Syllivraは%@から実行されています。アプリケーションフォルダからであれば、画面収録の権限が起動をまたいで維持され、アップデートも自動でインストールされます。コピーは1回、これきりです。"
-          }
-        }
-      }
-    },
     "Syllivra, recording": {
       "extractionState": "manual",
       "localizations": {
@@ -5093,93 +4919,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "開始中…"
-          }
-        }
-      }
-    },
-    "the Desktop": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "der Schreibtisch"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "el Escritorio"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "le Bureau"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "デスクトップ"
-          }
-        }
-      }
-    },
-    "the Downloads folder": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "der Ordner „Downloads“"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "la carpeta Descargas"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "le dossier Téléchargements"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ダウンロードフォルダ"
-          }
-        }
-      }
-    },
-    "the disk image": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "das Disk-Image"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "la imagen de disco"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "l'image disque"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ディスクイメージ"
           }
         }
       }

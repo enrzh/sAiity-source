@@ -136,16 +136,9 @@ final class LaunchSmokeTest {
 
     /// Preferences a smoke launch reads from the argument domain instead of
     /// the user's: nothing here may wait for a person or delete a transcript.
-    ///
-    /// The Move to Applications offer is a modal alert raised from inside
-    /// `applicationDidFinishLaunching`. Any bundle it considers misplaced —
-    /// every path under /Volumes, which includes a build directory on an
-    /// external drive — sat in that alert, unanswered, until the watchdog
-    /// killed the run.
     nonisolated static var launchPreferences: [String: Any] {
         [Preferences.Key.transcriptRetentionDays: 0,
-         Preferences.Key.onboardingCompletedVersion: Onboarding.currentVersion,
-         Preferences.Key.suppressMoveToApplications: true]
+         Preferences.Key.onboardingCompletedVersion: Onboarding.currentVersion]
     }
 
     /// Volatile, so the user's own values are untouched once the run exits.

@@ -66,6 +66,7 @@ import Testing
         "dictationVocabulary", "dictationCorrections",
         "saiityRecentRuntimeFailures", "saiityRecentRuntimeTimings",
         "captureAppBundleID", "translationTiming", "speechGapEnabled", "speechGapHoldMs",
+        "suppressMoveToApplications",
     ]
 
     @Test("an install that ran the version-3 cleanup drops the removed features' settings once")
