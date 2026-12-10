@@ -117,7 +117,10 @@ import Testing
             var expected: [Int: (String, String?)] = [:]
             let zones = BubbleGeometry.Zone.allCases
             var rng = SystemRandomNumberGenerator()
+            let layouts = window.historyLayoutPassesForTests
+            var updates = 0
             for step in 0..<240 {
+                updates += 1
                 let id = step / 4
                 switch step % 4 {
                 case 0:
@@ -134,6 +137,7 @@ import Testing
                 }
                 if step % 3 == 0 {
                     let zone = zones[step % zones.count]
+                    updates += 1
                     window.userResized(zone, by: .zero, phase: .began)
                     window.userResized(zone, by: CGSize(width: Int.random(in: -300...300, using: &rng),
                                                         height: Int.random(in: -200...200, using: &rng)),
@@ -141,6 +145,10 @@ import Testing
                 }
                 if step % 50 == 49 { window.resetSize() }
             }
+            // Bounded work: about one layout pass per update or resize step,
+            // never a cascade.
+            let passes = window.historyLayoutPassesForTests - layouts
+            #expect(passes <= updates * 2, "\(passes) layout passes for \(updates) updates")
             // Let the last partial land.
             RunLoop.main.run(until: Date().addingTimeInterval(0.2))
             window.applyStyle()
@@ -212,6 +220,50 @@ import Testing
             second.resetPosition()
             #expect(preferences.captionPlacements.isEmpty && second.userWidth == nil)
             second.orderOut(nil)
+        }
+    }
+
+    @Test("a click on an edge without moving keeps the automatic size")
+    func clickIsNotAResize() {
+        withIsolatedPreferences { preferences in
+            var style = CaptionStyle()
+            style.hidden = false
+            CaptionStyle.current = style
+            let window = OverlayWindow()
+            defer { window.orderOut(nil) }
+            window.show(text: "Hello.", isFinal: true, sentenceID: 1)
+            let before = window.capsuleFrame
+            window.userResized(.right, by: .zero, phase: .began)
+            window.userResized(.right, by: CGSize(width: 1, height: 0), phase: .changed)
+            window.userResized(.right, by: CGSize(width: 1, height: 1), phase: .ended)
+            #expect(window.userWidth == nil && window.userHeight == nil)
+            #expect(window.capsuleFrame == before)
+            #expect(preferences.captionPlacements.isEmpty)
+        }
+    }
+
+    @Test("a late label grows in within the reveal time and then stays")
+    func lateLabelAnimates() {
+        withIsolatedPreferences { _ in
+            var style = CaptionStyle()
+            style.hidden = false
+            CaptionStyle.current = style
+            let window = OverlayWindow()
+            window.accessibilityOverride = BubbleAccessibility()
+            defer { window.orderOut(nil) }
+            window.show(text: "First.", isFinal: true, sentenceID: 1)
+            window.showSpeaker(Self.speaker(1), overlapping: false, forSentenceID: 1)
+            window.show(text: "Second.", isFinal: true, sentenceID: 2)
+            window.showSpeaker(Self.speaker(2), overlapping: false, forSentenceID: 2)
+            let first = window.rowViewsForTests[0]
+            #expect(first.labelReveal < 1, "the label grows in")
+            let grown = first.height(width: 400)
+            RunLoop.main.run(until: Date().addingTimeInterval(Tokens.Bubble.labelRevealDuration + 0.15))
+            #expect(first.labelReveal == 1)
+            #expect(first.height(width: 400) > grown)
+            #expect(first.content.lead == .speaker(Self.speaker(1)))
+            let rows = window.rowViewsForTests
+            #expect(rows[1].frame.maxY <= window.historyStack.bounds.maxY + 0.5)
         }
     }
 

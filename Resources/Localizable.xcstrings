@@ -145,16 +145,6 @@
         "ja": { "stringUnit": { "state": "translated", "value": "重なった声" } }
       }
     },
-    "%@: %@": {
-      "comment": "A caption line led by who is speaking",
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "%1$@: %2$@" } },
-        "fr": { "stringUnit": { "state": "translated", "value": "%1$@ : %2$@" } },
-        "es": { "stringUnit": { "state": "translated", "value": "%1$@: %2$@" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "%1$@：%2$@" } }
-      }
-    },
     "Version, Mac, models and the last error, as text. Never your words.": {
       "extractionState": "manual",
       "localizations": {

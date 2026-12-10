@@ -90,25 +90,33 @@ struct BubbleHeader: View {
                     .transition(.opacity)
             }
             Spacer(minLength: KitSpace.s)
-            HStack(spacing: Tokens.Bubble.buttonGap) {
-                if model.showsJump {
-                    KitIconButton(Symbol.jump, label: String(localized: "Jump to latest"),
-                                  kind: .ghostMuted) { model.onJump?() }
-                }
-                if model.revealed {
-                    if model.session != .off {
-                        KitIconButton(Symbol.stop, label: String(localized: "Stop captions"),
-                                      kind: .ghostMuted) { model.onStop?() }
+            ZStack(alignment: .trailing) {
+                HStack(spacing: Tokens.Bubble.buttonGap) {
+                    if model.showsJump && model.revealed { jump }
+                    // Mounted at rest too, only transparent, so Voice Control,
+                    // Switch Control and accessibility clients always find
+                    // them. At rest the window is click-through: they take no
+                    // clicks until the pointer arrives, which reveals them.
+                    Group {
+                        if model.session != .off {
+                            KitIconButton(Symbol.stop, label: String(localized: "Stop captions"),
+                                          kind: .ghostMuted) { model.onStop?() }
+                        }
+                        KitIconButton(Symbol.copy, label: String(localized: "Copy this caption"),
+                                      kind: .ghostMuted) { model.onCopy?() }
+                        KitIconButton(Symbol.settings, label: String(localized: "Caption settings"),
+                                      kind: .ghostMuted) { model.onSettings?() }
+                        KitIconButton(Symbol.hide, label: String(localized: "Hide captions"),
+                                      kind: .ghostMuted) { model.onHide?() }
                     }
-                    KitIconButton(Symbol.copy, label: String(localized: "Copy this caption"),
-                                  kind: .ghostMuted) { model.onCopy?() }
-                    KitIconButton(Symbol.settings, label: String(localized: "Caption settings"),
-                                  kind: .ghostMuted) { model.onSettings?() }
-                    KitIconButton(Symbol.hide, label: String(localized: "Hide captions"),
-                                  kind: .ghostMuted) { model.onHide?() }
+                    .opacity(model.revealed ? 1 : 0)
+                }
+                .background(model.revealed ? backing(theme) : nil)
+                // At rest Jump to latest stands alone in the corner.
+                if model.showsJump && !model.revealed {
+                    jump.background(backing(theme))
                 }
             }
-            .background(model.revealed || model.showsJump ? backing(theme) : nil)
             .transition(.opacity)
         }
         .padding(.leading, Tokens.Bubble.buttonInset - KitSpace.xs)
@@ -119,6 +127,10 @@ struct BubbleHeader: View {
         .environment(\.colorScheme, theme.isDark ? .dark : .light)
         .animation(model.reduceMotion ? nil : .easeOut(duration: 0.1), value: model.revealed)
         .animation(model.reduceMotion ? nil : .easeOut(duration: 0.1), value: model.banner)
+    }
+
+    private var jump: some View {
+        KitIconButton(Symbol.jump, label: String(localized: "Jump to latest"), kind: .ghostMuted) { model.onJump?() }
     }
 
     @ViewBuilder

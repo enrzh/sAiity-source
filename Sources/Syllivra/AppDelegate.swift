@@ -49,7 +49,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         captions.resources.sink.point(at: nil)
 
         statusMenu.install()
-        overlay.onCopy = { [weak self] in self?.captions.copyCurrentLine() }
+        overlay.onCopy = { [weak self] in self?.captions.copyCurrentLine() ?? false }
         overlay.onStop = { [weak self] in self?.captions.stop() }
         overlay.onSettings = { SettingsWindowController.show(pane: .captions) }
         overlay.onClear = { [weak self] in self?.captions.clearCaption() }

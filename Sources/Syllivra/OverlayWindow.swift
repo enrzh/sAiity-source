@@ -53,10 +53,15 @@ final class OverlayWindow: NSPanel {
     private var hasCustomPosition = false
     private var displayKey: String
     private var resizeStart: NSRect?
+    /// A click on an edge that does not move is not a resize: the size is
+    /// adopted only once the pointer has travelled this far.
+    private static let resizeSlop: CGFloat = 2
+    private var resizeMoved = false
 
     // MARK: Callbacks
 
-    var onCopy: (() -> Void)?
+    /// Copies the current line; false when there was nothing to copy.
+    var onCopy: (() -> Bool)?
     var onStop: (() -> Void)?
     var onSettings: (() -> Void)?
     var onClear: (() -> Void)?
@@ -135,8 +140,7 @@ final class OverlayWindow: NSPanel {
         header.onStop = { [weak self] in self?.onStop?() }
         header.onSettings = { [weak self] in self?.onSettings?() }
         header.onCopy = { [weak self] in
-            guard let self else { return }
-            self.onCopy?()
+            guard let self, self.onCopy?() == true else { return }
             self.showBanner(.init(text: String(localized: "Copied"), tone: .success), dismissAfter: 1.5)
         }
         header.onOpenBanner = { [weak self] in
@@ -382,8 +386,14 @@ final class OverlayWindow: NSPanel {
         switch phase {
         case .began:
             resizeStart = capsuleFrame
+            resizeMoved = false
         case .changed, .ended:
             guard let start = resizeStart, let screen = screen0 else { return }
+            resizeMoved = resizeMoved || max(abs(delta.width), abs(delta.height)) >= Self.resizeSlop
+            guard resizeMoved else {
+                if phase == .ended { resizeStart = nil }
+                return
+            }
             let resized = BubbleGeometry.resize(start, zone: zone, by: delta, minSize: minimumCapsuleSize,
                                                 visible: screen.visibleFrame)
             if zone.contains(.left) || zone.contains(.right) { userWidth = resized.width }

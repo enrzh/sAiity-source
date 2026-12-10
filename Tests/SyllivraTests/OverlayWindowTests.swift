@@ -217,7 +217,7 @@ import Testing
     func headerControlsAreLabelled() {
         let content = BubbleContentView(frame: NSRect(x: 0, y: 0, width: 600, height: 160))
         content.header.session = .live
-        content.setPointerInside(true, animated: false)
+        // At rest too: accessibility clients find the buttons without a pointer.
         content.headerView.layoutSubtreeIfNeeded()
         let controls = content.headerView.controls
         let labels = Set(controls.map(\.behavior.label))

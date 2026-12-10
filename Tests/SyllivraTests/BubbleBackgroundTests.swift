@@ -86,8 +86,7 @@ import Testing
         for (name, look) in Self.looks {
             let none = BubbleBackdrop(style: style(look, 0))
             #expect(none.surfaceAlpha == 0 && none.blurAlpha == 0 && none.chromeAlpha == 0, "\(name)")
-            #expect(none.fillAlpha == Tokens.Bubble.hitFloorAlpha)
-            #expect(none.fillAlpha > 0 && none.fillAlpha < 0.01, "invisible but not empty")
+            #expect(Tokens.Bubble.hitFloorAlpha > 0 && Tokens.Bubble.hitFloorAlpha < 0.01, "the floor: invisible but not empty")
             #expect(none.hoverOutlineAlpha == 1)
             #expect(none.glyphOutlineAlpha == Tokens.Bubble.glyphOutlineAlpha)
 

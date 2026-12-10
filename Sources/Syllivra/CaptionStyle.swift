@@ -223,10 +223,6 @@ struct BubbleBackdrop: Equatable {
     /// The hairline border and the elevation fade with the container.
     var chromeAlpha: CGFloat { CGFloat(opacity) }
 
-    /// What is painted under everything: the fill, but never less than the
-    /// invisible hit floor.
-    var fillAlpha: CGFloat { max(surfaceAlpha, Tokens.Bubble.hitFloorAlpha) }
-
     /// 0 with the full background, 1 with none. Drives the glyph halo and the
     /// backings behind the header. Grows faster than the background fades
     /// (1 − o²), so the halo is already strong mid-slider, where a half-faded

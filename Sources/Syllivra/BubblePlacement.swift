@@ -10,8 +10,6 @@ struct BubblePlacement: Codable, Equatable, Sendable {
     var userWidth: Double?
     var userHeight: Double?
 
-    var hasUserSize: Bool { userWidth != nil || userHeight != nil }
-
     private enum CodingKeys: String, CodingKey { case x, y, width, height, userWidth, userHeight }
 
     init(frame: NSRect, userWidth: Double? = nil, userHeight: Double? = nil) {

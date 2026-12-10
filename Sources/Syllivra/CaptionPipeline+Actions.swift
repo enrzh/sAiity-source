@@ -4,12 +4,14 @@ import Foundation
 /// What the user can do with the captions of a running session: copy, save,
 /// look back, clear — from the bubble, the menu and hot keys.
 extension CaptionPipeline {
-    func copyCurrentLine() {
+    @discardableResult
+    func copyCurrentLine() -> Bool {
         let line = sentence.lastFinalText.isEmpty
             ? sentence.lastVolatileText : sentence.lastFinalText
-        guard !line.isEmpty else { return }
+        guard !line.isEmpty else { return false }
         Clipboard.copy(line)
         setStatus("Line copied")
+        return true
     }
 
 

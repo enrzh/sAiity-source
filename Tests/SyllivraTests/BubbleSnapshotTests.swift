@@ -54,6 +54,12 @@ struct BubbleSnapshotTests {
               turn: $0.startsTurn)
     }
 
+    private static let tall: CaptionStyle = {
+        var style = CaptionStyle()
+        style.maxHeight = 400
+        return style
+    }()
+
     private struct Shot {
         var style = CaptionStyle()
         var entries: [CaptionHistoryEntry]? = nil
@@ -63,6 +69,8 @@ struct BubbleSnapshotTests {
         var banner: String?
         var reserveTranslation = false
         var live = false
+        /// How long the run loop turns before drawing.
+        var settle: TimeInterval = 0.15
         /// Applied to the window before it is drawn (resizing, streaming).
         var prepare: ((OverlayWindow) -> Void)?
     }
@@ -92,7 +100,7 @@ struct BubbleSnapshotTests {
                 window.showTranscriptSaveStatus(banner, tone: .success, open: {})
             }
             if shot.hover { window.host.setPointerInside(true, animated: false) }
-            RunLoop.main.run(until: Date().addingTimeInterval(0.15))
+            RunLoop.main.run(until: Date().addingTimeInterval(shot.settle))
             let surface = window.surface
             surface.frame = NSRect(origin: .zero, size: window.frame.size)
             // The material cannot be captured; it is stood in for below.
@@ -142,6 +150,7 @@ struct BubbleSnapshotTests {
         for percent in [100, 50, 20, 0] {
             for blur in [false, true] {
                 var style = CaptionStyle()
+                style.maxHeight = 400
                 style.backgroundOpacity = Double(percent) / 100
                 style.blurBehind = blur
                 let bubble = try render("background-\(percent)\(blur ? "-blur" : "")",
@@ -153,12 +162,14 @@ struct BubbleSnapshotTests {
                 }
             }
             var style = CaptionStyle()
+            style.maxHeight = 400
             style.backgroundOpacity = Double(percent) / 100
             try render("background-\(percent)-hover", Shot(style: style, entries: Self.twoSpeakers, hover: true,
                                                             live: true))
         }
         var floating = CaptionStyle()
         floating.backgroundOpacity = 0
+        floating.maxHeight = 400
         try render("background-0-flat", Shot(style: floating, entries: Self.twoSpeakers), stages: [.white, .black])
     }
 
@@ -167,7 +178,7 @@ struct BubbleSnapshotTests {
         try render("speakers-1", Shot(entries: Self.translated.map {
             var e = $0; e.speaker = Self.speaker(1); e.startsTurn = $0.sentenceID == 1; e.speakerSettled = true; return e
         }))
-        try render("speakers-2", Shot(entries: Self.twoSpeakers))
+        try render("speakers-2", Shot(style: Self.tall, entries: Self.twoSpeakers))
         try render("speakers-3-overlap", Shot(entries: Self.threeSpeakers))
         var light = CaptionStyle()
         light.appearance = .light
@@ -177,7 +188,8 @@ struct BubbleSnapshotTests {
         try render("speakers-3-background-0", Shot(style: faded, entries: Self.threeSpeakers))
         // A second voice arrives: the earlier turn gains its label late.
         for (name, wait) in [("late-label-growing", 0.06), ("late-label-done", 0.4)] {
-            try render("speakers-\(name)", Shot(entries: [], accessibility: BubbleAccessibility(), prepare: { window in
+            try render("speakers-\(name)", Shot(entries: [], accessibility: BubbleAccessibility(), settle: 0,
+                                                 prepare: { window in
                 window.show(text: "So the first thing we need to figure out is where the budget is going.",
                             isFinal: true, sentenceID: 1)
                 window.showSpeaker(Self.speaker(1), overlapping: false, forSentenceID: 1)
@@ -198,7 +210,9 @@ struct BubbleSnapshotTests {
         try render("partial", Shot(entries: [], prepare: { window in
             window.show(text: "Final line of the previous sentence.", isFinal: true, sentenceID: 1)
             window.show(text: "And this one is still being", isFinal: false, sentenceID: 2)
-            RunLoop.main.run(until: Date().addingTimeInterval(0.15))
+            // The coalesced render is a main-queue block this synchronous
+            // test cannot drain; a style pass draws the same rows.
+            window.applyStyle()
         }))
         try render("german-compounds", Shot(entries: [
             Self.entry(1, "Die Donaudampfschifffahrtsgesellschaftskapitänsmütze liegt neben der Rindfleischetikettierungsüberwachungsaufgabenübertragungsgesetzesvorlage.",

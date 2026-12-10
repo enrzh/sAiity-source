@@ -108,12 +108,15 @@ struct BubblePreview: View {
     var body: some View {
         ZStack {
             backdrop
-            if let image = model.render() {
+            if let image = Self.image(for: model) {
+                // At the preview scale, or smaller when a large text size
+                // would not fit the page.
                 Image(nsImage: image)
                     .resizable()
                     .interpolation(.high)
-                    .frame(width: image.size.width * BubblePreviewModel.scale,
-                           height: image.size.height * BubblePreviewModel.scale)
+                    .aspectRatio(contentMode: .fit)
+                    .frame(maxWidth: image.size.width * BubblePreviewModel.scale,
+                           maxHeight: image.size.height * BubblePreviewModel.scale)
                     .opacity(model.dimmed ? 0.35 : 1)
                     .padding(.horizontal, KitSpace.l)
                     .padding(.vertical, KitSpace.l)
@@ -124,6 +127,17 @@ struct BubblePreview: View {
         .clipShape(RoundedRectangle(cornerRadius: KitRadius.lg, style: .continuous))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: model.accessibilityLabel))
+    }
+
+    /// The last rendering: the page re-evaluates on every change in
+    /// Settings, and the bubble only needs drawing when its model changes.
+    @MainActor private static var cache: (model: BubblePreviewModel, image: NSImage?)?
+
+    @MainActor private static func image(for model: BubblePreviewModel) -> NSImage? {
+        if let cache, cache.model == model { return cache.image }
+        let image = model.render()
+        cache = (model, image)
+        return image
     }
 
     /// A picture-like backdrop with a bright sky, so the faded backgrounds
