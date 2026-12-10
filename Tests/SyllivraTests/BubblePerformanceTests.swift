@@ -34,6 +34,7 @@ import Testing
             window.contentView?.displayIfNeeded()
             let layouts = window.historyLayoutPassesForTests
             let renders = window.renderPassesForTests
+            let measured = BubbleText.measurements
             let words = "so the first thing we need to figure out is where the budget is going this quarter"
                 .split(separator: " ")
             var cpu = 0.0
@@ -74,8 +75,8 @@ import Testing
             let renderPasses = window.renderPassesForTests - renders
             #expect(window.historyEntriesForTests.last?.sentenceID == 12 + 249)
             #expect(undrained == 0, "a partial caption was never rendered")
-            print(String(format: "SYLLIVRA_PERF bubble-bench updates=500 rows=12 cpu_ms=%.1f per_update_ms=%.3f final_only_ms=%.1f layouts=%d renders=%d",
-                         cpu, cpu / 500, finalCPU, layoutPasses, renderPasses))
+            print(String(format: "SYLLIVRA_PERF bubble-bench updates=500 rows=12 cpu_ms=%.1f per_update_ms=%.3f final_only_ms=%.1f layouts=%d renders=%d text_measurements=%d",
+                         cpu, cpu / 500, finalCPU, layoutPasses, renderPasses, BubbleText.measurements - measured))
         }
     }
 }
