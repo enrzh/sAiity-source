@@ -403,9 +403,16 @@ struct TranscriptDetail: View {
         let role = TypeRole(size: readingSize, weight: TypeRole.body.weight,
                             lineHeight: (readingSize * 1.5).rounded(), tracking: 0)
         return VStack(alignment: .leading, spacing: KitSpace.xs) {
-            Text(verbatim: TranscriptsPane.clock(segment.t0))
-                .kitType(TypeRole.meta.tabularFigures)
-                .foregroundStyle(theme.textFaint)
+            HStack(spacing: KitSpace.s) {
+                Text(verbatim: TranscriptsPane.clock(segment.t0))
+                    .kitType(TypeRole.meta.tabularFigures)
+                    .foregroundStyle(theme.textFaint)
+                if let label = segment.speakerLabel {
+                    Text(verbatim: label)
+                        .kitType(TypeRole.meta)
+                        .foregroundStyle(speakerColor(segment))
+                }
+            }
             Text(verbatim: segment.text)
                 .kitType(role)
                 .foregroundStyle(theme.textBase)
@@ -428,6 +435,12 @@ struct TranscriptDetail: View {
         }
         .padding(.horizontal, marked ? -KitSpace.s : 0)
         .accessibilityElement(children: .combine)
+    }
+
+    /// The speaker's hue, as in the bubble; overlapping voices stay quiet.
+    private func speakerColor(_ segment: Segment) -> KitColor {
+        guard let speaker = segment.speaker, segment.overlappingSpeech != true else { return theme.textMuted }
+        return theme.speakerHue(speaker.paletteIndex)
     }
 
     private func matches(_ segment: Segment) -> Bool {
