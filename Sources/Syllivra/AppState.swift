@@ -153,12 +153,6 @@ final class AppState {
     }
 
 
-    struct RunningApp: Sendable {
-        let bundleID: String
-        let name: String
-    }
-    var runningApps: [RunningApp] = []
-
     /// Whether a pause in speech ends a sentence, and how long a pause has to
     /// be. Telling the caption session is what makes a running capture pick
     /// the change up.
@@ -514,29 +508,7 @@ final class AppState {
         // Transcript discovery is intentionally deferred until the Transcripts
         // page is visible. Opening Captions or Models should not walk the
         // transcript directory at all.
-        refreshRunningApps()
         refreshLaunchAtLogin()
-    }
-
-    /// Candidates for the capture-scope picker: ordinary windowed apps, plus
-    /// the persisted choice even when that app is not running — the picker
-    /// must never silently show "Everything" while capture is scoped.
-    func refreshRunningApps() {
-        var apps = NSWorkspace.shared.runningApplications
-            .filter { $0.activationPolicy == .regular }
-            .filter { $0.bundleIdentifier != Bundle.main.bundleIdentifier }
-            .compactMap { a in
-                a.bundleIdentifier.map {
-                    RunningApp(bundleID: $0, name: a.localizedName ?? $0)
-                }
-            }
-            .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
-        if let chosen = preferences.captureAppBundleID, !apps.contains(where: { $0.bundleID == chosen }) {
-            apps.insert(RunningApp(bundleID: chosen,
-                                   name: String(localized: "\(CaptureScope.displayName(for: chosen)) (not running)")),
-                        at: 0)
-        }
-        runningApps = apps
     }
 
     /// `keepNote` preserves a message set by `setLaunchAtLogin` — otherwise the

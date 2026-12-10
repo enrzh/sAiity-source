@@ -1129,35 +1129,6 @@
         }
       }
     },
-    "%@ (not running)": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ (läuft nicht)"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ (no está en ejecución)"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ (non lancée)"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@（起動していません）"
-          }
-        }
-      }
-    },
     "%lld lines · %@": {
       "extractionState": "manual",
       "localizations": {
@@ -1701,35 +1672,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "字幕を停止しました"
-          }
-        }
-      }
-    },
-    "Capture is set to %@ only, and it is not running. Start it, or set capture back to Everything in Settings → Captions.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Die Aufnahme ist auf %@ beschränkt, und diese App läuft nicht. Starte sie, oder stelle die Aufnahme unter Einstellungen → Untertitel wieder auf Alles."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La captura está ajustada a Solo %@, y esa app no está en ejecución. Ábrela, o vuelve a poner la captura en Todo en Ajustes → Subtítulos."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La capture est limitée à %@ uniquement, et cette app n'est pas lancée. Lancez-la, ou remettez la capture sur « Tout ce que le Mac lit » dans Réglages → Sous-titres."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "キャプチャは%@のみに設定されていますが、そのアプリは起動していません。アプリを起動するか、「設定」→「字幕」でキャプチャを「Macが再生するすべての音」に戻してください。"
           }
         }
       }
@@ -2749,35 +2691,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "エラー: %@"
-          }
-        }
-      }
-    },
-    "Everything the Mac plays": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Alles, was der Mac abspielt"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Todo lo que el Mac reproduce"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tout ce que le Mac lit"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Macが再生するすべての音"
           }
         }
       }
@@ -6004,15 +5917,6 @@
         "fr": { "stringUnit": { "state": "translated", "value": "Bulle de sous-titres" } },
         "es": { "stringUnit": { "state": "translated", "value": "Burbuja de subtítulos" } },
         "ja": { "stringUnit": { "state": "translated", "value": "字幕バブル" } }
-      }
-    },
-    "Listen to": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Zuhören bei" } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Écouter" } },
-        "es": { "stringUnit": { "state": "translated", "value": "Escuchar" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "聞き取る対象" } }
       }
     },
     "Most speech has no punctuation, so a pause is what finishes a line for translation.": {

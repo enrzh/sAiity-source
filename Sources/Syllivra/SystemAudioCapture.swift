@@ -26,22 +26,6 @@ import ScreenCaptureKit
 ///     a source peaking at 0.5 was captured at 0.49999687 in both cases. We
 ///     therefore keep transcribing audio the user cannot hear, and the UI has
 ///     to say so rather than let the user assume muting stops it.
-/// Which audio the stream captures: the whole system mix (the default), or a
-/// single application. Scoping is what keeps notification pings, a second
-/// video, or a game out of a meeting's captions — and it removes at the
-/// source the whole-mix failure mode where a music bed from another app holds
-/// RMS above the speech-gap threshold through every pause.
-enum CaptureScope {
-    /// Bundle id of the single app to capture, or nil for everything.
-    /// Applies when captions next start; the filter is built at that moment.
-    static var appBundleID: String? { Preferences.shared.captureAppBundleID }
-
-    static func displayName(for bundleID: String) -> String {
-        NSRunningApplication.runningApplications(withBundleIdentifier: bundleID)
-            .first?.localizedName ?? bundleID
-    }
-}
-
 final class SystemAudioCapture: NSObject, SCStreamOutput, @unchecked Sendable {
     /// What the capture pipeline is currently doing, for the UI to display.
     enum State: Equatable {
@@ -151,25 +135,8 @@ final class SystemAudioCapture: NSObject, SCStreamOutput, @unchecked Sendable {
             throw NSError(domain: "Syllivra", code: 1,
                           userInfo: [NSLocalizedDescriptionKey: String(localized: "No display available to attach audio capture to.")])
         }
-        let filter: SCContentFilter
-        if let bundleID = CaptureScope.appBundleID {
-            // Failing beats falling back: the user scoped capture to one app,
-            // and quietly capturing everything instead would break exactly the
-            // expectation ("only Zoom is being captured") the setting exists
-            // to give them.
-            guard let app = content.applications.first(where: {
-                $0.bundleIdentifier == bundleID
-            }) else {
-                throw NSError(domain: "Syllivra", code: 3, userInfo: [
-                    NSLocalizedDescriptionKey: String(
-                        localized: "Capture is set to \(CaptureScope.displayName(for: bundleID)) only, and it is not running. Start it, or set capture back to Everything in Settings → Captions.")
-                ])
-            }
-            filter = SCContentFilter(display: display, including: [app],
-                                     exceptingWindows: [])
-        } else {
-            filter = SCContentFilter(display: display, excludingWindows: [])
-        }
+        // Always the whole system mix; our own output is excluded below.
+        let filter = SCContentFilter(display: display, excludingWindows: [])
 
         let config = SCStreamConfiguration()
         config.capturesAudio = true

@@ -65,6 +65,7 @@ import Testing
         "includeMicrophone",
         "dictationVocabulary", "dictationCorrections",
         "saiityRecentRuntimeFailures", "saiityRecentRuntimeTimings",
+        "captureAppBundleID",
     ]
 
     @Test("an install that ran the version-3 cleanup drops the removed features' settings once")

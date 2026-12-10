@@ -37,10 +37,10 @@ You can open setup again from Settings → General → **Run Setup Again…**.
 - The bubble shows the latest 50 lines. Scrolling up pauses following; **Jump to latest** resumes. **Show captions on screen** can be turned off to keep recognition and transcripts running with nothing on screen.
 - Recognition decodes in 1120 ms chunks and shows words about a second after they are spoken. There is one speech model and no speed setting.
 - Recognition language is detected automatically. The app does not declare a list of supported spoken languages, and detection does not guarantee equal quality in every language.
+- Captions come from everything the Mac plays, apart from Syllivra itself.
 
 Under **Advanced** on the Captions page:
 
-- **Listen to**: everything the Mac plays, or one running app.
 - **End a sentence on a pause**, with an adjustable pause length.
 - **Announce captions to VoiceOver**.
 
@@ -51,8 +51,6 @@ Pick a language under **Translate to** on the Captions page. Translation uses MA
 - **Translation timing**: **Whole sentences** translates when a sentence ends. **Realtime** translates interim words as the sentence grows and may change them; saved transcripts keep only the final translation.
 - **Show translation on screen** controls whether the translation appears below the original.
 - When translation falls behind, some lines stay untranslated and the Captions page says so. The original caption is not delayed.
-
-Saved sessions can be translated again later from the Transcripts page.
 
 ## Transcripts and export
 

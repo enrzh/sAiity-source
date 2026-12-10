@@ -177,12 +177,6 @@ struct CaptionsView: View {
     @ViewBuilder
     private var listening: some View {
         Section {
-            Picker("Listen to", selection: stored.captureAppBundleID) {
-                Text("Everything the Mac plays").tag(String?.none)
-                ForEach(state.runningApps, id: \.bundleID) { app in
-                    Text(verbatim: app.name).tag(Optional(app.bundleID))
-                }
-            }
             Toggle(isOn: $state.speechGapEnabled) {
                 Text("End a sentence on a pause")
                 Text("Most speech has no punctuation, so a pause is what finishes a line for translation.")

@@ -50,7 +50,6 @@ final class Preferences: @unchecked Sendable {
         static let translationTiming = "translationTiming"
 
         // Capture
-        static let captureAppBundleID = "captureAppBundleID"
         static let speechGapEnabled = "speechGapEnabled"
         static let speechGapHoldMs = "speechGapHoldMs"
 
@@ -179,12 +178,6 @@ final class Preferences: @unchecked Sendable {
     }
 
     // MARK: - Capture
-
-    /// Bundle id of the single app to capture, or nil for the whole mix.
-    var captureAppBundleID: String? {
-        get { read(\.captureAppBundleID) { $0.string(forKey: Key.captureAppBundleID) } }
-        set { write(\.captureAppBundleID) { $0.set(newValue, forKey: Key.captureAppBundleID) } }
-    }
 
     /// Whether a pause in speech ends a sentence.
     var speechGapEnabled: Bool {

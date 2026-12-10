@@ -32,23 +32,17 @@ import Testing
         }
     }
 
-    @Test("capture settings keep their keys and defaults")
+    @Test("speech-gap settings keep their keys and defaults")
     func captureSettings() {
         withIsolatedPreferences { preferences in
             let defaults = preferences.defaults
-            #expect(preferences.captureAppBundleID == nil)
             #expect(preferences.speechGapEnabled && preferences.speechGapHoldMs == 750)
             #expect(SpeechGap.enabled && SpeechGap.holdMs == 750)
-            preferences.captureAppBundleID = "com.example.player"
             preferences.speechGapEnabled = false
             preferences.speechGapHoldMs = 1200
-            #expect(defaults.string(forKey: "captureAppBundleID") == "com.example.player")
             #expect(defaults.object(forKey: "speechGapEnabled") as? Bool == false)
             #expect(defaults.object(forKey: "speechGapHoldMs") as? Int == 1200)
-            #expect(CaptureScope.appBundleID == "com.example.player")
             #expect(!SpeechGap.enabled && SpeechGap.holdMs == 1200)
-            preferences.captureAppBundleID = nil
-            #expect(defaults.object(forKey: "captureAppBundleID") == nil)
         }
     }
 
