@@ -3,8 +3,8 @@ import Testing
 
 @testable import Syllivra
 
-/// Property tests for `Export`: cue splitting, the readability floor, SRT and
-/// WebVTT files, clocks and bulk-export file names.
+/// Property tests for `Export`: cue splitting, the readability floor, SRT
+/// files, clocks and bulk-export file names.
 ///
 /// The files are checked by `StrictSubtitleParser`, which is stricter than a
 /// player: it rejects any line terminator other than LF, a blank line inside a
@@ -21,7 +21,7 @@ struct ExportPropertyTests {
         let body: [String]
     }
 
-    enum Dialect { case srt, vtt }
+    enum Dialect { case srt }
 
     static let forbiddenTerminators: Set<UInt32> = [0x0D, 0x0B, 0x0C, 0x85, 0x2028, 0x2029]
     static let maximum = Export.maximumMilliseconds
@@ -49,32 +49,24 @@ struct ExportPropertyTests {
         for scalar in file.unicodeScalars where forbiddenTerminators.contains(scalar.value) {
             throw PropertyFailure("forbidden terminator U+\(String(scalar.value, radix: 16))")
         }
-        var text = Substring(file)
-        if dialect == .vtt {
-            guard text.hasPrefix("WEBVTT\n\n") else { throw PropertyFailure("missing WEBVTT header") }
-            text = text.dropFirst("WEBVTT\n\n".count)
-        }
+        let text = Substring(file)
         if text.isEmpty { return [] }
         guard text.hasSuffix("\n\n"), !text.hasSuffix("\n\n\n") else {
             throw PropertyFailure("file must end with exactly one blank line")
         }
         let blocks = text.dropLast(2).components(separatedBy: "\n\n")
-        let separator: Character = dialect == .srt ? "," : "."
+        let separator: Character = ","
         var cues: [ParsedCue] = []
         for block in blocks {
             var lines = block.split(separator: "\n", omittingEmptySubsequences: false)
             for line in lines where line.unicodeScalars.allSatisfy(isSpace) {
                 throw PropertyFailure("blank line inside a cue: \(block.debugDescription)")
             }
-            var number: Int?
-            if dialect == .srt {
-                guard let first = lines.first, let n = Int(first),
-                      first.unicodeScalars.allSatisfy({ ("0"..."9").contains($0) }) else {
-                    throw PropertyFailure("missing cue number in \(block.debugDescription)")
-                }
-                number = n
-                lines.removeFirst()
+            guard let first = lines.first, let number = Int(first),
+                  first.unicodeScalars.allSatisfy({ ("0"..."9").contains($0) }) else {
+                throw PropertyFailure("missing cue number in \(block.debugDescription)")
             }
+            lines.removeFirst()
             guard lines.count >= 2 else { throw PropertyFailure("cue without a body: \(block.debugDescription)") }
             let timing = lines[0].components(separatedBy: " --> ")
             guard timing.count == 2 else { throw PropertyFailure("bad timing line \(lines[0].debugDescription)") }
@@ -93,7 +85,7 @@ struct ExportPropertyTests {
     static func validate(_ file: String, _ dialect: Dialect) throws -> [ParsedCue] {
         let cues = try parse(file, dialect)
         for (index, cue) in cues.enumerated() {
-            if dialect == .srt { try require(cue.number == index + 1, "cue \(index) numbered \(String(describing: cue.number))") }
+            try require(cue.number == index + 1, "cue \(index) numbered \(String(describing: cue.number))")
             try require(cue.start < cue.end, "cue \(index + 1) is not positive: \(cue.start)..\(cue.end)")
             try require(cue.end <= maximum, "cue \(index + 1) ends after 99:59:59,999")
             if index + 1 < cues.count {
@@ -194,15 +186,11 @@ struct ExportPropertyTests {
 
     // MARK: - B44, I46, I47, I50, I51: files
 
-    @Test("B44/I46/I47/I50/I51 SRT and WebVTT parse strictly for any times and texts")
+    @Test("B44/I46/I47/I50/I51 SRT parses strictly for any times and texts")
     func filesAreValidForAnyInput() {
         Property.check("export-files-valid", maxSize: 60) { r, size in
             let segments = Self.hostileSegments(&r, size: size)
-            let srt = Export.srt(segments), vtt = Export.vtt(segments)
-            let a = try Self.validate(srt, .srt)
-            let b = try Self.validate(vtt, .vtt)
-            try require(a.map(\.start) == b.map(\.start) && a.map(\.end) == b.map(\.end) && a.map(\.body) == b.map(\.body),
-                        "SRT and VTT disagree")
+            _ = try Self.validate(Export.srt(segments), .srt)
         }
     }
 
@@ -215,8 +203,6 @@ struct ExportPropertyTests {
             let actual = cues.flatMap(\.body).joined()
             try require(Self.squash(expected) == Self.squash(actual),
                         "text changed: \(Self.squash(expected).debugDescription) != \(Self.squash(actual).debugDescription)")
-            let vtt = try Self.validate(Export.vtt(segments), .vtt)
-            try require(vtt.map(\.body) == cues.map(\.body), "VTT bodies differ from SRT bodies")
         }
     }
 
@@ -226,7 +212,6 @@ struct ExportPropertyTests {
             for text in ["Hello", "", "   ", "\n\n", "x --> y"] {
                 let seg = Segment(i: 0, t0: 0, t1: 5, text: text, loc: "en", tr: tr, trLoc: "de")
                 _ = try Self.validate(Export.srt([seg]), .srt)
-                _ = try Self.validate(Export.vtt([seg]), .vtt)
             }
         }
         let seg = Segment(i: 0, t0: 0, t1: 5, text: "Hello", loc: "en", tr: "Hallo.\n\nWelt.", trLoc: "de")
@@ -234,7 +219,6 @@ struct ExportPropertyTests {
         // a segment with nothing to show yields no cue and no number
         let empty = Segment(i: 0, t0: 0, t1: 5, text: "", loc: "en", tr: "\n", trLoc: "de")
         #expect(Export.srt([empty]).isEmpty)
-        #expect(Export.vtt([empty]) == "WEBVTT\n\n")
     }
 
     @Test("I46 no cue is empty or backwards after rounding to milliseconds")
@@ -264,7 +248,7 @@ struct ExportPropertyTests {
         _ = try Self.validate(Export.srt(reversed), .srt)
     }
 
-    @Test("EXHAUSTIVE every millisecond up to 00:02:00,000 round-trips through SRT and WebVTT stamps")
+    @Test("EXHAUSTIVE every millisecond up to 00:02:00,000 round-trips through SRT stamps")
     func everyMillisecondStamp() throws {
         for ms in 0...120_000 {
             let t0 = Double(ms) / 1000
@@ -275,8 +259,8 @@ struct ExportPropertyTests {
         for ms in stride(from: 3_599_000, through: 3_602_000, by: 1) + [86_399_999, 359_998_999] {
             let t0 = Double(ms) / 1000
             let seg = Segment(i: 0, t0: t0, t1: t0 + 1.5, text: "a", loc: "en")
-            let vtt = try Self.parse(Export.vtt([seg]), .vtt)
-            try require(vtt.count == 1 && vtt[0].start == ms, "ms \(ms) became \(vtt.map(\.start))")
+            let srt = try Self.parse(Export.srt([seg]), .srt)
+            try require(srt.count == 1 && srt[0].start == ms, "ms \(ms) became \(srt.map(\.start))")
         }
     }
 
@@ -290,11 +274,11 @@ struct ExportPropertyTests {
                     let seg = Segment(i: 0, t0: a, t1: b, text: text, loc: "en", tr: nil, trLoc: nil,
                                       words: nil)
                     _ = try Self.validate(Export.srt([seg]), .srt)
-                    _ = try Self.validate(Export.vtt([seg, seg]), .vtt)
+                    _ = try Self.validate(Export.srt([seg, seg]), .srt)
                     let timed = Segment(i: 0, t0: a, t1: b, text: text, loc: "en", words: [TimedWord(start: a, end: b, text: text)])
                     _ = try Self.validate(Export.srt([timed]), .srt)
                     _ = Export.cues(from: seg)
-                    _ = Export.txt([seg]); _ = Export.markdown([seg], meta: SessionMeta(id: "x", startedAt: Date(timeIntervalSince1970: 0), endedAt: nil, locale: "en", translateTo: nil), localized: false)
+                    _ = Export.txt([seg])
                 }
             }
         }
@@ -454,14 +438,14 @@ struct ExportPropertyTests {
                 let segment = Segment(i: 0, t0: 0, t1: 2, text: "line \(index)", loc: "en")
                 sessions.append(try TranscriptStore.saveSession([segment], locale: "en", translateTo: nil, startedAt: started, in: library))
             }
-            for format in ["srt", "vtt", "md", "txt"] {
+            for format in ["srt", "txt"] {
                 let result = Export.writeLibrary(sessions, format: format, to: out)
                 #expect(result.written == sessions.count && result.failed == 0)
             }
             let names = try FileManager.default.contentsOfDirectory(atPath: out.path)
-            #expect(Set(names).count == names.count && names.count == sessions.count * 4)
+            #expect(Set(names).count == names.count && names.count == sessions.count * 2)
             for name in names {
-                #expect(name.range(of: #"^Syllivra-[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{4}-[0-9T-]+\.(srt|vtt|md|txt)$"#, options: .regularExpression) != nil, "\(name)")
+                #expect(name.range(of: #"^Syllivra-[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{4}-[0-9T-]+\.(srt|txt)$"#, options: .regularExpression) != nil, "\(name)")
             }
         }
     }

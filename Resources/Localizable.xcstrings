@@ -2801,35 +2801,6 @@
         }
       }
     },
-    "Language": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sprache"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Idioma"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Langue"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "言語"
-          }
-        }
-      }
-    },
     "Let clicks pass through the bubble": {
       "localizations": {
         "de": {
@@ -2883,35 +2854,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "行をコピーしました"
-          }
-        }
-      }
-    },
-    "Lines: %lld": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zeilen: %lld"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Líneas: %lld"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lignes : %lld"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "行数: %lld"
           }
         }
       }
@@ -3002,10 +2944,6 @@
           }
         }
       }
-    },
-    "Markdown": {
-      "extractionState": "manual",
-      "shouldTranslate": false
     },
     "Maximum height": {
       "localizations": {
@@ -4344,35 +4282,6 @@
         }
       }
     },
-    "Transcribed on device by Syllivra.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Auf diesem Mac mit Syllivra transkribiert."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Transcrito en el dispositivo por Syllivra."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Transcrit sur l'appareil par Syllivra."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Syllivraがオンデバイスで文字起こししました。"
-          }
-        }
-      }
-    },
     "Transcript recording stopped": {
       "localizations": {
         "de": {
@@ -4543,35 +4452,6 @@
         }
       }
     },
-    "Translated to": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Übersetzt nach"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Traducido a"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Traduit en"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "翻訳先"
-          }
-        }
-      }
-    },
     "Translation": {
       "localizations": {
         "de": {
@@ -4686,10 +4566,6 @@
           }
         }
       }
-    },
-    "WebVTT": {
-      "extractionState": "manual",
-      "shouldTranslate": false
     },
     "Window": {
       "extractionState": "manual",

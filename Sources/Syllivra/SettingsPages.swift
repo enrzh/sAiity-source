@@ -306,7 +306,7 @@ struct TranscriptsView: View {
     @Bindable var state: AppState
     /// Cross-session search. Non-empty replaces the session list with the
     /// matching lines — "what was said about X in yesterday's call" used to
-    /// require exporting to Markdown and searching in another app.
+    /// require exporting and searching in another app.
     @State private var query = ""
     @State private var searchHits: [SearchHit] = []
     @State private var isSearching = false
@@ -426,9 +426,7 @@ struct TranscriptsView: View {
                     LabeledContent("Export") {
                         Menu("Export All…") {
                             Button("Plain text") { exportLibrary("txt") }
-                            Button("Markdown") { exportLibrary("md") }
                             Button("SRT") { exportLibrary("srt") }
-                            Button("WebVTT") { exportLibrary("vtt") }
                         }
                         .fixedSize()
                         .disabled(exportProgress != nil)
@@ -513,9 +511,8 @@ struct TranscriptsView: View {
                 .help("Open this transcript")
                 Menu {
                     Menu("Export") {
+                        Button("Plain text") { export(s, "txt") }
                         Button("SRT") { export(s, "srt") }
-                        Button("WebVTT") { export(s, "vtt") }
-                        Button("Markdown") { export(s, "md") }
                     }
                     Button("Rename…") {
                         nameDraft = s.meta.title ?? ""
@@ -646,13 +643,9 @@ struct TranscriptsView: View {
 
     private func export(_ s: SessionRef, _ kind: String) {
         let segs = TranscriptStore.segments(of: s)
-        let text: String
-        switch kind {
-        case "srt": text = Export.srt(segs)
-        case "vtt": text = Export.vtt(segs)
-        default: text = Export.markdown(segs, meta: s.meta)
-        }
-        if let url = Export.write(text, named: "transcript.\(kind)", in: s.url) {
+        let srtFormat = kind == "srt"
+        let text = srtFormat ? Export.srt(segs) : Export.txt(segs, meta: s.meta)
+        if let url = Export.write(text, named: "transcript.\(srtFormat ? "srt" : "txt")", in: s.url) {
             NSWorkspace.shared.activateFileViewerSelecting([url])
         }
     }

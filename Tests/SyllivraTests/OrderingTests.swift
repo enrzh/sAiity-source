@@ -66,8 +66,8 @@ struct OrderingTests {
         #expect(!starts.isEmpty)
     }
 
-    /// SRT was the one export that dropped translations — txt and Markdown
-    /// both carried them. A translated segment is one bilingual cue; an
+    /// SRT was the one export that dropped translations; plain text always
+    /// carried them. A translated segment is one bilingual cue; an
     /// untranslated one still splits along its word timings.
     @Test("SRT carries the translation as a second cue line")
     func srtCarriesTranslations() {
@@ -95,25 +95,11 @@ struct OrderingTests {
         #expect(single.first?.count == 3)
     }
 
-    /// WebVTT shares the SRT cue logic; what differs is the header and the
-    /// decimal separator — the two things a picky player rejects a file over.
-    @Test("WebVTT has its header, period timings, and the translation line")
-    func vttFormat() {
-        let seg = Segment(i: 0, t0: 1.5, t1: 4, text: "Guten Morgen.",
-                          loc: "de-DE", tr: "Good morning.", trLoc: "en", words: nil)
-        let vtt = Export.vtt([seg])
-        #expect(vtt.hasPrefix("WEBVTT\n\n"))
-        #expect(vtt.contains("00:00:01.500 --> 00:00:04.000"))
-        #expect(!vtt.contains(","), "VTT timings use periods, not SRT commas")
-        #expect(vtt.contains("Guten Morgen.\nGood morning.\n"))
-    }
-
     @Test("legacy speaker metadata is ignored by exports")
     func legacySpeakerMetadataDoesNotLeakIntoExports() throws {
         let json = #"{"i":0,"t0":0,"t1":2,"text":"Hallo world.","loc":"de-DE","tr":"Hello world.","trLoc":"en","speaker":"voice-1","overlappingSpeech":true}"#
         let legacy = try JSONDecoder().decode(Segment.self, from: Data(json.utf8))
         #expect(Export.txt([legacy]) == "Hallo world.\nHello world.")
         #expect(Export.srt([legacy]).contains("\nHallo world.\nHello world.\n"))
-        #expect(Export.vtt([legacy]).contains("\nHallo world.\nHello world.\n"))
     }
 }

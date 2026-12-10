@@ -6,7 +6,7 @@ When upgrading from an older version installed from the DMG, quit it and replace
 
 Live subtitles for whatever your Mac is playing.
 
-Syllivra is a macOS menu-bar app. It listens to system audio, recognises the speech with an on-device model, and shows the text in a floating caption bubble. It can translate the captions on the Mac and save sessions as searchable transcripts that export to SRT, WebVTT, Markdown or plain text.
+Syllivra is a macOS menu-bar app. It listens to system audio, recognises the speech with an on-device model, and shows the text in a floating caption bubble. It can translate the captions on the Mac and save sessions as searchable transcripts that export to plain text or SRT.
 
 No account and no API key. Audio is not uploaded: recognition and translation run on the Mac.
 
@@ -54,7 +54,7 @@ Pick a language under **Translate to** on the Captions page. Translation uses MA
 
 ## Transcripts and export
 
-**Save transcripts of sessions** (Settings → Transcripts) is off by default. When on, each captioned session is stored on this Mac with its translation. **Keep transcripts** can delete sessions after 7, 30 or 90 days; choosing a shorter period deletes older sessions immediately after a confirmation. The Transcripts page offers search across all sessions, renaming, deletion and export to SRT, WebVTT, Markdown or plain text. In the bubble, **Save** stores all committed lines of the running session, including lines beyond the latest 50 that are displayed.
+**Save transcripts of sessions** (Settings → Transcripts) is off by default. When on, each captioned session is stored on this Mac with its translation. **Keep transcripts** can delete sessions after 7, 30 or 90 days; choosing a shorter period deletes older sessions immediately after a confirmation. The Transcripts page offers search across all sessions, renaming, deletion and export to plain text or SRT. In the bubble, **Save** stores all committed lines of the running session, including lines beyond the latest 50 that are displayed.
 
 Sessions are stored under `~/Library/Application Support/de.aiity.saiity/Sessions`, one directory per session with `meta.json` and `segments.jsonl`. Audio is not saved.
 
@@ -194,7 +194,7 @@ With `madlad`, MADLAD must be installed, every fixture needs a manifest entry `e
 | Sources/Syllivra/CaptionSessionResources.swift | Caption audio delivery and pooled backend lease |
 | Sources/Syllivra/OverlayWindow.swift | Caption bubble geometry and presentation |
 | Sources/Syllivra/TranscriptStore.swift | Local transcript storage and retention |
-| Sources/Syllivra/Export.swift | SRT, WebVTT, Markdown and text export |
+| Sources/Syllivra/Export.swift | Plain-text and SRT export |
 | Sources/Syllivra/ModelRegistry.swift | Model catalogue, download state and removal |
 | Vendor/MADLADKit | Vendored MADLAD runtime, see its README |
 | Resources/Localizable.xcstrings | User-facing localization catalog (en, de, fr, es, ja) |

@@ -219,7 +219,6 @@ struct TranscriptStoreTests {
                 locale: "ja", translateTo: "en")
             let segments = TranscriptStore.segments(of: session)
             let srtBefore = Export.srt(segments)
-            let vttBefore = Export.vtt(segments)
             let artifacts = ["segments.jsonl", "summary.json", "existing.txt", "existing.md", "existing.srt", "existing.vtt"]
             for name in artifacts.dropFirst() {
                 try Data("existing \(name)\n原文\n".utf8).write(to: session.url.appendingPathComponent(name))
@@ -251,9 +250,8 @@ struct TranscriptStoreTests {
             #expect(try artifacts.map { try Data(contentsOf: session.url.appendingPathComponent($0)) } == bytesBefore)
             #expect(try FileManager.default.contentsOfDirectory(atPath: session.url.path).sorted() == namesBefore)
             let lines = TranscriptStore.segments(of: renamed)
-            #expect(Export.srt(lines) == srtBefore && Export.vtt(lines) == vttBefore)
+            #expect(Export.srt(lines) == srtBefore)
             #expect(Export.txt(lines, meta: renamed.meta) == title + "\n\n" + Export.txt(segments))
-            #expect(Export.markdown(lines, meta: renamed.meta, localized: false).hasPrefix("# \(title)\n\n"))
         }
     }
 
@@ -279,7 +277,6 @@ struct TranscriptStoreTests {
                 let renamed = try #require(TranscriptStore.list(in: root).first)
                 #expect(renamed.meta.title == nil)
                 #expect(Export.txt([], meta: renamed.meta).isEmpty)
-                #expect(Export.markdown([], meta: renamed.meta, localized: false).hasPrefix("# Transcript — "))
                 let fields = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: metadata)) as? [String: Any])
                 #expect(fields["title"] == nil)
                 try await store.renameSession(session, title: "Reset again")

@@ -14,7 +14,7 @@ enum Clipboard {
 }
 
 enum Export {
-    // MARK: - Plain text / Markdown
+    // MARK: - Plain text
 
     static func txt(_ segments: [Segment], meta: SessionMeta? = nil) -> String {
         let body = segments.map { seg in
@@ -28,47 +28,8 @@ enum Export {
         return body
     }
 
-    /// The Markdown a person reads.
-    ///
-    /// `localized` exists because this one function serves two audiences. The
-    /// GUI's Save-as-Markdown writes a document for the user, in the user's
-    /// language. `Syllivra --export md` writes to stdout, where a script may be
-    /// matching on `- Lines:` — so the CLI keeps stable English headers. Only
-    /// the labels vary; every structural token is outside the localised span,
-    /// and the transcript body is whatever was said either way.
-    static func markdown(_ segments: [Segment], meta: SessionMeta,
-                         localized: Bool = true) -> String {
-        func t(_ key: String.LocalizationValue, _ english: String) -> String {
-            localized ? String(localized: key) : english
-        }
-        let df = DateFormatter()
-        df.dateStyle = .long
-        df.timeStyle = .short
-        let started = df.string(from: meta.startedAt)
-        var out = "# " + (meta.title ?? t("Transcript — \(started)", "Transcript — \(started)")) + "\n\n"
-        out += "- " + t("Language", "Language") + ": `\(meta.locale)`\n"
-        if let tr = meta.translateTo {
-            out += "- " + t("Translated to", "Translated to") + ": `\(tr)`\n"
-        }
-        out += "- " + t("Lines: \(segments.count)", "Lines: \(segments.count)") + "\n\n"
-        out += "---\n\n"
-        for seg in segments {
-            // A thematic break where ≥2 s of silence preceded the line — the
-            // reader sees the floor change hands without anyone claiming to
-            // know whose it became.
-            if seg.turn == true { out += "---\n\n" }
-            out += "**\(clock(seg.t0))** \(seg.text)\n"
-            if let tr = seg.tr, !tr.isEmpty { out += "> \(tr)\n" }
-            out += "\n"
-        }
-        out += "\n_" + t("Transcribed on device by Syllivra.",
-                          "Transcribed on device by Syllivra.") + "_\n"
-        return out
-    }
-
-    /// `H:MM:SS` for headings, not the SRT form. Internal — the in-app
-    /// transcript viewer stamps its rows with the same clock the Markdown
-    /// export uses, so the two never disagree about a line's time.
+    /// `H:MM:SS`, not the SRT form: the in-app transcript viewer stamps its
+    /// rows with it.
     static func clock(_ s: Double) -> String {
         let t = Int(sane(s).rounded(.down))
         return String(format: "%d:%02d:%02d", t / 3600, (t % 3600) / 60, t % 60)
@@ -76,7 +37,7 @@ enum Export {
 
     // MARK: - SRT
 
-    /// The latest instant an SRT or WebVTT stamp can name: `99:59:59,999`.
+    /// The latest instant an SRT stamp can name: `99:59:59,999`.
     static let maximumMilliseconds = 359_999_999
     private static let maximumSeconds = Double(maximumMilliseconds) / 1000
 
@@ -422,7 +383,7 @@ enum Export {
     /// Every cue of every segment, floored and then made valid as a file.
     ///
     /// A translated segment stays ONE bilingual cue, original over
-    /// translation — the same pairing txt and Markdown already write. SRT used
+    /// translation — the same pairing the plain text already writes. SRT used
     /// to be the only export that dropped the translation the user paid a model
     /// load and per-sentence latency for. It cannot go through cues(from:): the
     /// translation belongs to the whole sentence and has no per-word timings to
@@ -489,25 +450,10 @@ enum Export {
         return out
     }
 
-    // MARK: - WebVTT
-
-    /// WebVTT wants `HH:MM:SS.mmm` — period where SRT has its comma — and a
-    /// file header. Cue identifiers are optional and add nothing here.
-    ///
-    /// Same cue logic as SRT, same bilingual rule: a translated segment is one
-    /// two-line cue, an untranslated one splits along its word timings.
-    static func vtt(_ segments: [Segment]) -> String {
-        var out = "WEBVTT\n\n"
-        for block in blocks(segments) {
-            out += "\(timestamp(block.start, separator: ".")) --> "
-                + "\(timestamp(block.end, separator: "."))\n\(block.body)\n\n"
-        }
-        return out
-    }
-
     // MARK: - Saving
 
-    /// Write every saved session into one folder, in one format.
+    /// Write every saved session into one folder, as plain text (`txt`) or
+    /// SubRip (`srt`).
     ///
     /// Per-session export answers "give me this meeting"; this answers "give
     /// me everything", which is what someone leaving, archiving, or backing up
@@ -526,14 +472,9 @@ enum Export {
         var written = 0, failed = 0
         for s in sessions {
             let segs = TranscriptStore.segments(of: s)
-            let body: String
-            switch format {
-            case "srt": body = srt(segs)
-            case "vtt": body = vtt(segs)
-            case "md":  body = markdown(segs, meta: s.meta)
-            default:    body = txt(segs, meta: s.meta)
-            }
-            let name = "Syllivra-\(df.string(from: s.meta.startedAt))-\(s.id).\(format)"
+            let srtFormat = format == "srt"
+            let body = srtFormat ? srt(segs) : txt(segs, meta: s.meta)
+            let name = "Syllivra-\(df.string(from: s.meta.startedAt))-\(s.id).\(srtFormat ? "srt" : "txt")"
             if write(body, named: name, in: folder) != nil { written += 1 } else { failed += 1 }
         }
         return (written, failed)

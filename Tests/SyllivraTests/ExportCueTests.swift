@@ -8,8 +8,8 @@ import Testing
 /// the time it claims. Both fail silently: a player renders an unreadable cue
 /// without complaint, and out-of-order cues look like the video is skipping.
 struct ExportCueTests {
-    @Test("DUP7 a metadata title changes only the human-readable Markdown heading")
-    func dup7TitleChangesMarkdownHeadingOnly() throws {
+    @Test("DUP7 a metadata title heads the plain text and stays out of subtitles")
+    func dup7TitleHeadsPlainTextOnly() throws {
         let title = "製品レビュー — Café 👩🏽‍💻"
         let legacy = Data(#"{"v":1,"id":"legacy","startedAt":"2026-10-09T12:00:00Z","endedAt":null,"locale":"ja","translateTo":"de","lineCount":1}"#.utf8)
         var fields = try #require(JSONSerialization.jsonObject(with: legacy) as? [String: Any])
@@ -20,22 +20,13 @@ struct ExportCueTests {
         let titled = try decoder.decode(SessionMeta.self, from: JSONSerialization.data(withJSONObject: fields))
         let segments = [Segment(i: 0, t0: 0, t1: 2, text: "日本語の原文。", loc: "ja",
                                 tr: "Deutsche Übersetzung.", trLoc: "de", words: nil)]
-        let original = Export.markdown(segments, meta: untitled, localized: false)
-        let named = Export.markdown(segments, meta: titled, localized: false)
-        #expect(named.hasPrefix("# \(title)\n\n"), "new Markdown must display the saved session title")
-        #expect(original.hasPrefix("# Transcript — "))
-        #expect(named.split(separator: "\n", omittingEmptySubsequences: false).dropFirst()
-                == original.split(separator: "\n", omittingEmptySubsequences: false).dropFirst(),
-                "naming must leave metadata and every spoken line unchanged")
         #expect(Export.txt(segments) == "日本語の原文。\nDeutsche Übersetzung.")
         #expect(Export.txt(segments, meta: untitled) == Export.txt(segments))
         #expect(Export.txt(segments, meta: titled) == title + "\n\n" + Export.txt(segments))
         #expect(Export.txt([], meta: titled) == title + "\n\n")
-        #expect(Export.markdown(segments, meta: titled, localized: true).hasPrefix("# \(title)\n\n"))
-        for subtitles in [Export.srt(segments), Export.vtt(segments)] {
-            #expect(subtitles.contains("日本語の原文。") && subtitles.contains("Deutsche Übersetzung."))
-            #expect(!subtitles.contains(title))
-        }
+        let subtitles = Export.srt(segments)
+        #expect(subtitles.contains("日本語の原文。") && subtitles.contains("Deutsche Übersetzung."))
+        #expect(!subtitles.contains(title))
     }
 
 
@@ -206,18 +197,16 @@ struct ExportCueTests {
         #expect(blocks[0].count == 4, "bilingual cue was \(blocks[0])")
         #expect(blocks[0][2] == long)
         #expect(blocks[0][3].hasPrefix("Dies ist ein langer Satz."))
-        #expect(Export.vtt([seg]).split(separator: "\n\n").count == 2, "VTT header plus one cue")
     }
 
-    /// The file is the deliverable: a split has to survive renumbering, timing
-    /// format, and the WebVTT dialect, not just look right in isolation.
-    @Test("SRT and WebVTT both carry the split cues")
-    func bothSubtitleFormatsCarryTheSplit() {
+    /// The file is the deliverable: a split has to survive renumbering and the
+    /// timing format, not just look right in isolation.
+    @Test("SRT carries the split cues")
+    func subtitleFileCarriesTheSplit() {
         let text = "One sentence that goes on rather longer than a subtitle should be, "
             + "and a second one that does the same thing again for good measure."
         let seg = segment(text, 0, 12)
         let srt = Export.srt([seg])
-        let vtt = Export.vtt([seg])
 
         let srtCues = cueBlocks(srt)
         #expect(srtCues.count > 1)
@@ -230,16 +219,6 @@ struct ExportCueTests {
             #expect(!cue[2].isEmpty)
             #expect(cue[1].contains(","), "SRT uses a comma before milliseconds")
         }
-        #expect(vtt.hasPrefix("WEBVTT\n\n"))
-        // Periods, not commas, in the *timings* — the cue text is allowed its own
-        // punctuation, and this text has a comma in it.
-        let vttTimings = vtt.split(separator: "\n").filter { $0.contains(" --> ") }
-        #expect(vttTimings.count == srtCues.count)
-        let vttTiming = try! Regex(#"^\d{2}:\d{2}:\d{2}\.\d{3} --> \d{2}:\d{2}:\d{2}\.\d{3}$"#)
-        for timing in vttTimings {
-            #expect(timing.firstMatch(of: vttTiming) != nil,
-                    "VTT timing is not comma-free: \(timing)")
-        }
     }
 
     /// Start times across the whole file, from a real multi-segment export.
@@ -250,8 +229,8 @@ struct ExportCueTests {
                     + "and finishes with a third clause to round it off.",
                     Double(i) * 10, Double(i) * 10 + 9)
         }
-        let pattern = #/(\d{2}):(\d{2}):(\d{2})[,.](\d{3}) --> /#
-        for file in [Export.srt(segments), Export.vtt(segments)] {
+        let pattern = #/(\d{2}):(\d{2}):(\d{2}),(\d{3}) --> /#
+        for file in [Export.srt(segments)] {
             let starts = file.matches(of: pattern).map {
                 (Int($0.1)! * 3600 + Int($0.2)! * 60 + Int($0.3)!) * 1000 + Int($0.4)!
             }
