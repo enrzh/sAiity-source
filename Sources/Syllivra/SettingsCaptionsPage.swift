@@ -157,12 +157,11 @@ struct CaptionsView: View {
                 .font(.callout)
                 .accessibilityHint(Text("Bubble behavior"))
             }
-            // Open, the first advanced section's header follows directly;
-            // keep the two headers apart.
-            .padding(.bottom, showsAdvanced ? Tokens.Space.m : 0)
         }
     }
 
+    /// The only advanced group left, so it needs no header of its own: the
+    /// Advanced header above names it.
     @ViewBuilder
     private var bubbleBehaviour: some View {
         Section {
@@ -186,8 +185,6 @@ struct CaptionsView: View {
                     Button("Reset Appearance") { state.style = CaptionStyle() }
                 }
             }
-        } header: {
-            Text("Bubble behavior")
         }
     }
 }

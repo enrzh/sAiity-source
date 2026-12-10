@@ -176,12 +176,12 @@ struct SnapshotRenderTests {
     func settingsPages(_ mode: Snapshot.Mode) throws {
         try settingsShot(.setup, mode, name: "settings-general")
         try settingsShot(.captions, mode, name: "settings-captions")
-        try settingsShot(.captions, mode, name: "settings-captions-advanced", advanced: true, height: 1700)
+        try settingsShot(.captions, mode, name: "settings-captions-advanced", advanced: true, height: 2100)
         try settingsShot(.library, mode, name: "settings-models")
         try settingsShot(.transcripts, mode, name: "settings-transcripts-empty")
     }
 
-    @Test("Settings states: preview looks with translation, last problem, model states",
+    @Test("Settings states: preview looks with translation, full General page, model states",
           arguments: Snapshot.Mode.allCases)
     func settingsStates(_ mode: Snapshot.Mode) throws {
         for preset in [BubbleStylePreset.solid, .liquidGlass] {

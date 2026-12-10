@@ -40,9 +40,7 @@ You can open setup again from Settings → General → **Run Setup Again…**.
 - Captions come from everything the Mac plays, apart from Syllivra itself.
 - A pause of about three quarters of a second ends a sentence, since most recognised speech carries no punctuation.
 
-Under **Advanced** on the Captions page:
-
-- **Announce captions to VoiceOver**.
+Under **Advanced** on the Captions page: **Let clicks pass through the bubble**, **Announce captions to VoiceOver**, the bubble's transparent background and sizing, and **Show Preview**, **Reset Position** and **Reset Appearance**.
 
 ## Translation
 
