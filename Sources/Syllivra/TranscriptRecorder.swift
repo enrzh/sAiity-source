@@ -5,7 +5,7 @@ import Foundation
 /// Every line a session closes lands in `lines`, whether or not saving is on:
 /// copy, "what did I miss" and Save to Transcripts all read it. When saving
 /// is on, each line is also appended to `TranscriptStore` in claim order, and
-/// translation results follow as append-only patches.
+/// translation and speaker results follow as append-only patches.
 ///
 /// Recording is deliberately separate from captioning and defaults to OFF:
 /// captions are ephemeral, a transcript is a durable record of a conversation
@@ -36,6 +36,15 @@ final class TranscriptRecorder {
     /// the previous, so the jsonl's line order matches the spoken order even
     /// when translations finish out of order.
     private var writeChain: Task<Void, Never>?
+    /// Bumped by `startSession()`, so an async result from the previous
+    /// session cannot patch a line of this one that happens to share an index.
+    private var generation = 0
+    /// Store handles of this session's recorded lines, for speaker patches.
+    private var recordedSegments: [Int: TranscriptStore.RecordedSegment] = [:]
+    /// Lines queued for the store whose append has not landed yet, and those
+    /// of them whose speaker already settled. Both empty out as writes land.
+    private var awaitingStore: Set<Int> = []
+    private var settledSpeakers: Set<Int> = []
     private var recordingGeneration = 0
     /// Links in that chain whose append has not happened yet. The chain itself
     /// is only cleared on teardown, so it cannot answer "is anything still
@@ -49,6 +58,10 @@ final class TranscriptRecorder {
     /// A new caption session: forget the previous one's lines.
     func startSession() {
         lines.removeAll()
+        recordedSegments.removeAll()
+        settledSpeakers.removeAll()
+        awaitingStore.removeAll()
+        generation += 1
         sessionStartedAt = Date()
         writeChain = nil
     }
@@ -73,6 +86,42 @@ final class TranscriptRecorder {
         lines[index].trLoc = target
     }
 
+    /// Settle line `index`'s speaker. Every decision comes through here,
+    /// once per line; a line that already has a speaker or the overlap flag
+    /// keeps it. False when nothing changed.
+    @discardableResult
+    func setSpeaker(_ decision: CaptionSpeakerDecision) -> Bool {
+        let index = decision.line
+        // Only lines still waiting for their speaker are remembered, so this
+        // map stays small however long the session runs.
+        let recorded = recordedSegments.removeValue(forKey: index)
+        if awaitingStore.contains(index) { settledSpeakers.insert(index) }
+        guard lines.indices.contains(index), lines[index].speaker == nil,
+              lines[index].overlappingSpeech != true,
+              decision.speaker != nil || decision.overlapping else { return false }
+        lines[index].speaker = decision.speaker
+        lines[index].overlappingSpeech = decision.overlapping ? true : nil
+        if let recorded { recordSpeaker(decision, to: recorded) }
+        return true
+    }
+
+    /// The store append for `index` finished, one way or the other. True
+    /// when its speaker had already settled.
+    private func storeWriteLanded(_ index: Int, generation: Int) -> Bool {
+        guard self.generation == generation else { return false }
+        awaitingStore.remove(index)
+        return settledSpeakers.remove(index) != nil
+    }
+
+    private func recordSpeaker(_ decision: CaptionSpeakerDecision, to recorded: TranscriptStore.RecordedSegment) {
+        pendingWrites += 1
+        Task { @MainActor in
+            defer { self.pendingWrites -= 1 }
+            do { try await TranscriptStore.shared.appendSpeaker(decision, to: recorded) }
+            catch { Diagnostics.recordFailure(operation: "transcript.speaker", reason: DiagnosticsRedactor.redact(error.localizedDescription)) }
+        }
+    }
+
     // MARK: - Persistent recording
 
     /// Queue line `index` for the store, behind every line claimed before it.
@@ -80,10 +129,12 @@ final class TranscriptRecorder {
     /// Persist original speech in order without waiting for native translation.
     /// A separate append-only patch carries the translation by session/row.
     /// Everything that decides the write is frozen here, synchronously.
-    func record(_ chunk: TranscriptChunk, locale recordingLocale: String,
+    func record(_ chunk: TranscriptChunk, index: Int, locale recordingLocale: String,
                 turn: Bool, translation: Task<String?, Never>?, target: String?) {
+        let generation = self.generation
         pendingWrites += 1
         let recordSource = recordingSince != nil
+        if recordSource { awaitingStore.insert(index) }
         let recording = Task { @MainActor [previous = writeChain] () -> TranscriptStore.RecordedSegment? in
             defer { self.pendingWrites -= 1 }
             await previous?.value
@@ -94,8 +145,23 @@ final class TranscriptRecorder {
                         translation: nil, translateTo: nil,
                         turn: turn)
                     if recorded != nil { self.recordedLines += 1 }
+                    // A speaker settled before the line reached the store is
+                    // written now, behind the line it patches.
+                    let settled = self.storeWriteLanded(index, generation: generation)
+                    if let recorded, self.generation == generation {
+                        if !settled {
+                            self.recordedSegments[index] = recorded
+                        } else if self.lines.indices.contains(index) {
+                            let line = self.lines[index]
+                            if line.speaker != nil || line.overlappingSpeech == true {
+                                self.recordSpeaker(.init(line: index, speaker: line.speaker,
+                                                         overlapping: line.overlappingSpeech == true), to: recorded)
+                            }
+                        }
+                    }
                     return recorded
                 } catch {
+                    _ = self.storeWriteLanded(index, generation: generation)
                     self.recordingFailed(error)
                 }
             }

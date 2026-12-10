@@ -475,8 +475,8 @@ struct TranscriptStoreTests {
             #expect(TranscriptStore.list().first?.url == first.url)
         }
     }
-    @Test("a session saved with speaker labels still opens and exports, without the labels")
-    func legacySpeakerLabelsAreDropped() async throws {
+    @Test("a session saved with speaker labels opens and exports with them; the last patch per line wins")
+    func savedSpeakerLabelsOpen() async throws {
         try await withTemporaryLibrary { _ in
             let session = try TranscriptStore.saveSession(
                 [Segment(i: 0, t0: 0, t1: 1, text: "Hello", loc: "en"),
@@ -497,10 +497,12 @@ struct TranscriptStoreTests {
             let lines = TranscriptStore.segments(of: session)
             #expect(lines.map(\.text) == ["Hello", "Bye"])
             #expect(lines.map(\.tr) == ["Hallo", nil])
-            #expect(Export.txt(lines) == "Hello\nHallo\nBye")
+            #expect(lines.map(\.speaker) == [SpeakerID(number: 3), nil])
+            #expect(lines.map(\.overlappingSpeech) == [nil, true])
+            #expect(Export.txt(lines) == "[Speaker 3] Hello\nHallo\n[Overlapping voices] Bye")
             let srt = Export.srt(lines)
-            #expect(srt.contains("Hello") && srt.contains("Bye"))
-            #expect(!srt.contains("Speaker") && !srt.contains("voice") && !srt.contains("Overlapping"))
+            #expect(srt.contains("[Speaker 3] Hello\nHallo") && srt.contains("[Overlapping voices] Bye"))
+            #expect(!srt.contains("voice-"))
         }
     }
 

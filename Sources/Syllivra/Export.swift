@@ -18,7 +18,7 @@ enum Export {
 
     static func txt(_ segments: [Segment], meta: SessionMeta? = nil) -> String {
         let body = segments.map { seg in
-            var line = seg.text
+            var line = labelled(seg.text, for: seg)
             if let tr = seg.tr, !tr.isEmpty { line += "\n\(tr)" }
             // A turn break reads as a paragraph break — the silence was real,
             // the paragraph is how text spells it.
@@ -402,10 +402,11 @@ enum Export {
             let limit = index + 1 < segments.count ? sane(segments[index + 1].t0) : nil
             if let tr = seg.tr, !tr.isEmpty {
                 all += applyReadabilityFloor(
-                    [(sane(seg.t0), sane(seg.t1), seg.text + "\n" + tr)], limit: limit)
+                    [(sane(seg.t0), sane(seg.t1), labelled(seg.text, for: seg) + "\n" + tr)], limit: limit)
                 continue
             }
-            all += applyReadabilityFloor(cues(from: seg), limit: limit)
+            let labelledCues = cues(from: seg).map { (t0: $0.t0, t1: $0.t1, text: labelled($0.text, for: seg)) }
+            all += applyReadabilityFloor(labelledCues, limit: limit)
         }
         return settle(all)
     }
@@ -448,6 +449,13 @@ enum Export {
                 + "\(timestamp(block.end))\n\(block.body)\n\n"
         }
         return out
+    }
+
+    /// `[Speaker 2] text`. Exports are not localised.
+    private static func labelled(_ text: String, for segment: Segment) -> String {
+        guard let label = Segment.speakerLabel(segment.speaker, overlapping: segment.overlappingSpeech == true,
+                                               localized: false) else { return text }
+        return "[\(label)] \(text)"
     }
 
     // MARK: - Saving

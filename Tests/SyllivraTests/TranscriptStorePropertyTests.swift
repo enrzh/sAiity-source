@@ -14,9 +14,9 @@ struct TranscriptStorePropertyTests {
     enum Item {
         case segment(Segment)
         case translation(index: Int, tr: String, trLoc: String)
-        /// A speaker patch written while speaker identification existed.
-        /// Still on users' disks; read and ignored.
-        case legacySpeaker(index: Int, speaker: String?, overlapping: Bool)
+        /// A late speaker patch. Values this build cannot name (a legacy
+        /// `speaker-0`) read as nobody.
+        case speaker(index: Int, speaker: String?, overlapping: Bool)
     }
 
     static let words = ["hello", "world", "日本語", "😀", "e\u{301}", "tab\tbed", "quote\"d", "back\\slash", "line\nbreak", "\u{2028}", ""]
@@ -30,7 +30,9 @@ struct TranscriptStorePropertyTests {
         return Segment(i: index, t0: r.double(in: 0...1000), t1: r.double(in: 0...1000), text: randomText(&r), loc: r.element(of: ["en", "de-DE", "ja"]),
                        tr: tr, trLoc: r.element(of: [nil, "de", "en"]),
                        words: r.bool(0.3) ? [TimedWord(start: 0, end: 1, text: " hi")] : nil,
-                       turn: r.bool(0.2) ? true : nil)
+                       turn: r.bool(0.2) ? true : nil,
+                       speaker: r.bool(0.2) ? SpeakerID(number: r.int(in: 1...12)) : nil,
+                       overlappingSpeech: r.bool(0.1) ? true : nil)
     }
 
     static func randomItems(_ r: inout SeededRandom, size: Int, emptyTranslations: Bool = false) -> [Item] {
@@ -43,7 +45,7 @@ struct TranscriptStorePropertyTests {
                 next += 1
                 return .segment(randomSegment(&r, index: index))
             case 3: return .translation(index: r.int(in: 0...max(0, next)), tr: r.element(of: emptyTranslations ? ["Hallo", "", "neu"] : ["Hallo", "neu"]), trLoc: "de")
-            default: return .legacySpeaker(index: r.int(in: 0...max(0, next)), speaker: r.element(of: [nil, "voice-1", "voice-3"]), overlapping: r.bool(0.3))
+            default: return .speaker(index: r.int(in: 0...max(0, next)), speaker: r.element(of: [nil, "voice-1", "voice-3", "speaker-0", "voice-1,2"]), overlapping: r.bool(0.3))
             }
         }
     }
@@ -53,7 +55,7 @@ struct TranscriptStorePropertyTests {
         case .segment(let segment): return try JSONEncoder().encode(segment)
         case .translation(let index, let tr, let trLoc):
             return try JSONSerialization.data(withJSONObject: ["translationFor": index, "tr": tr, "trLoc": trLoc])
-        case .legacySpeaker(let index, let speaker, let overlapping):
+        case .speaker(let index, let speaker, let overlapping):
             var object: [String: Any] = ["speakerFor": index, "overlappingSpeech": overlapping]
             if let speaker { object["speaker"] = speaker }
             return try JSONSerialization.data(withJSONObject: object)
@@ -76,8 +78,11 @@ struct TranscriptStorePropertyTests {
                     rows[p].tr = tr
                     rows[p].trLoc = tr.isEmpty ? nil : trLoc
                 }
-            case .legacySpeaker:
-                break
+            case .speaker(let index, let speaker, let overlapping):
+                if let p = position[index] {
+                    rows[p].speaker = speaker.flatMap(SpeakerID.init(storageValue:))
+                    rows[p].overlappingSpeech = overlapping ? true : nil
+                }
             }
         }
         return rows
