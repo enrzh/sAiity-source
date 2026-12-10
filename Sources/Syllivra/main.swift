@@ -70,6 +70,7 @@ MainActor.assumeIsolated {
     main.addItem(windowItem)
     app.mainMenu = main
 
+    KitFonts.registerBundled()
     let delegate = AppDelegate()
     app.delegate = delegate
     // Held for the process lifetime: NSApplication.delegate is a weak reference,
