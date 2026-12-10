@@ -1,12 +1,12 @@
 import AppKit
 import Foundation
 
-// Scriptable export, so transcripts are usable outside the menu:
-//   Syllivra --list
-//   Syllivra --export [srt|vtt|md|txt] [sessionId]     (default: txt, most recent)
+// Two verbs, for the release scripts and CI:
+//   Syllivra --version
+//   Syllivra --selftest [seconds]
 //
 // The dispatch table is `CommandLinePlan`, which is pure and tested. Only
-// --selftest needs the app itself: everything else answers from argv and exits
+// --selftest needs the app itself: --version answers from the bundle and exits
 // here.
 let plan = CommandLinePlan.parse(CommandLine.arguments)
 var smokeTimeout: TimeInterval?
@@ -20,37 +20,6 @@ if let plan {
         let v = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
         let b = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String
         print("Syllivra \(v ?? "unbundled") (\(b ?? "0"))")
-    case .list:
-        let df = ISO8601DateFormatter()
-        for s in TranscriptStore.list() {
-            print("\(s.id)\t\(df.string(from: s.meta.startedAt))\t\(s.meta.locale)\t\(s.meta.lineCount) lines")
-        }
-    case .export(let format, let sessionID):
-        let sessions = TranscriptStore.list()
-        let session = sessionID == nil ? sessions.first : sessions.first { $0.id == sessionID }
-        guard let session else {
-            // A named session that does not exist is an error, never the newest one.
-            let message = sessionID.map { "no such session: \($0) (formats: srt|vtt|md|txt)\n" } ?? "no sessions\n"
-            FileHandle.standardError.write(Data(message.utf8))
-            exit(1)
-        }
-        let segs = TranscriptStore.segments(of: session)
-        switch format {
-        case "srt": print(Export.srt(segs))
-        case "vtt": print(Export.vtt(segs))
-        case "md":  print(Export.markdown(segs, meta: session.meta, localized: false))
-        default:    print(Export.txt(segs, meta: session.meta))
-        }
-    case .openApp(let verb):
-        // Routed through the saiity:// scheme so the verb lands in the RUNNING
-        // app — this CLI invocation is a separate process with no session of
-        // its own. LaunchServices starts the app first if it is not running,
-        // which is exactly right for --start and --toggle.
-        guard let url = CommandLinePlan.appURL(forVerb: verb) else { exit(1) }
-        NSWorkspace.shared.open(url)
-        // Give LaunchServices a beat to accept the open before this process
-        // exits; exiting immediately can drop the hand-off.
-        RunLoop.current.run(until: Date().addingTimeInterval(0.5))
     case .launchSmokeTest(let timeout):
         // The one verb that needs the app itself, so the one verb this block
         // does not exit on. Armed further down, before app.run(), because

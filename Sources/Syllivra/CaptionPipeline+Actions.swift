@@ -2,7 +2,7 @@ import AppKit
 import Foundation
 
 /// What the user can do with the captions of a running session: copy, save,
-/// look back, clear — from the bubble, the menu, hot keys and the URL scheme.
+/// look back, clear — from the bubble, the menu and hot keys.
 extension CaptionPipeline {
     func copyCurrentLine() {
         let line = sentence.lastFinalText.isEmpty
@@ -12,12 +12,6 @@ extension CaptionPipeline {
         setStatus("Line copied")
     }
 
-    func copyWholeSession() {
-        let lines = recorder.lines
-        guard !lines.isEmpty else { return }
-        Clipboard.copy(Export.txt(lines))
-        setStatus("Session copied (\(lines.count) lines)")
-    }
 
     /// Save the current live session directly into the transcript library. This
     /// is intentionally independent of the opt-in persistent recorder.

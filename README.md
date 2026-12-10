@@ -1,6 +1,6 @@
 # Syllivra
 
-For compatibility, the app keeps its existing bundle identifier, local data/model directories and `saiity://` links. The Swift modules, source directories and internal names use Syllivra, as do new app bundles and downloads.
+For compatibility, the app keeps its existing bundle identifier and local data/model directories. The Swift modules, source directories and internal names use Syllivra, as do new app bundles and downloads.
 
 When upgrading from an older version installed from the DMG, quit it and replace its app bundle with Syllivra. Keep only one installed copy; removing the old app bundle does not remove the separately stored settings, models or transcripts.
 
@@ -72,23 +72,16 @@ Global shortcuts use Carbon hot keys and need no extra permission. Each one can 
 | Clear the caption | ⌥⌘X |
 | Copy the current caption | none |
 
-## Command line and URL scheme
+## Command line
 
-The executable inside the app bundle accepts these options:
+The executable inside the app bundle accepts two options, used by the build and release scripts:
 
     Syllivra --version
-    Syllivra --list
-    Syllivra --export srt|vtt|md|txt [sessionId]
-    Syllivra --toggle | --start | --stop | --copy
     Syllivra --selftest [seconds]
 
-- `--version` prints the version and build. `--list` prints saved sessions (id, start time, locale, line count).
-- `--export` prints one session to standard output in the given format; `txt` is the default and also the fallback for an unknown format. Without an id it exports the most recent session. It exits 1 if there is no such session.
-- `--toggle`, `--start`, `--stop` and `--copy` are passed to the running app through the URL scheme (and start the app if it is not running). `--start` does nothing while captions run, and `--stop` does nothing while idle.
+- `--version` prints the version and build.
 - `--selftest` launches the app, checks that its window appears, and exits (see [Build from source](#build-from-source-and-tests)).
 - Any other `--` option prints a usage line and exits 2.
-
-The `saiity://` scheme accepts the verbs `toggle`, `start`, `stop`, `copy`, `copyall` (the whole running session), `bubble`, `recent` and `preview`, for example from Shortcuts' Open URL action or a script: `open saiity://start`.
 
 ## Privacy
 

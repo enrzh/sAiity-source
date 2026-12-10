@@ -8,11 +8,7 @@ import Foundation
 /// AppKit. The caption session itself lives in `CaptionPipeline`.
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    /// Launch Services may deliver an open URL before AppKit has finished
-    /// launching the delegate. Queue it until the status item and menu exist.
-    private var launchFinished = false
-    private var pendingOpenURLs: [URL] = []
-    /// The caption session the menu, hot keys and URLs drive.
+    /// The caption session the menu and hot keys drive.
     let captions: CaptionPipeline
     private var overlay: OverlayWindow { captions.overlay }
 
@@ -96,10 +92,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if Onboarding.needsRun {
             OnboardingWindowController.shared.show(state: SettingsWindowController.state)
         }
-        launchFinished = true
-        let pending = pendingOpenURLs
-        pendingOpenURLs.removeAll(keepingCapacity: true)
-        if !pending.isEmpty { handleOpenURLs(pending) }
     }
 
     /// How Settings, setup and re-translation reach the caption session: the
@@ -187,48 +179,5 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         overlay.toggleHidden()
         statusMenu.scheduleRebuild()
     }
-
-    /// `saiity://` automation: Shortcuts' Open-URL action, Raycast, and
-    /// script runners all drive URL schemes for free. App Intents would be
-    /// the nicer surface, but this bundle is hand-assembled from `swift
-    /// build` — appintentsmetadataprocessor never runs, so Shortcuts would
-    /// not discover intents. The URL scheme is the route that actually works
-    /// under this build system.
-    ///
-    /// Verbs are idempotent where they can be: `start` on a running session
-    /// and `stop` on an idle one do nothing, so an automation that fires
-    /// twice cannot invert the user's intent the way a bare toggle would.
-    func application(_ application: NSApplication, open urls: [URL]) {
-        guard launchFinished else {
-            pendingOpenURLs.append(contentsOf: urls)
-            return
-        }
-        handleOpenURLs(urls)
-    }
-
-    private func handleOpenURLs(_ urls: [URL]) {
-        for url in urls where url.scheme == "saiity" {
-            let verb = (url.host ?? url.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))).lowercased()
-            NSLog("Syllivra url: \(verb)")
-            switch verb {
-            case "toggle": captions.toggle()
-            case "start": if !captions.state.isActive { captions.start() }
-            case "stop": if captions.state.isActive { captions.stop() }
-            case "copy": captions.copyCurrentLine()
-            // The whole running session, which no other surface can reach: it
-            // has not been written to disk yet, and will not be at all unless
-            // saving is on. Off the menu, still scriptable.
-            case "copyall": captions.copyWholeSession()
-            case "bubble": toggleBubbleHidden()
-            case "recent": captions.showRecentCaptions()
-            // A deterministic preview is useful for Shortcuts and for checking
-            // the overlay after a display or macOS update without starting ASR.
-            case "preview": overlay.showPreview()
-            default:
-                NSLog("Syllivra url: unknown verb \(verb)")
-            }
-        }
-    }
-
 }
 

@@ -23,37 +23,19 @@ struct CommandLinePlanTests {
         // A dropped document, or `open -a Syllivra report.srt`. A path in any
         // later position is data, never a verb.
         #expect(CommandLinePlan.parse(["Syllivra", "notes.md"]) == nil)
-        #expect(CommandLinePlan.parse(["Syllivra", "--list", "--export"]) == .list)
+        #expect(CommandLinePlan.parse(["Syllivra", "--version", "--selftest"]) == .version)
     }
 
-    @Test("--version and --list are their own modes")
+    @Test("--version is its own mode")
     func informationalVerbs() {
         #expect(CommandLinePlan.parse(["Syllivra", "--version"]) == .version)
-        #expect(CommandLinePlan.parse(["Syllivra", "--list"]) == .list)
     }
 
-    @Test("export defaults to plain text and takes an optional session id")
-    func exportArguments() {
-        #expect(CommandLinePlan.parse(["Syllivra", "--export"]) == .export(format: "txt", sessionID: nil))
-        #expect(CommandLinePlan.parse(["Syllivra", "--export", "srt"]) == .export(format: "srt", sessionID: nil))
-        #expect(CommandLinePlan.parse(["Syllivra", "--export", "md", "2026-09-26T10-00-00"]) ==
-                .export(format: "md", sessionID: "2026-09-26T10-00-00"))
-    }
-
-    @Test("a missing format falls back to text rather than eating the next verb")
-    func exportWithoutAFormatDoesNotSwallowAVerb() {
-        // `Syllivra --export --list` used to take "--list" as the format and
-        // export nothing the caller asked for. The old code also lost the
-        // requested format whenever the session id came first, which is not an
-        // order this CLI ever documents.
-        #expect(CommandLinePlan.parse(["Syllivra", "--export", "--list"]) == .export(format: "txt", sessionID: nil))
-    }
-
-    @Test("the running-app verbs keep their names")
-    func appVerbs() {
-        for verb in ["--toggle", "--start", "--stop", "--copy"] {
-            #expect(CommandLinePlan.parse(["Syllivra", verb]) == .openApp(verb: String(verb.dropFirst(2))))
-            #expect(CommandLinePlan.appVerbs.contains(verb), "\(verb) must be an app-routed verb")
+    @Test("the removed export and remote-control verbs are usage errors")
+    func removedVerbs() {
+        for verb in ["--list", "--export", "--toggle", "--start", "--stop", "--copy"] {
+            #expect(CommandLinePlan.parse(["Syllivra", verb]) == .unknown(argument: verb))
+            #expect(!CommandLinePlan.usage.contains(verb))
         }
     }
 
@@ -95,21 +77,5 @@ struct CommandLinePlanTests {
             #expect(CommandLinePlan.verbs.contains(String(token)),
                     "\(token) is in the usage line but not in the verb table")
         }
-    }
-
-    @Test("app verbs become saiity:// URLs that carry only the verb")
-    func appURLs() {
-        for verb in CommandLinePlan.appVerbs {
-            let name = String(verb.dropFirst(2))
-            #expect(CommandLinePlan.appURL(forVerb: name)?.absoluteString == "saiity://\(name)")
-        }
-        // The old code built the URL by string interpolation and never checked
-        // it: a malformed verb produced a URL that opens nothing, and the
-        // process still exited 0 — a silent no-op reported as success.
-        #expect(CommandLinePlan.appURL(forVerb: "") == nil)
-        #expect(CommandLinePlan.appURL(forVerb: "two words") == nil)
-        #expect(CommandLinePlan.appURL(forVerb: "a/b") == nil)
-        // A verb that is already a URL is not a verb.
-        #expect(CommandLinePlan.appURL(forVerb: "saiity://toggle") == nil)
     }
 }

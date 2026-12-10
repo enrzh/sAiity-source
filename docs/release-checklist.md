@@ -100,7 +100,7 @@ hardware, installed models and each outcome.
 | Caption history | Scroll up while speech continues and translations arrive; the visible row stays in place; Jump to latest and manually reaching the bottom resume following; check the 50-row history limit and clearing |
 | Realtime power/load | On a laptop, enable/disable Low Power Mode during a session; repeat under sustained load; interim translations update less frequently, original captions continue, final translations complete |
 | Transcripts and export | Save, search, rename, delete and retention; SRT, WebVTT, Markdown and text export open in a player or editor with the expected text and translation |
-| Command line and URL scheme | `Syllivra --list`, `--export`, `--start`, `--stop`, `--toggle`, `--copy` and the `saiity://` verbs act on the running app |
+| Command line | `Syllivra --version` prints the build; `--selftest` passes; any other option prints the usage line and exits 2 |
 | Models page | Delete one model, Remove All, Interrupted downloads and Old model files behave as labelled and update the sizes shown |
 | Devices and sleep | Change input devices and sleep/wake; capture resumes or gives a recovery action rather than silently stalling |
 | Appearance and displays | All presets work in light/dark, increased contrast and reduced motion; bubbles stay visible after disconnecting an external display |
