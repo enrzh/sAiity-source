@@ -291,7 +291,7 @@ extension SavedTranscriptOperationTests {
                         calls += 1
                         await Task.yield()
                         throw CocoaError(.fileReadCorruptFile)
-                    }, onTiming: { _ in })
+                    })
                     Issue.record("synthetic loader failure became success")
                 } catch { #expect(error is CocoaError) }
                 #expect(calls == 1 && LoadHealth.reason(for: id) != nil)
@@ -302,12 +302,12 @@ extension SavedTranscriptOperationTests {
                               TranslationEngineError.runtimeUnavailable("synthetic resource shortage")] {
                     let before = LoadHealth.all
                     do {
-                        let _: Int = try await LocalGeneration.loadModel(assetID: id, { throw error }, onTiming: { _ in })
+                        let _: Int = try await LocalGeneration.loadModel(assetID: id, { throw error })
                         Issue.record("throwing loader became success")
                     } catch {}
                     #expect(LoadHealth.all == before) // No new damage and no clearing of an earlier fault.
                 }
-                let value = try await LocalGeneration.loadModel(assetID: id, { calls += 1; return 42 }, onTiming: { _ in })
+                let value = try await LocalGeneration.loadModel(assetID: id, { calls += 1; return 42 })
                 #expect(value == 42 && calls == 2 && LoadHealth.reason(for: id) == nil)
 
                 try FileManager.default.removeItem(at: weights)
@@ -315,7 +315,7 @@ extension SavedTranscriptOperationTests {
                 do {
                     let _: Int = try await LocalGeneration.loadModel(assetID: id, {
                         calls += 1; throw CocoaError(.fileReadCorruptFile)
-                    }, onTiming: { _ in })
+                    })
                 } catch {}
                 #expect(calls == 3 && LoadHealth.all == beforeMissing) // Not installed, even though loader threw.
             }

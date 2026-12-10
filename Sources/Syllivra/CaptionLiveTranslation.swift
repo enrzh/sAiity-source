@@ -86,10 +86,6 @@ final class CaptionLiveTranslation {
                 // A fixed window, rather than resetting on each word: continuous
                 // speech must produce updates instead of starving a debounce.
                 let wait = self.pacing.delay(base: self.delay, resourceLimited: self.resourceLimited())
-                let components = wait.components
-                Diagnostics.recordTiming(operation: "captions.translation.preview-delay",
-                                         seconds: Double(components.seconds) + Double(components.attoseconds) / 1e18,
-                                         cold: false)
                 do { try await Task.sleep(for: wait) }
                 catch { return }
                 // A sleep that ended just before invalidate() does not throw; a

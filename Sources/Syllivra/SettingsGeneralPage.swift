@@ -2,13 +2,13 @@ import AVFoundation
 import AppKit
 import SwiftUI
 
-/// Permissions, startup, troubleshooting and version: whether the app is set
+/// Permissions, startup, shortcuts and version: whether the app is set
 /// up correctly, as opposed to what it does.
 struct GeneralView: View {
     @Bindable var state: AppState
     var onDetailVisibilityChanged: (Bool) -> Void = { _ in }
     @State private var permissions = PermissionMonitor()
-    @State private var diagnosticsRevision = 0
+    @State private var reportCopied = false
     @State private var showsCredits = false
 
     private var version: String {
@@ -76,12 +76,18 @@ struct GeneralView: View {
                     .foregroundStyle(.secondary)
             }
 
-            troubleshooting
-
             Section("About") {
                 LabeledContent("Version") {
                     Text(verbatim: version)
                         .textSelection(.enabled)
+                }
+                LabeledContent {
+                    Button("Copy Problem Report") { reportCopied = Diagnostics.copyProblemReport() }
+                } label: {
+                    Text("Problem report")
+                    Text(reportCopied
+                         ? "Copied. Paste it into your bug report."
+                         : "Version, Mac, models and the last error, as text. Never your words.")
                 }
                 LabeledContent("Credits") {
                     Button("Show Credits…") { showsCredits = true }
@@ -91,44 +97,9 @@ struct GeneralView: View {
         .formStyle(.grouped)
         .task { await permissions.watch() }
         .task { await state.refresh() }
-        .onReceive(NotificationCenter.default.publisher(for: Diagnostics.changed)) { _ in
-            diagnosticsRevision += 1
-        }
         .sheet(isPresented: $showsCredits) { CreditsSheet() }
     }
 
-    @ViewBuilder
-    private var troubleshooting: some View {
-        let _ = diagnosticsRevision
-        Section {
-            if let failure = Diagnostics.latestFailure {
-                // The reason on its own lines at body size, the time beside
-                // the label: a long message used to be squeezed into a
-                // subtitle under "Last problem".
-                LabeledContent("Last problem") {
-                    Text(failure.date, format: .relative(presentation: .named))
-                        .foregroundStyle(.secondary)
-                }
-                Text(verbatim: failure.reason)
-                    .textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            } else {
-                LabeledContent("Last problem") {
-                    Text("None")
-                        .foregroundStyle(.secondary)
-                }
-            }
-            LabeledContent {
-                Button("Save Diagnostics…") { Diagnostics.save() }
-            } label: {
-                Text("Diagnostics")
-                Text("One text file for bug reports, with timings and settings but never your words.")
-            }
-        } header: {
-            Text("Troubleshooting")
-        }
-    }
 }
 
 /// The licences and credits for the models and libraries in this build.

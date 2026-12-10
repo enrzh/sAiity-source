@@ -95,7 +95,6 @@ extension SentenceAssembler {
 }
 
 extension TranscriptRecorder {
-    func markSessionStartedForTests() { sessionStartedAt = Date() }
 }
 
 extension OverlayWindow {
@@ -133,14 +132,6 @@ extension CaptionPipeline {
     func waitForCaptionTranslationsForTests() async {
         await translation.waitForSentenceTranslations()
         overlay.orderOut(nil)
-    }
-    func recordCaptionTimingForTests(warmStart: Bool) {
-        captionWarmStart = warmStart
-        captionFirstTextLogged = false
-        captionFirstFinalLogged = false
-        recorder.markSessionStartedForTests()
-        captionCaptureStartedAt = .now
-        recordCaptionTimings(TranscriptChunk(text: "Test.", isFinal: true, start: 0, end: 0.01))
     }
 }
 

@@ -190,12 +190,7 @@ struct SnapshotRenderTests {
                 state.translateTo = "de"
             }
         }
-        let history = RuntimeHistory(defaults: InMemoryDefaults())
-        history.recordFailure(operation: "captions.asr",
-                              reason: "Syllivra needs permission to hear your Mac. Allow it under Screen & System Audio Recording.")
-        try Diagnostics.$scopedHistory.withValue(history) {
-            try settingsShot(.setup, mode, name: "settings-general-last-problem", height: 1500)
-        }
+        try settingsShot(.setup, mode, name: "settings-general-full", height: 1500)
         try settingsShot(.library, mode, name: "settings-models-states") { state in
             let assets = ModelRegistry.assets()
             state.assets = assets.enumerated().map { index, asset in

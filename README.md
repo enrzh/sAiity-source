@@ -89,7 +89,7 @@ The executable inside the app bundle accepts two options, used by the build and 
 - The microphone and camera are never opened; the app has no usage description or entitlement for either.
 - Recognition, translation and transcripts run on the Mac. Audio is not written to disk.
 - Network access, as far as the app's own code goes: model downloads from huggingface.co (Nemotron and MADLAD-400-3B), started by a Download button in Setup, Captions or Models, or by a session that needs a model that is missing (the code downloads Nemotron and MADLAD in that case), and Sparkle update checks against the feed `https://enrzh.github.io/sAiity/appcast.xml`. Automatic update checks are off until you choose them; **Check for Updates…** in the menu checks on request. The app code contains no other network calls. The Nemotron download is made by the FluidAudio library; the MADLAD download is made by the app's own `HubFileDownloader` (`Vendor/MADLADKit/HubFileDownloader.swift`).
-- Diagnostics (Settings → General → **Save Diagnostics…**) write a text file with timings and settings for bug reports, without your words.
+- **Copy Problem Report** (Settings → General) puts the app and macOS version, the chip, which models are installed and the last error message on the clipboard as plain text. It contains nothing that was said.
 
 Data lives under `~/Library/Application Support/de.aiity.saiity/`: `Models/` for downloaded weights and `Sessions/` for transcripts. Settings → Models can delete each model, all models, interrupted downloads and old model files (see Troubleshooting).
 
@@ -179,7 +179,7 @@ With `madlad`, MADLAD must be installed, every fixture needs a manifest entry `e
 - **Old model files.** If the models folder holds files that no current model owns, such as downloads of engines removed from the app, the removed 2240 ms speech model, or the `encoder_v2.mlmodelc` and `encoder-v2` folder a test build on FluidAudio 0.18.6 fetched, the Models page shows an **Old model files** row with **Delete…**. These are not used by the app.
 - **No translation.** Check that the MADLAD download is complete on the Models page. When translation falls behind, lines are left untranslated and the Captions page says so.
 - **Tests abort with "Failed to load the default metallib".** MLX needs its compiled Metal library, which `swift test` does not stage. Run `./build-app.sh`, then `scripts/stage-mlx-metallib.sh` (`--check` prints the paths). The default target is `.build/out/Products/Release/SyllivraTests.xctest`; set `SYLLIVRA_TEST_BUNDLE` to use another one. Run it again after every test rebuild, because SwiftPM clears the staged files. `scripts/caption-matrix.sh` does this itself for `madlad` runs.
-- **Bug reports.** Settings → General shows the version; `Syllivra --version` prints it. **Save Diagnostics…** writes timings and settings without your words.
+- **Bug reports.** Settings → General shows the version; `Syllivra --version` prints it. **Copy Problem Report** copies the version, Mac, model state and last error as text.
 
 ## Layout
 

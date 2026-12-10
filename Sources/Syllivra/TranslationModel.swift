@@ -207,15 +207,9 @@ actor TranslationInferenceGate {
     func run<T: Sendable>(_ operation: @escaping @Sendable () async throws -> T) async throws -> T {
         try LocalGeneration.checkDeadline()
         let previous = tail
-        let queuedAt = ContinuousClock.now
         let current = Task { () throws -> T in
             await previous?.value
             try LocalGeneration.checkDeadline()
-            let waited = queuedAt.duration(to: .now).components
-            await MainActor.run {
-                Diagnostics.recordTiming(operation: "translator.gate-wait",
-                    seconds: Double(waited.seconds) + Double(waited.attoseconds) / 1e18, cold: false)
-            }
             let result = try await operation()
             try LocalGeneration.checkDeadline()
             return result

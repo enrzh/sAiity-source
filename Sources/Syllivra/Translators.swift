@@ -135,14 +135,7 @@ final class MADLADTranslator: Translating, @unchecked Sendable {
         // reporting the translator ready and then translating nothing, forever.
         progress(String(localized: "Preparing translation…"))
         if let translator {
-            let warming = ContinuousClock.now
-            do {
-                _ = try translator.translate("Guten Morgen.", to: native, deadline: LocalGeneration.deadline)
-                await LocalGeneration.recordModelTiming("model.generation", since: warming, cold: false, calls: 1)
-            } catch {
-                await LocalGeneration.recordModelTiming("model.generation", since: warming, cold: false, calls: 1)
-                throw error
-            }
+            _ = try translator.translate("Guten Morgen.", to: native, deadline: LocalGeneration.deadline)
         }
     }
 
@@ -179,20 +172,10 @@ final class MADLADTranslator: Translating, @unchecked Sendable {
         // line" — the user saw their untranslated caption with no explanation
         // and no log line, and the engine was never charged for the failure.
         // withLock releases the native inference lock on the throwing path too.
-        let decoding = ContinuousClock.now
-        var calls = 0
-        do {
-            let result = try lock.withLock {
-                try Self.validatedTranslation(text, target: target, source: source) { temperature in
-                    calls += 1
-                    return try t.translate(text, to: native, sampling: .init(temperature: temperature), deadline: LocalGeneration.deadline)
-                }
+        return try lock.withLock {
+            try Self.validatedTranslation(text, target: target, source: source) { temperature in
+                try t.translate(text, to: native, sampling: .init(temperature: temperature), deadline: LocalGeneration.deadline)
             }
-            await LocalGeneration.recordModelTiming("model.generation", since: decoding, cold: false, calls: calls)
-            return result
-        } catch {
-            await LocalGeneration.recordModelTiming("model.generation", since: decoding, cold: false, calls: calls)
-            throw error
         }
     }
 
@@ -208,21 +191,11 @@ final class MADLADTranslator: Translating, @unchecked Sendable {
         // miss is nil and stays nil, but a native failure must not look like
         // one. The caller falls back to the sequential path on nil, and that
         // fallback would just throw again.
-        let decoding = ContinuousClock.now
-        var calls = 0
-        let raw: String
-        do {
-            raw = try lock.withLock {
-                try Task.checkCancellation()
-                calls = 1
-                let value = try t.translate(prompt, to: native)
-                try Task.checkCancellation()
-                return value
-            }
-            await LocalGeneration.recordModelTiming("model.generation", since: decoding, cold: false, calls: calls)
-        } catch {
-            await LocalGeneration.recordModelTiming("model.generation", since: decoding, cold: false, calls: calls)
-            throw error
+        let raw = try lock.withLock {
+            try Task.checkCancellation()
+            let value = try t.translate(prompt, to: native)
+            try Task.checkCancellation()
+            return value
         }
         // The shared procedure validates slices, retaining good ones while
         // retrying only rejected slices through the single-region path.

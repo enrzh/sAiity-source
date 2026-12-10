@@ -1,6 +1,51 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Listening and bubble behavior": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Zuhören und Verhalten der Blase" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Écoute et comportement de la bulle" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Escucha y comportamiento de la burbuja" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "聞き取りとバブルの動作" } }
+      }
+    },
+    "Version, Mac, models and the last error, as text. Never your words.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Version, Mac, Modelle und der letzte Fehler als Text. Nie deine Worte." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Version, Mac, modèles et dernière erreur, en texte. Jamais vos paroles." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Versión, Mac, modelos y el último error, como texto. Nunca tus palabras." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "バージョン、Mac、モデル、最後のエラーをテキストで。話した内容は含みません。" } }
+      }
+    },
+    "Copied. Paste it into your bug report.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Kopiert. Füge ihn in deinen Fehlerbericht ein." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Copié. Collez-le dans votre rapport de bug." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Copiado. Pégalo en tu informe de error." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "コピーしました。不具合報告に貼り付けてください。" } }
+      }
+    },
+    "Problem report": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Problembericht" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Rapport de problème" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Informe de problema" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "問題レポート" } }
+      }
+    },
+    "Copy Problem Report": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Problembericht kopieren" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Copier le rapport de problème" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Copiar informe de problema" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "問題レポートをコピー" } }
+      }
+    },
     "Exporting… %lld/%lld": {
       "extractionState": "manual",
       "localizations": {
@@ -251,24 +296,6 @@
         "fr": { "stringUnit": { "state": "translated", "value": "Comportement de la bulle" } },
         "es": { "stringUnit": { "state": "translated", "value": "Comportamiento de la burbuja" } },
         "ja": { "stringUnit": { "state": "translated", "value": "バブルの動作" } }
-      }
-    },
-    "Performance": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Leistung" } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Performances" } },
-        "es": { "stringUnit": { "state": "translated", "value": "Rendimiento" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "パフォーマンス" } }
-      }
-    },
-    "Listening, bubble behavior and performance": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Zuhören, Verhalten der Blase und Leistung" } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Écoute, comportement de la bulle et performances" } },
-        "es": { "stringUnit": { "state": "translated", "value": "Escucha, comportamiento de la burbuja y rendimiento" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "聞き取り、バブルの動作、パフォーマンス" } }
       }
     },
     "Caption preview: %@, %lld pt, with translation": {
@@ -4959,35 +4986,6 @@
         }
       }
     },
-    "Troubleshooting": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fehlerbehebung"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Solución de problemas"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dépannage"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "トラブルシューティング"
-          }
-        }
-      }
-    },
     "Undo": {
       "extractionState": "manual",
       "localizations": {
@@ -5485,151 +5483,6 @@
         }
       }
     },
-    "Translation delay": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Übersetzungsverzögerung"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Retraso de la traducción"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Délai de traduction"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "翻訳の遅れ"
-          }
-        }
-      }
-    },
-    "Recognition speed": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Erkennungsgeschwindigkeit"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Velocidad de reconocimiento"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vitesse de reconnaissance"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "認識速度"
-          }
-        }
-      }
-    },
-    "Keeping up": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hält mit"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Al día"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Suit le rythme"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "追いついている"
-          }
-        }
-      }
-    },
-    "Falling behind": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bleibt zurück"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Se está retrasando"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prend du retard"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "遅れている"
-          }
-        }
-      }
-    },
-    "Under 0.1 seconds": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Unter 0,1 Sekunden"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Menos de 0,1 segundos"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Moins de 0,1 seconde"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "0.1秒未満"
-          }
-        }
-      }
-    },
     "%@ seconds": {
       "extractionState": "manual",
       "localizations": {
@@ -5655,35 +5508,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@秒"
-          }
-        }
-      }
-    },
-    "None": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nichts"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nada"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rien"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "なし"
           }
         }
       }
@@ -6236,15 +6060,6 @@
         "ja": { "stringUnit": { "state": "translated", "value": "外観をリセット" } }
       }
     },
-    "Time until a caption appears": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Zeit bis zum Untertitel" } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Délai avant l’affichage d’un sous-titre" } },
-        "es": { "stringUnit": { "state": "translated", "value": "Tiempo hasta que aparece un subtítulo" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "字幕が表示されるまでの時間" } }
-      }
-    },
     "Advanced": {
       "extractionState": "manual",
       "localizations": {
@@ -6317,33 +6132,6 @@
         "ja": { "stringUnit": { "state": "translated", "value": "すべてこのMac上で動作します。音声、テキスト、トランスクリプトが外部に出ることはありません。" } }
       }
     },
-    "Last problem": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Letztes Problem" } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Dernier problème" } },
-        "es": { "stringUnit": { "state": "translated", "value": "Último problema" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "最近の問題" } }
-      }
-    },
-    "Diagnostics": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Diagnose" } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Diagnostic" } },
-        "es": { "stringUnit": { "state": "translated", "value": "Diagnóstico" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "診断" } }
-      }
-    },
-    "One text file for bug reports, with timings and settings but never your words.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Eine Textdatei für Fehlerberichte, mit Zeiten und Einstellungen, aber nie mit deinen Worten." } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Un fichier texte pour signaler un bug, avec durées et réglages, mais jamais vos mots." } },
-        "es": { "stringUnit": { "state": "translated", "value": "Un archivo de texto para informar de errores, con tiempos y ajustes pero nunca tus palabras." } },
-        "ja": { "stringUnit": { "state": "translated", "value": "不具合報告用のテキストファイル。時間と設定を含みますが、話した内容は含みません。" } }
-      }
-    },
     "Open at login": {
       "extractionState": "manual",
       "localizations": {
@@ -6369,15 +6157,6 @@
         "fr": { "stringUnit": { "state": "translated", "value": "Afficher les crédits…" } },
         "es": { "stringUnit": { "state": "translated", "value": "Mostrar créditos…" } },
         "ja": { "stringUnit": { "state": "translated", "value": "クレジットを表示…" } }
-      }
-    },
-    "Save Diagnostics…": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Diagnose sichern …" } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Enregistrer le diagnostic…" } },
-        "es": { "stringUnit": { "state": "translated", "value": "Guardar diagnóstico…" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "診断を保存…" } }
       }
     },
     "About": {

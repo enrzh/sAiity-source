@@ -309,8 +309,6 @@ final class TranslationCoordinator {
             host?.translationStatus("Translation: \(AppLanguage(code: target).displayName) — loads on start")
             return false
         }
-        let coldPrepare = !runtime.ready
-        let prepareStarted = ContinuousClock.now
         let src = sourceLanguage ?? host?.preparationSourceLanguage ?? "en-US"
         NSLog("Syllivra translator: object=\(engine.name) src=\(src) dst=\(target)")
         do {
@@ -327,9 +325,6 @@ final class TranslationCoordinator {
                   runtime.active != nil else { return false }
             runtime.ready = true
             runtime.preparedTarget = target
-            Diagnostics.recordTiming(operation: "translator.prepare",
-                                     seconds: Diagnostics.elapsedSeconds(since: prepareStarted),
-                                     cold: coldPrepare)
             LoadHealth.clear(AssetID.madlad)
             host?.translationStatus("Translation on")
             return true
@@ -388,12 +383,6 @@ final class TranslationCoordinator {
                                        fallbackSource: String,
                                        target: String,
                                        engine: any Translating) async -> CaptionTranslationOutcome {
-        let started = ContinuousClock.now
-        defer {
-            Diagnostics.recordTiming(operation: "captions.translation",
-                                     seconds: Diagnostics.elapsedSeconds(since: started),
-                                     cold: false)
-        }
         do {
             let out = try await runtime.gate.run {
                 try await Self.translateCaptionText(text,

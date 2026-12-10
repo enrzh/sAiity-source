@@ -9,7 +9,6 @@ struct CaptionsView: View {
     private var stored: Bindable<Preferences> { Bindable(state.preferences) }
     var onDetailVisibilityChanged: (Bool) -> Void = { _ in }
     @State private var permissions = PermissionMonitor()
-    @State private var diagnosticsRevision = 0
     @State private var showsAdvanced: Bool
 
     init(state: AppState, showsAdvanced: Bool = false) {
@@ -29,15 +28,11 @@ struct CaptionsView: View {
             if showsAdvanced {
                 listening
                 bubbleBehaviour
-                performance
             }
         }
         .formStyle(.grouped)
         .task { await permissions.watch() }
         .task { await state.refreshModelsAsync() }
-        .onReceive(NotificationCenter.default.publisher(for: Diagnostics.changed)) { _ in
-            diagnosticsRevision += 1
-        }
         .sheet(isPresented: $state.showTranslationPicker) {
             TranslationTargetPicker(state: state,
                                     target: $state.translateTo,
@@ -171,7 +166,7 @@ struct CaptionsView: View {
                 }
                 .buttonStyle(.link)
                 .font(.callout)
-                .accessibilityHint(Text("Listening, bubble behavior and performance"))
+                .accessibilityHint(Text("Listening and bubble behavior"))
             }
             // Open, the first advanced section's header follows directly;
             // keep the two headers apart.
@@ -235,34 +230,6 @@ struct CaptionsView: View {
             }
         } header: {
             Text("Bubble behavior")
-        }
-    }
-
-    @ViewBuilder
-    private var performance: some View {
-        let _ = diagnosticsRevision
-        let summaries = Diagnostics.recentTimingSummaries
-        let measured = summaries.contains {
-            ["captions.visible-lag", "captions.translation", "captions.asr.rtf"].contains($0.operation)
-        }
-        if measured {
-        Section("Performance") {
-        if let lag = summaries.first(where: { $0.operation == "captions.visible-lag" }) {
-            LabeledContent("Time until a caption appears") {
-                Text(verbatim: CaptionPerformanceCopy.duration(lag.p50)).monospacedDigit()
-            }
-        }
-        if let translation = summaries.first(where: { $0.operation == "captions.translation" }) {
-            LabeledContent("Translation delay") {
-                Text(verbatim: CaptionPerformanceCopy.duration(translation.p50)).monospacedDigit()
-            }
-        }
-        if let rtf = summaries.first(where: { $0.operation == "captions.asr.rtf" }) {
-            LabeledContent("Recognition speed") {
-                Text(verbatim: CaptionPerformanceCopy.recognitionSpeed(p50RealTimeFactor: rtf.p50))
-            }
-        }
-        }
         }
     }
 }

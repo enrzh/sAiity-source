@@ -221,7 +221,6 @@ final class StreamingASRBackend: TranscriptionBackend, @unchecked Sendable {
     /// second pump, or a `finish()`, re-enter the actor and corrupt its buffer
     /// offset.
     private func stopPump(drainPending: Bool = false) async {
-        let waiting = ContinuousClock.now
         let (p, wake) = pumpLock.withLock { () -> (Task<Void, Never>?, AsyncStream<Void>.Continuation?) in
             let p = pump
             pump = nil
@@ -242,11 +241,6 @@ final class StreamingASRBackend: TranscriptionBackend, @unchecked Sendable {
             wake?.finish()
             p?.cancel()
             await p?.value
-        }
-        let waited = waiting.duration(to: .now).components
-        await MainActor.run {
-            Diagnostics.recordTiming(operation: "asr.queue-wait",
-                seconds: Double(waited.seconds) + Double(waited.attoseconds) / 1e18)
         }
     }
 

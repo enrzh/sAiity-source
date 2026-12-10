@@ -147,12 +147,6 @@ final class CaptionPipeline {
     private(set) var statusLine = String(localized: "Captions off")
 
     var showedAnyCaption = false
-    var captionFirstTextLogged = false
-    var captionFirstFinalLogged = false
-    var captionWarmStart = false
-    private var captionStartInstant: ContinuousClock.Instant?
-    var captionCaptureStartedAt: ContinuousClock.Instant?
-    var clearCaptionInstant: ContinuousClock.Instant?
     /// Clauses assembled into the sentence on screen. See `SentenceAssembler`.
     var sentence = SentenceAssembler()
     /// Which sentence the translation on screen belongs to, so a stale one can
@@ -355,12 +349,6 @@ final class CaptionPipeline {
         resources.gapTask?.cancel()
         resources.gapTask = nil
         showedAnyCaption = false
-        captionFirstTextLogged = false
-        captionFirstFinalLogged = false
-        captionWarmStart = resources.pool.isPrepared
-        captionStartInstant = .now
-        captionCaptureStartedAt = nil
-        clearCaptionInstant = nil
         overlay.reservesTranslationRow =
             translation.translateTo != nil && preferences.captionStyle.showTranslation
         recorder.startSession()
@@ -387,7 +375,6 @@ final class CaptionPipeline {
             do {
                 let backend = resources.pool.currentBackend
                 NSLog("Syllivra engine: preparing \(backend.name)")
-                let prepareStarted = self.captionStartInstant ?? .now
                 // Before any download or model load: without Screen Recording
                 // they would all end in a capture that cannot start.
                 guard await screenRecording.probe() else {
@@ -418,21 +405,14 @@ final class CaptionPipeline {
                             self.overlay.show(text: reason, isFinal: true)
                         }
                     }
-                    Diagnostics.recordTiming(operation: "captions.asr.prepare",
-                                             seconds: Diagnostics.elapsedSeconds(since: prepareStarted),
-                                             cold: !self.captionWarmStart)
                     // Every await below is a place the user may have pressed
                     // Stop — prepare() alone can be a multi-gigabyte download.
                     // Bail before touching the microphone-equivalent, not after.
                     try Task.checkCancellation()
 
-                    let backendStart = ContinuousClock.now
                     try await acquired.start { [weak self] chunk in
                         Task { @MainActor [weak self] in self?.render(chunk) }
                     }
-                    Diagnostics.recordTiming(operation: "captions.backend.start",
-                                             seconds: Diagnostics.elapsedSeconds(since: backendStart),
-                                             cold: !self.captionWarmStart)
                 } catch {
                     // The inner catch exists to scope damage-recording to the
                     // MODEL failing: everything after this point (capture,
@@ -453,7 +433,6 @@ final class CaptionPipeline {
 
                 try Task.checkCancellation()
                 captureFormat = fmt
-                let captureStart = ContinuousClock.now
                 try await resources.capture.start(
                     targetFormat: fmt,
                     // Capture the backend we are starting WITH, rather than
@@ -469,10 +448,6 @@ final class CaptionPipeline {
                     onState: { audio in
                         Task { @MainActor [self] in self.captureStateChanged(audio) }
                     })
-                self.captionCaptureStartedAt = .now
-                Diagnostics.recordTiming(operation: "captions.capture.start",
-                                         seconds: Diagnostics.elapsedSeconds(since: captureStart),
-                                         cold: !self.captionWarmStart)
                 // Commit on a pause, which is what makes a finished sentence
                 // translate when the speaker stops rather than when a 3.5 s
                 // budget runs out.

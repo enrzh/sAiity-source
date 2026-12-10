@@ -109,8 +109,8 @@ hardware, installed models and each outcome.
 
 At minimum verify macOS 26 and 27 on Apple Silicon, including the M4 MacBook Air
 that previously reproduced crashes. Mark unavailable combinations **not tested**.
-Keep recordings and transcripts outside Git; diagnostics should contain timings
-and error summaries rather than conversation content.
+Keep recordings and transcripts outside Git; problem reports contain versions,
+model state and the last error, never conversation content.
 
 For broader speech validation, provide an authorized natural-speech corpus with
 reviewed reference transcripts and recorded provenance/license or consent.

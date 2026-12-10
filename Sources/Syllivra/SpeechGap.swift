@@ -44,3 +44,19 @@ enum SpeechGap {
     }
 }
 
+
+/// The pause readout beside the Pause-length slider. The pause hold stays in
+/// milliseconds; this only changes the words a person reads.
+enum CaptionLatencyCopy {
+    /// 750 ms is 0.75 seconds, not 0.8. Keep a second decimal only when the
+    /// tenth would hide it.
+    static func pauseLength(milliseconds: Double) -> String {
+        let seconds = milliseconds / 1000
+        let hundredths = (seconds * 100).rounded() / 100
+        let tenths = (hundredths * 10).rounded() / 10
+        let shown = abs(hundredths - tenths) < 0.001
+            ? String(format: "%.1f", hundredths)
+            : String(format: "%.2f", hundredths)
+        return String(localized: "\(shown) seconds")
+    }
+}

@@ -85,37 +85,9 @@ extension CaptionPipeline {
         // After committing a sentence the engine often emits a lone "." as the
         // start of the next one; showing that would blank the bar to a dot.
         guard text.rangeOfCharacter(from: .alphanumerics) != nil else { return }
-        recordCaptionTimings(chunk)
         showedAnyCaption = true
 
         renderCaptionText(text, chunk: chunk)
-    }
-
-    func recordCaptionTimings(_ chunk: TranscriptChunk) {
-        if let startedAt = recorder.sessionStartedAt {
-            let elapsed = captionCaptureStartedAt.map { Diagnostics.elapsedSeconds(since: $0) }
-                ?? Date().timeIntervalSince(startedAt)
-            if !captionFirstTextLogged {
-                NSLog("Syllivra caption timing: first-text %.3fs", elapsed)
-                Diagnostics.recordTiming(operation: "captions.first-text",
-                                         seconds: elapsed,
-                                         cold: !captionWarmStart)
-                captionFirstTextLogged = true
-            }
-            if chunk.isFinal, !captionFirstFinalLogged {
-                NSLog("Syllivra caption timing: first-final %.3fs", elapsed)
-                Diagnostics.recordTiming(operation: "captions.first-final",
-                                         seconds: elapsed,
-                                         cold: !captionWarmStart)
-                captionFirstFinalLogged = true
-            }
-            if chunk.isFinal, chunk.end > 0, let captureStarted = captionCaptureStartedAt {
-                let visibleLag = max(0, Diagnostics.elapsedSeconds(since: captureStarted) - chunk.end)
-                Diagnostics.recordTiming(operation: "captions.visible-lag",
-                                         seconds: visibleLag,
-                                         cold: !captionWarmStart)
-            }
-        }
     }
 
     func renderCaptionText(_ text: String, chunk: TranscriptChunk) {
@@ -143,11 +115,6 @@ extension CaptionPipeline {
             // replaced by its own tail.
             sentence.reviseVolatile(text)
             if !suppressed {
-                if let clearedAt = clearCaptionInstant {
-                    Diagnostics.recordTiming(operation: "captions.clear-to-visible",
-                                             seconds: Diagnostics.elapsedSeconds(since: clearedAt))
-                    clearCaptionInstant = nil
-                }
                 overlay.show(text: sentence.displayText(volatile: text),
                              isFinal: false, sentenceID: displayLifecycle.sentenceID)
                 kickLiveTranslation(of: sentence.displayText(volatile: text),
@@ -165,11 +132,6 @@ extension CaptionPipeline {
         // thought to work with.
         sentence.appendFinal(text, chunk: chunk)
         if !suppressed {
-            if let clearedAt = clearCaptionInstant {
-                Diagnostics.recordTiming(operation: "captions.clear-to-visible",
-                                         seconds: Diagnostics.elapsedSeconds(since: clearedAt))
-                clearCaptionInstant = nil
-            }
             overlay.show(text: sentence.displayText, isFinal: true,
                          sentenceID: displayLifecycle.sentenceID)
         }

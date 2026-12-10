@@ -107,7 +107,6 @@ extension CaptionPipeline {
             closeSentence()
         }
         displayLifecycle.clearCurrentSentence()
-        clearCaptionInstant = .now
         recentFlashTask?.cancel()
         recentFlashTask = nil
         overlay.clearHistory(keepVisible: true)

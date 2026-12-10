@@ -216,32 +216,20 @@ enum SpeechModel {
             isInUse: { isInstalled(base: base) })
     }
 
-    /// The recogniser a caption session runs, reporting its measurements to
-    /// Diagnostics.
+    /// The recogniser a caption session runs. Dropped audio is reported as
+    /// the last error for the problem report.
     static func makeBackend() -> TranscriptionBackend {
         StreamingASRBackend(
             name: String(localized: "NVIDIA Nemotron (streaming, on-device)"),
             engine: NemotronEngine(),
             onMetrics: { metrics in
                 Task { @MainActor in
-                    Diagnostics.recordTiming(operation: "captions.asr.rtf",
-                                             seconds: metrics.realTimeFactor, cold: false)
-                    Diagnostics.recordTiming(operation: "captions.asr.backlog",
-                                             seconds: metrics.peakBacklogSeconds, cold: false)
                     if metrics.droppedAudioSeconds > 0 {
-                        Diagnostics.recordTiming(operation: "captions.asr.dropped",
-                                                 seconds: metrics.droppedAudioSeconds, cold: false)
                         Diagnostics.recordFailure(
                             operation: "captions.audio",
                             reason: String(format: "dropped %.3fs of backlog audio",
                                            metrics.droppedAudioSeconds))
                     }
-                }
-            },
-            onBackpressure: { backlogSeconds in
-                Task { @MainActor in
-                    Diagnostics.recordTiming(operation: "captions.asr.backpressure",
-                                             seconds: backlogSeconds, cold: false)
                 }
             })
     }

@@ -178,7 +178,6 @@ import Testing
 
             window.show(text: "A caption is showing.", isFinal: true, sentenceID: 1)
             #expect(window.hasVisibleCaption)
-            #expect(CaptionLatencyCopy.clearEnabled(showingCaption: window.hasVisibleCaption))
 
             style.hidden = true
             CaptionStyle.current = style

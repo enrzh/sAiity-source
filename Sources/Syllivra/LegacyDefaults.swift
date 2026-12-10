@@ -6,7 +6,8 @@ import Foundation
 /// the adaptive tier policy's measurements, and (version 3) the recent
 /// translation targets nothing has written since, and (version 4) the
 /// features removed when the app was reduced to subtitles: speaker
-/// identification, the microphone mix and the caption vocabulary. Nothing
+/// identification, the microphone mix, the caption vocabulary and the
+/// diagnostics history. Nothing
 /// reads them any more, but
 /// they stayed in existing users' preference files. Removed once, at launch;
 /// a raised `version` runs the removal again for installs that already ran an
@@ -31,6 +32,7 @@ enum LegacyDefaults {
         "captionIdentifySpeakers", "speakerLabelsEnabled",
         "includeMicrophone",
         "dictationVocabulary", "dictationCorrections",
+        "saiityRecentRuntimeFailures", "saiityRecentRuntimeTimings",
     ]
 
     static func removeIfNeeded(from defaults: UserDefaults = .standard) {
