@@ -1,10 +1,8 @@
 import AppKit
 import SwiftUI
 
-/// The one spacing scale, corner-radius family and set of text styles the
-/// app's own surfaces draw with: the caption bubble, the settings preview and
-/// the setup window. System controls keep their own metrics; these are for
-/// the places where the app lays things out itself, so those places agree.
+/// The spacing scale and corner radii the caption bubble and its settings
+/// preview draw with. Every other window draws with the kit (`Kit/`).
 enum Tokens {
     /// A 4-point scale. Anything the app spaces by hand picks one of these.
     enum Space {
@@ -24,15 +22,6 @@ enum Tokens {
         static let card: CGFloat = 10
         static let preview: CGFloat = 16
         static let bubble: CGFloat = 22
-    }
-
-    /// Text styles for the app's own SwiftUI surfaces.
-    enum Text {
-        static let title = Font.title2.weight(.semibold)
-        static let headline = Font.headline
-        static let body = Font.body
-        static let secondary = Font.callout
-        static let caption = Font.caption
     }
 
     /// Metrics of the caption bubble.

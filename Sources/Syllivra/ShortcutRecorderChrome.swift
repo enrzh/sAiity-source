@@ -62,13 +62,14 @@ struct ShortcutRecorder: View {
 
         func makeNSView(context: Context) -> RecorderView {
             let view = RecorderView()
-            update(view)
+            update(view, context)
             return view
         }
 
-        func updateNSView(_ view: RecorderView, context: Context) { update(view) }
+        func updateNSView(_ view: RecorderView, context: Context) { update(view, context) }
 
-        private func update(_ view: RecorderView) {
+        private func update(_ view: RecorderView, _ context: Context) {
+            view.enabled = context.environment.isEnabled
             view.action = action
             view.onChange = onChange
             view.onState = { recording, focused in
@@ -81,6 +82,8 @@ struct ShortcutRecorder: View {
     /// Input, focus and accessibility for the recorder.
     final class RecorderView: NSView {
         var action: HotKeyCenter.Action = .toggleCaptions
+        /// False under a dialog: no focus, no clicks.
+        var enabled = true
         var onChange: ((Shortcut?) -> Void)?
         /// Recording, focused.
         var onState: ((Bool, Bool) -> Void)?
@@ -89,8 +92,9 @@ struct ShortcutRecorder: View {
 
         private func report() { onState?(recording, window?.firstResponder === self) }
 
-        override var acceptsFirstResponder: Bool { true }
-        override var canBecomeKeyView: Bool { NSApp.isFullKeyboardAccessEnabled }
+        override var acceptsFirstResponder: Bool { enabled }
+        override var canBecomeKeyView: Bool { enabled && NSApp.isFullKeyboardAccessEnabled }
+        override func isAccessibilityEnabled() -> Bool { enabled }
         override var focusRingType: NSFocusRingType { get { .none } set {} }
 
         override func becomeFirstResponder() -> Bool {
@@ -99,7 +103,8 @@ struct ShortcutRecorder: View {
         }
 
         override func hitTest(_ point: NSPoint) -> NSView? {
-            super.hitTest(point) == nil ? nil : self
+            guard enabled else { return nil }
+            return super.hitTest(point) == nil ? nil : self
         }
 
         override func viewWillMove(toWindow newWindow: NSWindow?) {

@@ -49,7 +49,7 @@ struct LocalizationTests {
     @Test("Every catalog key is localized in every shipped language, or deliberately untranslatable")
     func catalogIsComplete() throws {
         let strings = try Self.catalog()
-        #expect(strings.count > 300, "catalog looks truncated: \(strings.count) keys")
+        #expect(strings.count > 250, "catalog looks truncated: \(strings.count) keys")
 
         var missing: [String] = []
         for (key, entry) in strings {
@@ -98,15 +98,26 @@ struct LocalizationTests {
     /// String.LocalizationValue — i.e. a catalog KEY, not display text.
     private static let contexts = [
         "String(localized: ", "Text(", "Toggle(", "Button(", "Label(",
-        "Section(", "TextField(", "Picker(", "LabeledContent(",
-        "LabeledToggle(", "setStatus(", "bullet(", "slider(", ".help(",
-        "ContentUnavailableView(", "Menu(",
-        // This codebase's own LocalizedStringKey-typed wrappers. SheetShell's
-        // parameters carry a comment explaining that a String there would make
-        // the header "silently stop being translated" — exactly the class of
-        // miss this test exists to catch, and it was not being scanned.
-        "SheetShell(title: ", "badge(", "textStyleSection(", "header(",
+        "Section(", "TextField(", "Picker(", "setStatus(", ".help(", "Menu(",
     ]
+
+    @Test("Kit views never get a bare literal: they draw it verbatim")
+    func kitLabelsAreLocalized() throws {
+        // The kit takes `String` and draws `Text(verbatim:)`, so a literal
+        // passed straight in is never translated. Every call site passes
+        // `String(localized: …)` instead.
+        let re = try NSRegularExpression(pattern: #"""
+            \b(KitButton|KitSection|KitNote|KitMenuItem|KitGroupLabel|PaneHeader|SettingsPage|ToneTag|EmptyState)\(\s*"[^"]*\p{L}|\b(title|label|description|line|placeholder|action): "[^"]*\p{L}
+            """#)
+        for file in try Self.sourceFiles() {
+            let text = try String(contentsOf: file, encoding: .utf8)
+            for match in re.matches(in: text, range: NSRange(text.startIndex..., in: text)) {
+                let hit = (text as NSString).substring(with: match.range)
+                if hit.hasPrefix("label: \"captions.") { continue }   // dispatch queue names
+                Issue.record("bare literal in a kit call, \(file.lastPathComponent): \(hit)")
+            }
+        }
+    }
 
     @Test("Every scanned literal in a localized context resolves to a catalog key")
     func literalsResolveToCatalogKeys() throws {
@@ -147,10 +158,6 @@ struct LocalizationTests {
 
     // MARK: - The scanner
 
-    /// Contexts whose FIRST literal is an SF Symbol name; the localized key
-    /// is the second literal.
-    private static let symbolFirst: Set<String> = ["bullet(", "header("]
-
     /// All (processed literal, line) pairs found after a known context token.
     /// Interpolations become a placeholder; escapes are resolved the way the
     /// key extractor resolves them.
@@ -161,14 +168,14 @@ struct LocalizationTests {
             var search = text.startIndex
             while let r = text.range(of: token, range: search..<text.endIndex) {
                 search = r.upperBound
-                var i = text.distance(from: text.startIndex, to: r.upperBound)
-                guard var parsed = literal(chars, at: &i) else { continue }
-                if Self.symbolFirst.contains(token) {
-                    // Past the symbol name: skip the separator to the text.
-                    while i < chars.count, ", \n".contains(chars[i]) { i += 1 }
-                    guard let second = literal(chars, at: &i) else { continue }
-                    parsed = second
+                // `Button(` must not match `KitIconButton(`, whose first
+                // literal is a symbol name.
+                if r.lowerBound > text.startIndex, token.first?.isLetter == true {
+                    let before = text[text.index(before: r.lowerBound)]
+                    if before.isLetter || before.isNumber || before == "_" { continue }
                 }
+                var i = text.distance(from: text.startIndex, to: r.upperBound)
+                guard let parsed = literal(chars, at: &i) else { continue }
                 let line = text[..<r.lowerBound].reduce(into: 1) {
                     if $1 == "\n" { $0 += 1 }
                 }

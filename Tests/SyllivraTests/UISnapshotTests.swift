@@ -272,4 +272,83 @@ struct UISnapshotTests {
             try Snapshot.write(rep, name: "menu-panel-\(name)-\(mode.rawValue)")
         }
     }
+
+    // MARK: Other languages
+
+    /// German and Japanese renders of one pane, through the real catalog:
+    /// compiled the way `build-app.sh` compiles it and served in place of
+    /// the test host's (empty) main bundle.
+    @Test("General and Captions in German and Japanese", arguments: ["de", "ja"])
+    func localized(_ language: String) async throws {
+        let compiled = try LocalizedMainBundle.compileCatalog()
+        defer { try? FileManager.default.removeItem(at: compiled) }
+        LocalizedMainBundle.use(compiled.appendingPathComponent("\(language).lproj"))
+        defer { LocalizedMainBundle.use(nil) }
+        #expect(String(localized: "General") != "General", "catalog not in effect for \(language)")
+        try await settingsShot(.general, .light, name: "settings-general-\(language)", height: 1500)
+        try await settingsShot(.captions, .dark, name: "settings-captions-\(language)")
+    }
+}
+
+/// The test host's main bundle, answering from a compiled catalog while a
+/// localized render runs. `String(localized:)` reads `Bundle.main`.
+final class LocalizedMainBundle: Bundle, @unchecked Sendable {
+    nonisolated(unsafe) private static var lproj: Bundle?
+    nonisolated(unsafe) private static var original: AnyClass?
+
+    /// Serves `directory`'s strings from `Bundle.main`; nil restores it.
+    static func use(_ directory: URL?) {
+        if let directory {
+            lproj = Bundle(url: directory)
+            if original == nil { original = object_getClass(Bundle.main) }
+            object_setClass(Bundle.main, LocalizedMainBundle.self)
+        } else {
+            lproj = nil
+            if let original { object_setClass(Bundle.main, original) }
+        }
+    }
+
+    private func lookup(_ key: String, _ value: String?, _ table: String?) -> String {
+        Self.lproj?.localizedString(forKey: key, value: value, table: table) ?? value ?? key
+    }
+
+    override func localizedString(forKey key: String, value: String?, table tableName: String?) -> String {
+        lookup(key, value, tableName)
+    }
+
+    // The entry points `String(localized:)` takes on this OS.
+    override func __localizedString(forKey key: String, value: String?, table: String?,
+                                    localizations: [String]?) -> String {
+        lookup(key, value, table)
+    }
+
+    @objc(_localizedStringForKey:value:table:localizations:)
+    func privateLocalizedString(_ key: String, value: String?, table: String?, localizations: [String]?) -> String {
+        lookup(key, value, table)
+    }
+
+    @objc(localizedStringForKey:value:table:localization:)
+    func localizedStringForLocalization(_ key: String, value: String?, table: String?,
+                                        localization: String?) -> String {
+        lookup(key, value, table)
+    }
+
+    /// `Resources/Localizable.xcstrings` compiled into `<lang>.lproj`
+    /// folders in a temporary directory.
+    static func compileCatalog() throws -> URL {
+        let out = FileManager.default.temporaryDirectory
+            .appendingPathComponent("syllivra-strings-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/xcrun")
+        process.arguments = ["xcstringstool", "compile",
+                             Snapshot.repoRoot.appendingPathComponent("Resources/Localizable.xcstrings").path,
+                             "--output-directory", out.path]
+        try process.run()
+        process.waitUntilExit()
+        guard process.terminationStatus == 0 else {
+            throw CocoaError(.fileWriteUnknown)
+        }
+        return out
+    }
 }

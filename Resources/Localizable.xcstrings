@@ -1,13 +1,877 @@
 {
   "sourceLanguage": "en",
   "strings": {
-    "Version, Mac, models and the last error, as text. Never your words.": {
+    "%@ download": {
       "extractionState": "manual",
       "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Version, Mac, Modelle und der letzte Fehler als Text. Nie deine Worte." } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Version, Mac, modèles et dernière erreur, en texte. Jamais vos paroles." } },
-        "es": { "stringUnit": { "state": "translated", "value": "Versión, Mac, modelos y el último error, como texto. Nunca tus palabras." } },
-        "ja": { "stringUnit": { "state": "translated", "value": "バージョン、Mac、モデル、最後のエラーをテキストで。話した内容は含みません。" } }
+        "de": { "stringUnit": { "state": "translated", "value": "Download von %@" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Téléchargement de %@" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Descarga de %@" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "%@のダウンロード" } }
+      }
+    },
+    "%lld matches": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "%lld Treffer" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "%lld résultats" } },
+        "es": { "stringUnit": { "state": "translated", "value": "%lld coincidencias" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "%lld件一致" } }
+      }
+    },
+    "%lld min": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "%lld Min." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "%lld min" } },
+        "es": { "stringUnit": { "state": "translated", "value": "%lld min" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "%lld分" } }
+      }
+    },
+    "Adapts to the display": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Passt sich dem Bildschirm an" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "S’adapte à l’écran" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Se adapta a la pantalla" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "ディスプレイに合わせます" } }
+      }
+    },
+    "Anything you use again downloads once more": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Was du wieder nutzt, wird erneut geladen" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Ce que vous réutilisez sera retéléchargé" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Lo que vuelvas a usar se descargará de nuevo" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "再び使うものはもう一度ダウンロードされます" } }
+      }
+    },
+    "Appearance": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Darstellung" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Apparence" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Apariencia" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "外観" } }
+      }
+    },
+    "Automatic": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Automatisch" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Automatique" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Automático" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "自動" } }
+      }
+    },
+    "Back": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Zurück" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Retour" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Atrás" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "戻る" } }
+      }
+    },
+    "By hand": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Von Hand" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Manuelle" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Manual" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "手動" } }
+      }
+    },
+    "Captions are on": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Untertitel sind an" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Les sous-titres sont activés" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Los subtítulos están activados" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "字幕がオンになりました" } }
+      }
+    },
+    "Captions are running": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Untertitel laufen" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Les sous-titres sont actifs" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Los subtítulos están activos" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "字幕を表示中" } }
+      }
+    },
+    "Captions start on their own once both are ready.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Die Untertitel starten von selbst, sobald beides bereit ist." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Les sous-titres démarrent seuls dès que les deux sont prêts." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Los subtítulos empiezan solos cuando ambos estén listos." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "両方の準備ができると字幕が自動で始まります。" } }
+      }
+    },
+    "Clear": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Löschen" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Effacer" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Borrar" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "消去" } }
+      }
+    },
+    "Clear unfinished downloads?": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Unvollständige Downloads löschen?" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Effacer les téléchargements inachevés ?" } },
+        "es": { "stringUnit": { "state": "translated", "value": "¿Borrar las descargas sin terminar?" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "未完了のダウンロードを消去しますか？" } }
+      }
+    },
+    "Drag any edge of the bubble": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Ziehe an einem Rand der Blase" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Faites glisser un bord de la bulle" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Arrastra cualquier borde de la burbuja" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "吹き出しの端をドラッグします" } }
+      }
+    },
+    "Drag it anywhere; it remembers the spot": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Zieh sie an jeden Ort; sie merkt sich die Stelle" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Déplacez-la où vous voulez ; elle s’en souvient" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Arrástrala a cualquier lugar; recuerda la posición" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "好きな場所にドラッグできます。位置は記憶されます" } }
+      }
+    },
+    "Each captioned session appears here": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Jede Sitzung mit Untertiteln erscheint hier" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Chaque session sous-titrée apparaît ici" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Cada sesión con subtítulos aparece aquí" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "字幕を表示した各セッションがここに表示されます" } }
+      }
+    },
+    "Everything runs on this Mac. No audio, video or text leaves it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Alles läuft auf diesem Mac. Kein Ton, Bild oder Text verlässt ihn." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Tout fonctionne sur ce Mac. Aucun son, image ni texte n’en sort." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Todo funciona en este Mac. Ningún audio, vídeo ni texto sale de él." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "すべてこのMac上で動作します。音声・映像・テキストが外部に送られることはありません。" } }
+      }
+    },
+    "Export all": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Alle exportieren" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Tout exporter" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Exportar todo" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "すべて書き出す" } }
+      }
+    },
+    "Export all as SRT…": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Alle als SRT exportieren …" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Tout exporter en SRT…" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Exportar todo como SRT…" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "すべてSRTで書き出す…" } }
+      }
+    },
+    "Export all as text…": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Alle als Text exportieren …" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Tout exporter en texte…" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Exportar todo como texto…" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "すべてテキストで書き出す…" } }
+      }
+    },
+    "Exporting transcripts": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Transkripte werden exportiert" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Exportation des transcriptions" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Exportando transcripciones" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "文字起こしを書き出し中" } }
+      }
+    },
+    "From the Syllivra icon in the menu bar": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Über das Syllivra-Symbol in der Menüleiste" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Depuis l’icône Syllivra de la barre des menus" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Desde el icono de Syllivra en la barra de menús" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "メニューバーのSyllivraアイコンから" } }
+      }
+    },
+    "Help": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Hilfe" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Aide" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Ayuda" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "ヘルプ" } }
+      }
+    },
+    "It is removed from this Mac.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Es wird von diesem Mac entfernt." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Elle est supprimée de ce Mac." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Se eliminará de este Mac." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "このMacから削除されます。" } }
+      }
+    },
+    "Keeps each captioned session on this Mac, with its translation": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Speichert jede Sitzung mit Übersetzung auf diesem Mac" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Garde chaque session sous-titrée sur ce Mac, avec sa traduction" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Guarda cada sesión con subtítulos en este Mac, con su traducción" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "字幕を表示した各セッションを翻訳とともにこのMacに保存します" } }
+      }
+    },
+    "Live captions": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Live-Untertitel" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Sous-titres en direct" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Subtítulos en directo" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "ライブ字幕" } }
+      }
+    },
+    "Live captions for your Mac": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Live-Untertitel für deinen Mac" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Des sous-titres en direct pour votre Mac" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Subtítulos en directo para tu Mac" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "Macのためのライブ字幕" } }
+      }
+    },
+    "Lower it to let the text float over the picture": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Verringern, damit der Text über dem Bild schwebt" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Baissez-le pour que le texte flotte sur l’image" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Bájalo para que el texto flote sobre la imagen" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "下げると文字が映像の上に浮かびます" } }
+      }
+    },
+    "Models run on this Mac. Delete what you don't use.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Modelle laufen auf diesem Mac. Lösche, was du nicht nutzt." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Les modèles tournent sur ce Mac. Supprimez ceux que vous n’utilisez pas." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Los modelos funcionan en este Mac. Elimina los que no uses." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "モデルはこのMac上で動作します。使わないものは削除してください。" } }
+      }
+    },
+    "More": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Mehr" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Plus" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Más" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "その他" } }
+      }
+    },
+    "More for %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Mehr zu %@" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Plus pour %@" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Más para %@" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "%@のその他の操作" } }
+      }
+    },
+    "Move the bubble": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Blase verschieben" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Déplacer la bulle" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Mover la burbuja" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "吹き出しを移動" } }
+      }
+    },
+    "No matches": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Keine Treffer" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Aucun résultat" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Sin coincidencias" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "一致なし" } }
+      }
+    },
+    "No transcripts yet": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Noch keine Transkripte" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Aucune transcription pour l’instant" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Aún no hay transcripciones" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "文字起こしはまだありません" } }
+      }
+    },
+    "Off draws a solid background": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Aus zeichnet einen deckenden Hintergrund" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Désactivé, le fond est opaque" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Desactivado, el fondo es sólido" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "オフにすると背景が不透明になります" } }
+      }
+    },
+    "Off keeps it in saved transcripts only": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Aus behält sie nur in gespeicherten Transkripten" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Désactivé, elle reste dans les transcriptions enregistrées" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Desactivado, solo queda en las transcripciones guardadas" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "オフにすると保存した文字起こしにのみ残ります" } }
+      }
+    },
+    "Off keeps recognition and transcripts running": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Aus lässt Erkennung und Transkripte weiterlaufen" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Désactivé, la reconnaissance et les transcriptions continuent" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Desactivado, el reconocimiento y las transcripciones siguen" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "オフでも認識と文字起こしは続きます" } }
+      }
+    },
+    "One download of %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Ein Download von %@" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Un téléchargement de %@" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Una descarga de %@" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "%@を1回ダウンロード" } }
+      }
+    },
+    "Only the top strip can be dragged": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Nur der obere Streifen lässt sich ziehen" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Seule la bande du haut peut être déplacée" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Solo se puede arrastrar la franja superior" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "上部の帯だけをドラッグできます" } }
+      }
+    },
+    "Plain text (.txt)": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Reiner Text (.txt)" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Texte brut (.txt)" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Texto sin formato (.txt)" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "プレーンテキスト（.txt）" } }
+      }
+    },
+    "Position": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Position" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Position" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Posición" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "位置" } }
+      }
+    },
+    "Preview": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Vorschau" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Aperçu" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Vista previa" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "プレビュー" } }
+      }
+    },
+    "Reads each finished sentence, also on braille displays": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Liest jeden fertigen Satz vor, auch auf Braillezeilen" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Lit chaque phrase terminée, aussi sur les afficheurs braille" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Lee cada frase terminada, también en pantallas braille" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "完成した文を読み上げ、点字ディスプレイにも表示します" } }
+      }
+    },
+    "Reduce Transparency or Increase Contrast keeps it solid": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "„Transparenz reduzieren“ oder „Kontrast erhöhen“ hält ihn deckend" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Réduire la transparence ou Augmenter le contraste le garde opaque" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Reducir transparencia o Aumentar contraste lo mantiene sólido" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "「透明度を下げる」か「コントラストを上げる」で不透明のままになります" } }
+      }
+    },
+    "Removes %lld sessions from this Mac.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Entfernt %lld Sitzungen von diesem Mac." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Supprime %lld sessions de ce Mac." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Elimina %lld sesiones de este Mac." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "このMacから%lld件のセッションを削除します。" } }
+      }
+    },
+    "Remove…": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Entfernen …" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Supprimer…" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Eliminar…" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "削除…" } }
+      }
+    },
+    "Reset the bubble": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Blase zurücksetzen" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Réinitialiser la bulle" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Restablecer la burbuja" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "吹き出しをリセット" } }
+      }
+    },
+    "Search transcripts": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Transkripte durchsuchen" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Rechercher dans les transcriptions" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Buscar en transcripciones" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "文字起こしを検索" } }
+      }
+    },
+    "Searching…": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Suche …" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Recherche…" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Buscando…" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "検索中…" } }
+      }
+    },
+    "Selected": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Ausgewählt" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Sélectionné" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Seleccionado" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "選択済み" } }
+      }
+    },
+    "Session": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Sitzung" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Session" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Sesión" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "セッション" } }
+      }
+    },
+    "Session time": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Sitzungsdauer" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Durée de la session" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Duración de la sesión" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "セッション時間" } }
+      }
+    },
+    "Shows a sample caption where the bubble sits": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Zeigt einen Beispieluntertitel an der Stelle der Blase" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Affiche un sous-titre d’exemple à l’emplacement de la bulle" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Muestra un subtítulo de ejemplo donde está la burbuja" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "吹き出しの位置にサンプル字幕を表示します" } }
+      }
+    },
+    "Shows what your Mac plays as text, on this Mac only": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Zeigt als Text, was dein Mac abspielt – nur auf diesem Mac" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Affiche en texte ce que joue votre Mac, uniquement sur ce Mac" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Muestra como texto lo que reproduce tu Mac, solo en este Mac" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "Macで再生中の音声を文字で表示します（このMacのみ）" } }
+      }
+    },
+    "Startup and updates": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Start und Updates" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Démarrage et mises à jour" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Inicio y actualizaciones" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "起動とアップデート" } }
+      }
+    },
+    "Stop, hide or translate": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Stoppen, ausblenden oder übersetzen" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Arrêter, masquer ou traduire" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Detener, ocultar o traducir" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "停止・非表示・翻訳" } }
+      }
+    },
+    "Storage": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Speicher" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Stockage" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Almacenamiento" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "ストレージ" } }
+      }
+    },
+    "Subtitles (.srt)": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Untertitel (.srt)" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Sous-titres (.srt)" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Subtítulos (.srt)" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "字幕（.srt）" } }
+      }
+    },
+    "Syllivra writes what your Mac plays as captions on screen.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Syllivra zeigt, was dein Mac abspielt, als Untertitel auf dem Bildschirm." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Syllivra affiche à l’écran ce que joue votre Mac, en sous-titres." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Syllivra muestra en pantalla lo que reproduce tu Mac como subtítulos." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "SyllivraはMacで再生中の音声を画面上に字幕として表示します。" } }
+      }
+    },
+    "They are older than %lld days. Later sessions are deleted once they reach that age.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Sie sind älter als %lld Tage. Spätere Sitzungen werden gelöscht, sobald sie dieses Alter erreichen." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Elles ont plus de %lld jours. Les sessions suivantes seront supprimées à cet âge." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Tienen más de %lld días. Las sesiones posteriores se eliminarán al llegar a esa antigüedad." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "%lld日より古いものです。今後のセッションもその日数を過ぎると削除されます。" } }
+      }
+    },
+    "They belong to engines this version no longer uses. This frees %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Sie gehören zu Engines, die diese Version nicht mehr nutzt. Das gibt %@ frei." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Ils appartiennent à des moteurs que cette version n’utilise plus. Cela libère %@." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Pertenecen a motores que esta versión ya no usa. Esto libera %@." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "このバージョンでは使わなくなったエンジンのファイルです。%@が解放されます。" } }
+      }
+    },
+    "They show in a bubble near the bottom of the screen.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Sie erscheinen in einer Blase unten am Bildschirm." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Ils s’affichent dans une bulle en bas de l’écran." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Aparecen en una burbuja cerca de la parte inferior de la pantalla." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "画面下部の吹き出しに表示されます。" } }
+      }
+    },
+    "This frees %@. Anything you use again downloads once more.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Das gibt %@ frei. Was du wieder nutzt, wird erneut geladen." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Cela libère %@. Ce que vous réutilisez sera retéléchargé." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Esto libera %@. Lo que vuelvas a usar se descargará de nuevo." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "%@が解放されます。再び使うものはもう一度ダウンロードされます。" } }
+      }
+    },
+    "This frees %@. Completed models stay.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Das gibt %@ frei. Fertige Modelle bleiben." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Cela libère %@. Les modèles complets restent." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Esto libera %@. Los modelos completos se conservan." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "%@が解放されます。完了したモデルは残ります。" } }
+      }
+    },
+    "This session has no lines.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Diese Sitzung hat keine Zeilen." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Cette session ne contient aucune ligne." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Esta sesión no tiene líneas." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "このセッションには行がありません。" } }
+      }
+    },
+    "Translation is falling behind, so some lines stay untranslated": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Die Übersetzung kommt nicht hinterher, manche Zeilen bleiben unübersetzt" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "La traduction prend du retard, certaines lignes restent non traduites" } },
+        "es": { "stringUnit": { "state": "translated", "value": "La traducción se retrasa y algunas líneas quedan sin traducir" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "翻訳が追いつかず、一部の行は未翻訳のままです" } }
+      }
+    },
+    "Turn on saving and each captioned session appears here": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Schalte das Sichern ein, dann erscheint hier jede Sitzung" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Activez l’enregistrement et chaque session sous-titrée apparaîtra ici" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Activa el guardado y cada sesión con subtítulos aparecerá aquí" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "保存をオンにすると、字幕を表示した各セッションがここに表示されます" } }
+      }
+    },
+    "Up to 80 characters. Leave it empty to show the date.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Bis zu 80 Zeichen. Leer lassen, um das Datum zu zeigen." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Jusqu’à 80 caractères. Laissez vide pour afficher la date." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Hasta 80 caracteres. Déjalo vacío para mostrar la fecha." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "80文字まで。空欄にすると日付が表示されます。" } }
+      }
+    },
+    "Version %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Version %@" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Version %@" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Versión %@" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "バージョン %@" } }
+      }
+    },
+    "Version, Mac, models and the last error. Never your words.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Version, Mac, Modelle und letzter Fehler. Nie deine Worte." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Version, Mac, modèles et dernière erreur. Jamais vos paroles." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Versión, Mac, modelos y el último error. Nunca tus palabras." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "バージョン、Mac、モデル、直近のエラー。話した内容は含みません。" } }
+      }
+    },
+    "Width": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Breite" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Largeur" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Ancho" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "幅" } }
+      }
+    },
+    "macOS asks once. Nothing is recorded": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "macOS fragt einmal. Nichts wird aufgezeichnet" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "macOS demande une fois. Rien n’est enregistré" } },
+        "es": { "stringUnit": { "state": "translated", "value": "macOS lo pide una vez. No se graba nada" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "macOSが一度だけ確認します。何も録画されません" } }
+      }
+    },
+    "Check for updates…": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Nach Updates suchen …" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Rechercher des mises à jour…" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Buscar actualizaciones…" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "アップデートを確認…" } }
+      }
+    },
+    "Check now": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Jetzt prüfen" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Vérifier maintenant" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Comprobar ahora" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "今すぐ確認" } }
+      }
+    },
+    "Delete all": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Alle löschen" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Tout supprimer" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Eliminar todo" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "すべて削除" } }
+      }
+    },
+    "Delete all…": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Alle löschen …" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Tout supprimer…" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Eliminar todo…" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "すべて削除…" } }
+      }
+    },
+    "Delete and keep setting": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Löschen und Einstellung behalten" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Supprimer et conserver le réglage" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Eliminar y mantener el ajuste" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "削除して設定を保持" } }
+      }
+    },
+    "Finish setup…": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Einrichtung abschließen …" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Terminer la configuration…" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Terminar la configuración…" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "設定を完了…" } }
+      }
+    },
+    "Hide captions": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Untertitel ausblenden" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Masquer les sous-titres" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Ocultar subtítulos" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "字幕を隠す" } }
+      }
+    },
+    "Keyboard shortcuts": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Tastaturkurzbefehle" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Raccourcis clavier" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Atajos de teclado" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "キーボードショートカット" } }
+      }
+    },
+    "Open storage settings": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Speichereinstellungen öffnen" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Ouvrir les réglages de stockage" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Abrir ajustes de almacenamiento" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "ストレージ設定を開く" } }
+      }
+    },
+    "Other language…": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Andere Sprache …" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Autre langue…" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Otro idioma…" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "その他の言語…" } }
+      }
+    },
+    "Remove all": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Alle entfernen" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Tout supprimer" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Eliminar todo" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "すべて削除" } }
+      }
+    },
+    "Remove all…": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Alle entfernen …" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Tout supprimer…" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Eliminar todo…" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "すべて削除…" } }
+      }
+    },
+    "Rename transcript": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Transkript umbenennen" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Renommer la transcription" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Renombrar transcripción" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "文字起こしの名前を変更" } }
+      }
+    },
+    "Reset position": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Position zurücksetzen" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Réinitialiser la position" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Restablecer posición" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "位置をリセット" } }
+      }
+    },
+    "Run setup again…": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Einrichtung erneut starten …" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Relancer la configuration…" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Volver a configurar…" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "セットアップを再実行…" } }
+      }
+    },
+    "Save name": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Namen speichern" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Enregistrer le nom" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Guardar nombre" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "名前を保存" } }
+      }
+    },
+    "Save this session": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Diese Sitzung sichern" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Enregistrer cette session" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Guardar esta sesión" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "このセッションを保存" } }
+      }
+    },
+    "Show captions": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Untertitel einblenden" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Afficher les sous-titres" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Mostrar subtítulos" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "字幕を表示" } }
+      }
+    },
+    "Show credits…": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Danksagungen zeigen …" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Afficher les crédits…" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Mostrar créditos…" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "クレジットを表示…" } }
+      }
+    },
+    "Show preview": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Vorschau zeigen" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Afficher l’aperçu" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Mostrar vista previa" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "プレビューを表示" } }
+      }
+    },
+    "Stop captions": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Untertitel stoppen" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Arrêter les sous-titres" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Detener subtítulos" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "字幕を停止" } }
+      }
+    },
+    "Try again": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Erneut versuchen" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Réessayer" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Reintentar" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "再試行" } }
+      }
+    },
+    "Turn on captions": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Untertitel einschalten" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Activer les sous-titres" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Activar subtítulos" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "字幕をオンにする" } }
+      }
+    },
+    "Download again": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Erneut laden" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Télécharger à nouveau" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Volver a descargar" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "再ダウンロード" } }
       }
     },
     "Copied. Paste it into your bug report.": {
@@ -28,24 +892,6 @@
         "ja": { "stringUnit": { "state": "translated", "value": "問題レポート" } }
       }
     },
-    "Copy Problem Report": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Problembericht kopieren" } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Copier le rapport de problème" } },
-        "es": { "stringUnit": { "state": "translated", "value": "Copiar informe de problema" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "問題レポートをコピー" } }
-      }
-    },
-    "Exporting… %lld/%lld": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Wird exportiert … %lld/%lld" } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Exportation… %lld/%lld" } },
-        "es": { "stringUnit": { "state": "translated", "value": "Exportando… %lld/%lld" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "書き出し中… %lld/%lld" } }
-      }
-    },
     "Background": {
       "extractionState": "manual",
       "localizations": {
@@ -53,33 +899,6 @@
         "fr": { "stringUnit": { "state": "translated", "value": "Arrière-plan" } },
         "es": { "stringUnit": { "state": "translated", "value": "Fondo" } },
         "ja": { "stringUnit": { "state": "translated", "value": "背景" } }
-      }
-    },
-    "%lld percent": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "%lld Prozent" } },
-        "fr": { "stringUnit": { "state": "translated", "value": "%lld pour cent" } },
-        "es": { "stringUnit": { "state": "translated", "value": "%lld por ciento" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "%lld パーセント" } }
-      }
-    },
-    "Lower it to let the text float over the picture. The bubble can still be moved and resized.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Verringere ihn, damit der Text frei über dem Bild schwebt. Die Blase lässt sich weiterhin verschieben und in der Größe ändern." } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Réduisez-le pour que le texte flotte sur l’image. La bulle peut toujours être déplacée et redimensionnée." } },
-        "es": { "stringUnit": { "state": "translated", "value": "Redúcelo para que el texto flote sobre la imagen. La burbuja se puede seguir moviendo y redimensionando." } },
-        "ja": { "stringUnit": { "state": "translated", "value": "下げるとテキストが映像の上に浮かんで表示されます。バブルは引き続き移動やサイズ変更ができます。" } }
-      }
-    },
-    "Reduce Transparency or Increase Contrast is on in System Settings, so the bubble keeps its background.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "In den Systemeinstellungen ist „Transparenz reduzieren“ oder „Kontrast erhöhen“ aktiv, daher behält die Blase ihren Hintergrund." } },
-        "fr": { "stringUnit": { "state": "translated", "value": "« Réduire la transparence » ou « Augmenter le contraste » est activé dans Réglages Système : la bulle garde donc son arrière-plan." } },
-        "es": { "stringUnit": { "state": "translated", "value": "«Reducir transparencia» o «Aumentar contraste» está activado en Ajustes del Sistema, así que la burbuja mantiene su fondo." } },
-        "ja": { "stringUnit": { "state": "translated", "value": "システム設定で「透明度を下げる」または「コントラストを上げる」がオンのため、バブルは背景を保持します。" } }
       }
     },
     "Needs downloading again": {
@@ -127,33 +946,6 @@
         "ja": { "stringUnit": { "state": "translated", "value": "字幕を設定中…" } }
       }
     },
-    "Syllivra listens to what your Mac plays and shows it as captions. macOS asks once for Screen & System Audio Recording.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Syllivra hört, was dein Mac abspielt, und zeigt es als Untertitel. macOS fragt einmal nach „Bildschirm- & Systemaudioaufnahme“." } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Syllivra écoute ce que lit votre Mac et l’affiche en sous-titres. macOS demande une fois l’accès « Enregistrement de l’écran et de l’audio système »." } },
-        "es": { "stringUnit": { "state": "translated", "value": "Syllivra escucha lo que reproduce tu Mac y lo muestra como subtítulos. macOS pide una vez el permiso «Grabación de pantalla y audio del sistema»." } },
-        "ja": { "stringUnit": { "state": "translated", "value": "SyllivraはMacで再生中の音声を聞き取り、字幕として表示します。macOSから「画面収録とシステムオーディオ録音」の許可を一度だけ求められます。" } }
-      }
-    },
-    "Everything runs on this Mac. No audio, video or text ever leaves it.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Alles läuft auf diesem Mac. Kein Ton, kein Video und kein Text verlässt ihn." } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Tout s’exécute sur ce Mac. Aucun son, aucune vidéo ni aucun texte n’en sort." } },
-        "es": { "stringUnit": { "state": "translated", "value": "Todo se ejecuta en este Mac. Ningún audio, vídeo ni texto sale de él." } },
-        "ja": { "stringUnit": { "state": "translated", "value": "すべてこのMac上で動作します。音声、映像、テキストが外部に送られることはありません。" } }
-      }
-    },
-    "Try Again": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Erneut versuchen" } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Réessayer" } },
-        "es": { "stringUnit": { "state": "translated", "value": "Reintentar" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "再試行" } }
-      }
-    },
     "Speech model download": {
       "extractionState": "manual",
       "localizations": {
@@ -161,33 +953,6 @@
         "fr": { "stringUnit": { "state": "translated", "value": "Téléchargement du modèle vocal" } },
         "es": { "stringUnit": { "state": "translated", "value": "Descarga del modelo de voz" } },
         "ja": { "stringUnit": { "state": "translated", "value": "音声モデルのダウンロード" } }
-      }
-    },
-    "Captions appear in a bubble near the bottom of the screen. Drag it anywhere.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Untertitel erscheinen in einer Blase unten am Bildschirm. Du kannst sie überallhin ziehen." } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Les sous-titres apparaissent dans une bulle en bas de l’écran. Faites-la glisser où vous voulez." } },
-        "es": { "stringUnit": { "state": "translated", "value": "Los subtítulos aparecen en una burbuja en la parte inferior de la pantalla. Arrástrala adonde quieras." } },
-        "ja": { "stringUnit": { "state": "translated", "value": "字幕は画面下部のバブルに表示されます。好きな場所へドラッグできます。" } }
-      }
-    },
-    "Stop, hide or translate them from the Syllivra icon in the menu bar, or press %@.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Über das Syllivra-Symbol in der Menüleiste stoppst, versteckst oder übersetzt du sie – oder drücke %@." } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Arrêtez-les, masquez-les ou traduisez-les depuis l’icône Syllivra de la barre des menus, ou appuyez sur %@." } },
-        "es": { "stringUnit": { "state": "translated", "value": "Detenlos, ocúltalos o tradúcelos desde el icono de Syllivra en la barra de menús, o pulsa %@." } },
-        "ja": { "stringUnit": { "state": "translated", "value": "メニューバーのSyllivraアイコンから停止・非表示・翻訳ができます。%@ キーでも操作できます。" } }
-      }
-    },
-    "Stop, hide or translate them from the Syllivra icon in the menu bar.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Über das Syllivra-Symbol in der Menüleiste stoppst, versteckst oder übersetzt du sie." } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Arrêtez-les, masquez-les ou traduisez-les depuis l’icône Syllivra de la barre des menus." } },
-        "es": { "stringUnit": { "state": "translated", "value": "Detenlos, ocúltalos o tradúcelos desde el icono de Syllivra en la barra de menús." } },
-        "ja": { "stringUnit": { "state": "translated", "value": "メニューバーのSyllivraアイコンから停止・非表示・翻訳ができます。" } }
       }
     },
     "Download interrupted": {
@@ -217,24 +982,6 @@
         "ja": { "stringUnit": { "state": "translated", "value": "この文字起こしを削除しますか？" } }
       }
     },
-    "It is removed from this Mac. This cannot be undone.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Es wird von diesem Mac entfernt. Das lässt sich nicht widerrufen." } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Elle est supprimée de ce Mac. Cette action est irréversible." } },
-        "es": { "stringUnit": { "state": "translated", "value": "Se elimina de este Mac. No se puede deshacer." } },
-        "ja": { "stringUnit": { "state": "translated", "value": "このMacから削除されます。この操作は取り消せません。" } }
-      }
-    },
-    "Check Now": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Jetzt prüfen" } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Vérifier maintenant" } },
-        "es": { "stringUnit": { "state": "translated", "value": "Comprobar ahora" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "今すぐ確認" } }
-      }
-    },
     "Updates": {
       "extractionState": "manual",
       "localizations": {
@@ -242,42 +989,6 @@
         "fr": { "stringUnit": { "state": "translated", "value": "Mises à jour" } },
         "es": { "stringUnit": { "state": "translated", "value": "Actualizaciones" } },
         "ja": { "stringUnit": { "state": "translated", "value": "アップデート" } }
-      }
-    },
-    "Keyboard Shortcuts": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Tastaturkurzbefehle" } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Raccourcis clavier" } },
-        "es": { "stringUnit": { "state": "translated", "value": "Atajos de teclado" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "キーボードショートカット" } }
-      }
-    },
-    "They work in every app. Start and Hide also show in the menu-bar menu.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Sie funktionieren in jeder App. Starten und Ausblenden stehen auch im Menüleistenmenü." } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Ils fonctionnent dans toutes les apps. Démarrer et Masquer figurent aussi dans le menu de la barre des menus." } },
-        "es": { "stringUnit": { "state": "translated", "value": "Funcionan en cualquier app. Iniciar y Ocultar también aparecen en el menú de la barra de menús." } },
-        "ja": { "stringUnit": { "state": "translated", "value": "どのアプリでも使えます。開始と非表示はメニューバーのメニューにも表示されます。" } }
-      }
-    },
-    "Show Advanced": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Erweitert einblenden" } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Afficher les options avancées" } },
-        "es": { "stringUnit": { "state": "translated", "value": "Mostrar opciones avanzadas" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "詳細を表示" } }
-      }
-    },
-    "Hide Advanced": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Erweitert ausblenden" } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Masquer les options avancées" } },
-        "es": { "stringUnit": { "state": "translated", "value": "Ocultar opciones avanzadas" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "詳細を隠す" } }
       }
     },
     "Bubble behavior": {
@@ -307,33 +1018,6 @@
         "ja": { "stringUnit": { "state": "translated", "value": "字幕プレビュー：%@、%lld pt" } }
       }
     },
-    "Hide Captions": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Untertitel ausblenden" } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Masquer les sous-titres" } },
-        "es": { "stringUnit": { "state": "translated", "value": "Ocultar subtítulos" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "字幕を隠す" } }
-      }
-    },
-    "Show Captions": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Untertitel einblenden" } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Afficher les sous-titres" } },
-        "es": { "stringUnit": { "state": "translated", "value": "Mostrar subtítulos" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "字幕を表示" } }
-      }
-    },
-    "Translate To": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Übersetzen in" } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Traduire en" } },
-        "es": { "stringUnit": { "state": "translated", "value": "Traducir a" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "翻訳先" } }
-      }
-    },
     "Transcripts…": {
       "extractionState": "manual",
       "localizations": {
@@ -341,15 +1025,6 @@
         "fr": { "stringUnit": { "state": "translated", "value": "Transcriptions…" } },
         "es": { "stringUnit": { "state": "translated", "value": "Transcripciones…" } },
         "ja": { "stringUnit": { "state": "translated", "value": "文字起こし…" } }
-      }
-    },
-    "Finish Setup…": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Einrichtung abschließen …" } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Terminer la configuration…" } },
-        "es": { "stringUnit": { "state": "translated", "value": "Terminar la configuración…" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "設定を完了…" } }
       }
     },
     "Saving transcript · %lld min": {
@@ -478,15 +1153,6 @@
         "ja": { "stringUnit": { "state": "translated", "value": "モデルファイルを削除しています。完了するまでお待ちください。" } }
       }
     },
-    "These belong to engines this version no longer uses. This frees %@. Current models stay installed.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Sie gehören zu Engines, die diese Version nicht mehr verwendet. Dadurch werden %@ frei. Aktuelle Modelle bleiben installiert." } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Ils appartiennent à des moteurs que cette version n’utilise plus. Cela libère %@. Les modèles actuels restent installés." } },
-        "es": { "stringUnit": { "state": "translated", "value": "Pertenecen a motores que esta versión ya no usa. Esto libera %@. Los modelos actuales siguen instalados." } },
-        "ja": { "stringUnit": { "state": "translated", "value": "このバージョンでは使用しなくなったエンジンのファイルです。%@が解放されます。現在のモデルはインストールされたままです。" } }
-      }
-    },
     "Some old model files could not be deleted.": {
       "extractionState": "manual",
       "localizations": {
@@ -505,33 +1171,6 @@
         "ja": { "stringUnit": { "state": "translated", "value": "背景を半透明にする" } }
       }
     },
-    "Use a translucent background. Turn off for a solid background. macOS accessibility settings take precedence.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Einen durchscheinenden Hintergrund verwenden. Für einen deckenden Hintergrund ausschalten. Die macOS-Bedienungshilfen haben Vorrang." } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Utiliser un arrière-plan translucide. Désactiver pour un arrière-plan opaque. Les réglages d’accessibilité de macOS sont prioritaires." } },
-        "es": { "stringUnit": { "state": "translated", "value": "Usar un fondo translúcido. Desactivar para un fondo opaco. Los ajustes de accesibilidad de macOS tienen prioridad." } },
-        "ja": { "stringUnit": { "state": "translated", "value": "背景を半透明にします。オフにすると不透明になります。macOSのアクセシビリティ設定が優先されます。" } }
-      }
-    },
-    "Rename Transcript": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Transkript umbenennen" } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Renommer la transcription" } },
-        "es": { "stringUnit": { "state": "translated", "value": "Renombrar transcripción" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "文字起こしの名前を変更" } }
-      }
-    },
-    "Only the session name changes. Spoken lines stay unchanged.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Nur der Sitzungsname wird geändert. Die gesprochenen Zeilen bleiben unverändert." } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Seul le nom de la session change. Les lignes prononcées restent inchangées." } },
-        "es": { "stringUnit": { "state": "translated", "value": "Solo cambia el nombre de la sesión. Las líneas habladas no se modifican." } },
-        "ja": { "stringUnit": { "state": "translated", "value": "セッション名のみ変更されます。話した内容の行は変更されません。" } }
-      }
-    },
     "Session name": {
       "extractionState": "manual",
       "localizations": {
@@ -539,24 +1178,6 @@
         "fr": { "stringUnit": { "state": "translated", "value": "Nom de la session" } },
         "es": { "stringUnit": { "state": "translated", "value": "Nombre de la sesión" } },
         "ja": { "stringUnit": { "state": "translated", "value": "セッション名" } }
-      }
-    },
-    "Up to 80 characters. Leave blank to show the date.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Bis zu 80 Zeichen. Leer lassen, um das Datum anzuzeigen." } },
-        "fr": { "stringUnit": { "state": "translated", "value": "80 caractères maximum. Laissez vide pour afficher la date." } },
-        "es": { "stringUnit": { "state": "translated", "value": "Hasta 80 caracteres. Déjalo en blanco para mostrar la fecha." } },
-        "ja": { "stringUnit": { "state": "translated", "value": "80文字以内。空欄にすると日付が表示されます。" } }
-      }
-    },
-    "Save Name": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Namen speichern" } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Enregistrer le nom" } },
-        "es": { "stringUnit": { "state": "translated", "value": "Guardar nombre" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "名前を保存" } }
       }
     },
     "Rename…": {
@@ -593,15 +1214,6 @@
         "fr": { "stringUnit": { "state": "translated", "value": "Arrêtez l’enregistrement avant de renommer cette transcription." } },
         "es": { "stringUnit": { "state": "translated", "value": "Detén la grabación antes de renombrar esta transcripción." } },
         "ja": { "stringUnit": { "state": "translated", "value": "この文字起こしの名前を変更する前に、録音を停止してください。" } }
-      }
-    },
-    "Captions are running.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Die Untertitel laufen." } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Les sous-titres sont actifs." } },
-        "es": { "stringUnit": { "state": "translated", "value": "Los subtítulos están activos." } },
-        "ja": { "stringUnit": { "state": "translated", "value": "字幕を生成しています。" } }
       }
     },
     "Could not delete this transcript.": {
@@ -667,15 +1279,6 @@
         "ja": { "stringUnit": { "state": "translated", "value": "この文字起こしは保存済みライブラリにありません。" } }
       }
     },
-    "Session actions": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Sitzungsaktionen" } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Actions de la session" } },
-        "es": { "stringUnit": { "state": "translated", "value": "Acciones de la sesión" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "セッションの操作" } }
-      }
-    },
     "Show in Finder": {
       "extractionState": "manual",
       "localizations": {
@@ -710,35 +1313,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "最新の字幕へ"
-          }
-        }
-      }
-    },
-    "Stop Captions": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Untertitel stoppen"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Detener subtítulos"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Arrêter les sous-titres"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "字幕を停止"
           }
         }
       }
@@ -801,209 +1375,6 @@
         }
       }
     },
-    "Show sidebar": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Seitenleiste anzeigen"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mostrar barra lateral"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Afficher la barre latérale"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "サイドバーを表示"
-          }
-        }
-      }
-    },
-    "Hide sidebar": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Seitenleiste ausblenden"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ocultar barra lateral"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Masquer la barre latérale"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "サイドバーを隠す"
-          }
-        }
-      }
-    },
-    "Sizing": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Größenmodus"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tamaño"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Taille"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "サイズ"
-          }
-        }
-      }
-    },
-    "Auto adjust": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Automatisch anpassen"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ajuste automático"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ajustement automatique"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "自動調整"
-          }
-        }
-      }
-    },
-    "Drag to resize": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zum Ändern der Größe ziehen"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Arrastra para cambiar el tamaño"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Faire glisser pour redimensionner"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ドラッグしてサイズ変更"
-          }
-        }
-      }
-    },
-    "The bubble adapts to the display automatically.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Die Sprechblase passt sich automatisch an den Bildschirm an."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La burbuja se adapta automáticamente a la pantalla."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La bulle s’adapte automatiquement à l’écran."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "バブルは画面に合わせて自動調整されます。"
-          }
-        }
-      }
-    },
-    "Drag any bubble edge to choose its width.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ziehe an einer Blasenkante, um ihre Breite festzulegen."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Arrastra cualquier borde de la burbuja para elegir su anchura."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Faites glisser un bord de la bulle pour choisir sa largeur."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "バブルの端をドラッグして幅を設定します。"
-          }
-        }
-      }
-    },
     "Not enough free space for %@. Need about %@; only %@ is available.": {
       "extractionState": "manual",
       "localizations": {
@@ -1029,35 +1400,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@に必要な空き容量が不足しています。必要量は約%@ですが、利用できるのは%@のみです。"
-          }
-        }
-      }
-    },
-    "Reset Position": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Position zurücksetzen"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Restablecer posición"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Réinitialiser la position"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "位置をリセット"
           }
         }
       }
@@ -1265,35 +1607,6 @@
         }
       }
     },
-    "Version": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Version"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Versión"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Version"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "バージョン"
-          }
-        }
-      }
-    },
     "Allow…": {
       "localizations": {
         "de": {
@@ -1434,34 +1747,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "音声認識はすでに使用中です。"
-          }
-        }
-      }
-    },
-    "Bubble": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sprechblase"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Burbuja"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bulle"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "バブル"
           }
         }
       }
@@ -1609,34 +1894,6 @@
         }
       }
     },
-    "Check for Updates…": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nach Updates suchen …"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Buscar actualizaciones…"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rechercher des mises à jour…"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "アップデートを確認…"
-          }
-        }
-      }
-    },
     "Check for updates automatically": {
       "localizations": {
         "de": {
@@ -1690,64 +1947,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "保存済みのすべての文字起こしを入れるフォルダを選択します。"
-          }
-        }
-      }
-    },
-    "Clear interrupted downloads?": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Unterbrochene Downloads löschen?"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "¿Borrar las descargas interrumpidas?"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Effacer les téléchargements interrompus ?"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "中断したダウンロードを削除しますか？"
-          }
-        }
-      }
-    },
-    "This frees %@. Completed models stay installed.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dadurch werden %@ freigegeben. Installierte Modelle bleiben erhalten."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Esto libera %@. Los modelos completados se conservan."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cela libère %@. Les modèles terminés restent installés."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ を解放します。完了したモデルは保持されます。"
           }
         }
       }
@@ -1815,35 +2014,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "一部の中断したダウンロードを削除できませんでした。"
-          }
-        }
-      }
-    },
-    "Clear Interrupted": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Unterbrochene löschen"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Borrar interrumpidas"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Effacer les interruptions"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "中断分を削除"
           }
         }
       }
@@ -2253,35 +2423,6 @@
         }
       }
     },
-    "Delete All": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Alle löschen"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Eliminar todo"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tout supprimer"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "すべて削除"
-          }
-        }
-      }
-    },
     "Delete after %lld days": {
       "extractionState": "manual",
       "localizations": {
@@ -2336,64 +2477,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "すべての文字起こしを削除しますか？"
-          }
-        }
-      }
-    },
-    "Delete and Keep Setting": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Löschen und Einstellung behalten"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Eliminar y mantener el ajuste"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Supprimer et conserver le réglage"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "削除して設定を保持"
-          }
-        }
-      }
-    },
-    "Delete the damaged files and fetch %@ again.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Löscht die beschädigten Dateien und lädt %@ neu."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Elimina los archivos dañados y vuelve a descargar %@."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Supprimez les fichiers endommagés et récupérez %@ à nouveau."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "破損したファイルを削除して、%@をもう一度取得してください。"
           }
         }
       }
@@ -2772,35 +2855,6 @@
         }
       }
     },
-    "Keeping transcripts for %lld days means %lld already older than that are deleted immediately, and any future session is deleted once it reaches that age. This cannot be undone.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Transkripte %lld Tage aufzubewahren bedeutet: %lld bereits ältere werden sofort gelöscht, und jede künftige Sitzung wird gelöscht, sobald sie dieses Alter erreicht. Das lässt sich nicht rückgängig machen."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Conservar las transcripciones %lld días significa que %lld ya más antiguas se eliminan de inmediato, y cualquier sesión futura se elimina al alcanzar esa antigüedad. Esto no se puede deshacer."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Conserver les transcriptions %lld jours signifie que %lld déjà plus anciennes sont supprimées immédiatement, et que toute session future sera supprimée une fois cet âge atteint. Cette action est irréversible."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "文字起こしを%lld日間保存するということは、すでにそれより古い%lld件が直ちに削除され、今後のセッションもその期間に達した時点で削除されるということです。取り消せません。"
-          }
-        }
-      }
-    },
     "Let clicks pass through the bubble": {
       "localizations": {
         "de": {
@@ -3175,35 +3229,6 @@
         }
       }
     },
-    "Nothing saved yet": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Noch nichts gesichert"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aún no hay nada guardado"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rien d'enregistré pour l'instant"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "まだ何も保存されていません"
-          }
-        }
-      }
-    },
     "OK": {
       "extractionState": "manual",
       "localizations": {
@@ -3290,35 +3315,6 @@
         }
       }
     },
-    "Open this transcript": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dieses Transkript öffnen"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Abrir esta transcripción"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ouvrir cette transcription"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "この文字起こしを開く"
-          }
-        }
-      }
-    },
     "Paste": {
       "extractionState": "manual",
       "localizations": {
@@ -3344,130 +3340,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "ペースト"
-          }
-        }
-      }
-    },
-    "Permanently removes %lld sessions.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Entfernt %lld Sitzung dauerhaft."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Entfernt %lld Sitzungen dauerhaft."
-                }
-              }
-            }
-          }
-        },
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Permanently removes %lld session."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Permanently removes %lld sessions."
-                }
-              }
-            }
-          }
-        },
-        "es": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Elimina de forma permanente %lld sesión."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Elimina de forma permanente %lld sesiones."
-                }
-              }
-            }
-          }
-        },
-        "fr": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Supprime définitivement %lld session."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Supprime définitivement %lld sessions."
-                }
-              }
-            }
-          }
-        },
-        "ja": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld件のセッションを完全に削除します。"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld件のセッションを完全に削除します。"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "Plain text": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nur Text"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Texto simple"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Texte brut"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "プレーンテキスト"
           }
         }
       }
@@ -3558,35 +3430,6 @@
         }
       }
     },
-    "Re-download": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Neu laden"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Volver a descargar"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Retélécharger"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "再ダウンロード"
-          }
-        }
-      }
-    },
     "Recording a transcript": {
       "extractionState": "manual",
       "localizations": {
@@ -3645,91 +3488,6 @@
         }
       }
     },
-    "Remove": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Entfernen"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Eliminar"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Supprimer"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "削除"
-          }
-        }
-      }
-    },
-    "Remove All": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Alle entfernen"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Eliminar todo"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tout supprimer"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "すべて削除"
-          }
-        }
-      }
-    },
-    "Remove All…": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Alle entfernen …"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Eliminar todo…"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tout supprimer…"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "すべて削除…"
-          }
-        }
-      }
-    },
     "Remove all downloaded models?": {
       "extractionState": "manual",
       "localizations": {
@@ -3759,67 +3517,6 @@
         }
       }
     },
-    "SRT": {
-      "extractionState": "manual",
-      "shouldTranslate": false
-    },
-    "Saved sessions": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gespeicherte Sitzungen"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sesiones guardadas"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sessions enregistrées"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "保存済みのセッション"
-          }
-        }
-      }
-    },
-    "Search": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Suchen"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Buscar"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rechercher"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "検索"
-          }
-        }
-      }
-    },
     "Search %lld languages": {
       "extractionState": "manual",
       "localizations": {
@@ -3845,35 +3542,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld言語を検索"
-          }
-        }
-      }
-    },
-    "Search all transcripts": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Alle Transkripte durchsuchen"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Buscar en todas las transcripciones"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rechercher dans toutes les transcriptions"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "すべての文字起こしを検索"
           }
         }
       }
@@ -4108,35 +3776,6 @@
         }
       }
     },
-    "Stop this download. The part already fetched is kept, and Download resumes from it.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Diesen Download stoppen. Der bereits geladene Teil bleibt erhalten; Laden setzt ihn fort."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Detiene esta descarga. La parte ya descargada se conserva, y Descargar continúa desde ahí."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Arrête ce téléchargement. La partie déjà récupérée est conservée, et Télécharger reprend à partir d'elle."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "このダウンロードを停止します。取得済みの部分は保持され、「ダウンロード」で続きから再開できます。"
-          }
-        }
-      }
-    },
     "Stopping…": {
       "extractionState": "manual",
       "localizations": {
@@ -4224,64 +3863,6 @@
         }
       }
     },
-    "This frees %@.\n\nAnything you use again will be downloaded once more.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Das gibt %@ frei.\n\nWas du wieder nutzt, wird noch einmal geladen."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Esto libera %@.\n\nLo que vuelvas a usar se descargará de nuevo."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cela libère %@.\n\nTout ce que vous réutiliserez sera téléchargé une nouvelle fois."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "これで%@が解放されます。\n\nもう一度使うものは、あらためてダウンロードされます。"
-          }
-        }
-      }
-    },
-    "Times count from the session start. Text can be selected and copied.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zeiten zählen ab Sitzungsbeginn. Text lässt sich auswählen und kopieren."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Los tiempos cuentan desde el inicio de la sesión. El texto se puede seleccionar y copiar."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Les temps comptent depuis le début de la session. Le texte peut être sélectionné et copié."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "時刻はセッション開始からの経過時間です。テキストは選択してコピーできます。"
-          }
-        }
-      }
-    },
     "Transcript recording stopped": {
       "localizations": {
         "de": {
@@ -4306,35 +3887,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "文字起こしの記録を停止しました"
-          }
-        }
-      }
-    },
-    "Transcript — %@": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Transkript – %@"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Transcripción — %@"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Transcription — %@"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "文字起こし — %@"
           }
         }
       }
@@ -4712,35 +4264,6 @@
         }
       }
     },
-    "Syllivra": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Syllivra"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Syllivra"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Syllivra"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Syllivra"
-          }
-        }
-      }
-    },
     "Syllivra, recording": {
       "extractionState": "manual",
       "localizations": {
@@ -4886,35 +4409,6 @@
         }
       }
     },
-    "Continue downloading %@ from the saved partial file.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ aus der gespeicherten Teildatei weiterladen."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Continuar descargando %@ desde el archivo parcial guardado."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reprendre le téléchargement de %@ à partir du fichier partiel enregistré."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "保存された部分ファイルから %@ のダウンロードを続行します。"
-          }
-        }
-      }
-    },
     "Checking downloaded models…": {
       "extractionState": "manual",
       "localizations": {
@@ -4940,180 +4434,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "ダウンロード済みモデルを確認中…"
-          }
-        }
-      }
-    },
-    "Searching saved transcripts…": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gespeicherte Transkripte werden durchsucht …"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Buscando en las transcripciones guardadas…"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Recherche dans les transcriptions enregistrées…"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "保存した文字起こしを検索中…"
-          }
-        }
-      }
-    },
-    "Refresh": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aktualisieren"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Actualizar"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Actualiser"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "更新"
-          }
-        }
-      }
-    },
-    "Refreshing settings": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Einstellungen werden aktualisiert"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Actualizando ajustes"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Actualisation des réglages"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "設定を更新中"
-          }
-        }
-      }
-    },
-    "%@ · max height %d pt · %d pt edge": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ · maximale Höhe %d pt · %d pt Rand"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ · altura máxima %d pt · %d pt de margen"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ · hauteur maximale %d pt · %d pt de marge"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ · 最大高さ %d pt · %d pt の余白"
-          }
-        }
-      }
-    },
-    "Preset width · max result height %d pt": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Preset-Breite · maximale Ergebnishöhe %d pt"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ancho del preajuste · altura máxima del resultado %d pt"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Largeur du préréglage · hauteur maximale du résultat %d pt"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "プリセット幅 · 結果の最大高さ %d pt"
-          }
-        }
-      }
-    },
-    "Auto width": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Automatische Breite"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ancho automático"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Largeur automatique"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "幅を自動調整"
           }
         }
       }
@@ -5279,24 +4599,6 @@
         "ja": { "stringUnit": { "state": "translated", "value": "字幕のためにMacで再生中の音声を聞き取ります。録画・録音はしません。" } }
       }
     },
-    "Shows what your Mac is playing as text, on this Mac only.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Zeigt, was dein Mac abspielt, als Text – nur auf diesem Mac." } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Affiche en texte ce que joue votre Mac, uniquement sur ce Mac." } },
-        "es": { "stringUnit": { "state": "translated", "value": "Muestra como texto lo que reproduce tu Mac, solo en este Mac." } },
-        "ja": { "stringUnit": { "state": "translated", "value": "Macで再生中の内容を、このMac上だけでテキスト表示します。" } }
-      }
-    },
-    "Translation is falling behind; some lines stay untranslated.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Die Übersetzung kommt nicht hinterher; einige Zeilen bleiben unübersetzt." } },
-        "fr": { "stringUnit": { "state": "translated", "value": "La traduction prend du retard ; certaines lignes restent non traduites." } },
-        "es": { "stringUnit": { "state": "translated", "value": "La traducción se está retrasando; algunas líneas quedan sin traducir." } },
-        "ja": { "stringUnit": { "state": "translated", "value": "翻訳が追いついていません。一部の行は翻訳されません。" } }
-      }
-    },
     "Show translation on screen": {
       "extractionState": "manual",
       "localizations": {
@@ -5315,15 +4617,6 @@
         "ja": { "stringUnit": { "state": "translated", "value": "字幕を画面に表示" } }
       }
     },
-    "Off keeps recognition and transcripts running with nothing on screen.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Aus: Erkennung und Transkripte laufen weiter, aber ohne Anzeige." } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Désactivé, la reconnaissance et les transcriptions continuent sans rien à l’écran." } },
-        "es": { "stringUnit": { "state": "translated", "value": "Desactivado, el reconocimiento y las transcripciones siguen sin mostrar nada en pantalla." } },
-        "ja": { "stringUnit": { "state": "translated", "value": "オフにすると、画面には何も表示せずに認識とトランスクリプトを続けます。" } }
-      }
-    },
     "Caption bubble": {
       "extractionState": "manual",
       "localizations": {
@@ -5331,51 +4624,6 @@
         "fr": { "stringUnit": { "state": "translated", "value": "Bulle de sous-titres" } },
         "es": { "stringUnit": { "state": "translated", "value": "Burbuja de subtítulos" } },
         "ja": { "stringUnit": { "state": "translated", "value": "字幕バブル" } }
-      }
-    },
-    "Only the top strip can be dragged; the rest clicks through to what is underneath.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Nur der obere Streifen lässt sich ziehen; Klicks auf den Rest gehen an das darunter." } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Seule la bande du haut se déplace ; le reste laisse passer les clics vers ce qui est dessous." } },
-        "es": { "stringUnit": { "state": "translated", "value": "Solo la franja superior se puede arrastrar; el resto deja pasar los clics a lo que hay debajo." } },
-        "ja": { "stringUnit": { "state": "translated", "value": "上端の帯だけをドラッグでき、それ以外のクリックは下にあるものに届きます。" } }
-      }
-    },
-    "Each finished sentence is read out, and reaches braille displays.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Jeder fertige Satz wird vorgelesen und erreicht auch Braillezeilen." } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Chaque phrase terminée est lue à voix haute et envoyée aux afficheurs braille." } },
-        "es": { "stringUnit": { "state": "translated", "value": "Cada frase terminada se lee en voz alta y llega a las pantallas braille." } },
-        "ja": { "stringUnit": { "state": "translated", "value": "完成した文が読み上げられ、点字ディスプレイにも送られます。" } }
-      }
-    },
-    "Show Preview": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Vorschau zeigen" } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Afficher l’aperçu" } },
-        "es": { "stringUnit": { "state": "translated", "value": "Mostrar vista previa" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "プレビューを表示" } }
-      }
-    },
-    "Reset Appearance": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Aussehen zurücksetzen" } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Réinitialiser l’apparence" } },
-        "es": { "stringUnit": { "state": "translated", "value": "Restablecer apariencia" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "外観をリセット" } }
-      }
-    },
-    "Advanced": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Erweitert" } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Avancé" } },
-        "es": { "stringUnit": { "state": "translated", "value": "Avanzado" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "詳細" } }
       }
     },
     "Delete %@?": {
@@ -5405,15 +4653,6 @@
         "ja": { "stringUnit": { "state": "translated", "value": "あとで再ダウンロードできます。" } }
       }
     },
-    "Other Language…": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Andere Sprache …" } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Autre langue…" } },
-        "es": { "stringUnit": { "state": "translated", "value": "Otro idioma…" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "その他の言語…" } }
-      }
-    },
     "Needs a download of %@.": {
       "extractionState": "manual",
       "localizations": {
@@ -5432,15 +4671,6 @@
         "ja": { "stringUnit": { "state": "translated", "value": "スタイル" } }
       }
     },
-    "Everything runs on this Mac. Audio, text and transcripts never leave it.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Alles läuft auf diesem Mac. Audio, Text und Transkripte verlassen ihn nie." } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Tout fonctionne sur ce Mac. L’audio, le texte et les transcriptions ne le quittent jamais." } },
-        "es": { "stringUnit": { "state": "translated", "value": "Todo funciona en este Mac. El audio, el texto y las transcripciones nunca salen de él." } },
-        "ja": { "stringUnit": { "state": "translated", "value": "すべてこのMac上で動作します。音声、テキスト、トランスクリプトが外部に出ることはありません。" } }
-      }
-    },
     "Open at login": {
       "extractionState": "manual",
       "localizations": {
@@ -5450,33 +4680,6 @@
         "ja": { "stringUnit": { "state": "translated", "value": "ログイン時に開く" } }
       }
     },
-    "Run Setup Again…": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Einrichtung erneut starten …" } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Relancer la configuration…" } },
-        "es": { "stringUnit": { "state": "translated", "value": "Volver a configurar…" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "セットアップを再実行…" } }
-      }
-    },
-    "Show Credits…": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Danksagungen zeigen …" } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Afficher les crédits…" } },
-        "es": { "stringUnit": { "state": "translated", "value": "Mostrar créditos…" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "クレジットを表示…" } }
-      }
-    },
-    "About": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Über" } },
-        "fr": { "stringUnit": { "state": "translated", "value": "À propos" } },
-        "es": { "stringUnit": { "state": "translated", "value": "Acerca de" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "情報" } }
-      }
-    },
     "Credits": {
       "extractionState": "manual",
       "localizations": {
@@ -5484,15 +4687,6 @@
         "fr": { "stringUnit": { "state": "translated", "value": "Crédits" } },
         "es": { "stringUnit": { "state": "translated", "value": "Créditos" } },
         "ja": { "stringUnit": { "state": "translated", "value": "クレジット" } }
-      }
-    },
-    "Models and libraries used by Syllivra.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Modelle und Bibliotheken, die Syllivra verwendet." } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Modèles et bibliothèques utilisés par Syllivra." } },
-        "es": { "stringUnit": { "state": "translated", "value": "Modelos y bibliotecas que usa Syllivra." } },
-        "ja": { "stringUnit": { "state": "translated", "value": "Syllivraが使用しているモデルとライブラリ。" } }
       }
     },
     "In use": {
@@ -5540,24 +4734,6 @@
         "ja": { "stringUnit": { "state": "translated", "value": "ダウンロード済みモデル" } }
       }
     },
-    "Models run on this Mac. Download what you use and delete what you don't.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Modelle laufen auf diesem Mac. Lade, was du nutzt, und lösche, was du nicht brauchst." } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Les modèles fonctionnent sur ce Mac. Téléchargez ce que vous utilisez et supprimez le reste." } },
-        "es": { "stringUnit": { "state": "translated", "value": "Los modelos funcionan en este Mac. Descarga lo que uses y elimina lo que no." } },
-        "ja": { "stringUnit": { "state": "translated", "value": "モデルはこのMac上で動作します。使うものをダウンロードし、不要なものは削除してください。" } }
-      }
-    },
-    "Interrupted downloads": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Abgebrochene Downloads" } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Téléchargements interrompus" } },
-        "es": { "stringUnit": { "state": "translated", "value": "Descargas interrumpidas" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "中断されたダウンロード" } }
-      }
-    },
     "Clear…": {
       "extractionState": "manual",
       "localizations": {
@@ -5592,51 +4768,6 @@
         "fr": { "stringUnit": { "state": "translated", "value": "Enregistrer les transcriptions" } },
         "es": { "stringUnit": { "state": "translated", "value": "Guardar transcripciones" } },
         "ja": { "stringUnit": { "state": "translated", "value": "トランスクリプトを保存" } }
-      }
-    },
-    "Each captioned session is kept on this Mac, with its translation.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Jede Untertitel-Sitzung wird mit ihrer Übersetzung auf diesem Mac gespeichert." } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Chaque session sous-titrée est conservée sur ce Mac, avec sa traduction." } },
-        "es": { "stringUnit": { "state": "translated", "value": "Cada sesión subtitulada se guarda en este Mac, con su traducción." } },
-        "ja": { "stringUnit": { "state": "translated", "value": "字幕を表示した各セッションを、翻訳とともにこのMacに保存します。" } }
-      }
-    },
-    "Turn on “Save transcripts” and every captioned session appears here.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Schalte „Transkripte sichern“ ein, dann erscheint hier jede Untertitel-Sitzung." } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Activez « Enregistrer les transcriptions » et chaque session sous-titrée apparaîtra ici." } },
-        "es": { "stringUnit": { "state": "translated", "value": "Activa «Guardar transcripciones» y cada sesión subtitulada aparecerá aquí." } },
-        "ja": { "stringUnit": { "state": "translated", "value": "「トランスクリプトを保存」をオンにすると、字幕を表示した各セッションがここに表示されます。" } }
-      }
-    },
-    "Delete All…": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Alle löschen …" } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Tout supprimer…" } },
-        "es": { "stringUnit": { "state": "translated", "value": "Eliminar todo…" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "すべて削除…" } }
-      }
-    },
-    "Export All…": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Alle exportieren …" } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Tout exporter…" } },
-        "es": { "stringUnit": { "state": "translated", "value": "Exportar todo…" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "すべて書き出す…" } }
-      }
-    },
-    "Start Captions": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Untertitel starten" } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Démarrer les sous-titres" } },
-        "es": { "stringUnit": { "state": "translated", "value": "Iniciar subtítulos" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "字幕を開始" } }
       }
     },
     "Syllivra needs permission to hear your Mac. Allow it under Screen & System Audio Recording.": {
@@ -5684,42 +4815,6 @@
         "ja": { "stringUnit": { "state": "translated", "value": "Syllivra、字幕オン" } }
       }
     },
-    "Live subtitles for anything your Mac is playing.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Live-Untertitel für alles, was dein Mac abspielt." } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Des sous-titres en direct pour tout ce que lit votre Mac." } },
-        "es": { "stringUnit": { "state": "translated", "value": "Subtítulos en directo para todo lo que reproduce tu Mac." } },
-        "ja": { "stringUnit": { "state": "translated", "value": "Macで再生しているあらゆる音声にライブ字幕を。" } }
-      }
-    },
-    "Turn On Captions": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Untertitel einschalten" } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Activer les sous-titres" } },
-        "es": { "stringUnit": { "state": "translated", "value": "Activar subtítulos" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "字幕をオンにする" } }
-      }
-    },
-    "Downloads a %@ speech model once.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Lädt einmalig ein Sprachmodell (%@)." } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Télécharge une seule fois un modèle vocal de %@." } },
-        "es": { "stringUnit": { "state": "translated", "value": "Descarga una sola vez un modelo de voz de %@." } },
-        "ja": { "stringUnit": { "state": "translated", "value": "音声モデル（%@）を一度だけダウンロードします。" } }
-      }
-    },
-    "Captions are on.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Die Untertitel sind an." } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Les sous-titres sont activés." } },
-        "es": { "stringUnit": { "state": "translated", "value": "Los subtítulos están activados." } },
-        "ja": { "stringUnit": { "state": "translated", "value": "字幕はオンです。" } }
-      }
-    },
     "Couldn't download the speech model. Check your internet connection, then start captions again.": {
       "extractionState": "manual",
       "localizations": {
@@ -5745,15 +4840,6 @@
         "fr": { "stringUnit": { "state": "translated", "value": "Impossible de démarrer les sous-titres. Réessayez." } },
         "es": { "stringUnit": { "state": "translated", "value": "No se pudieron iniciar los subtítulos. Inténtalo de nuevo." } },
         "ja": { "stringUnit": { "state": "translated", "value": "字幕を開始できませんでした。もう一度お試しください。" } }
-      }
-    },
-    "Open Storage Settings": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Speichereinstellungen öffnen" } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Ouvrir les réglages de stockage" } },
-        "es": { "stringUnit": { "state": "translated", "value": "Abrir ajustes de almacenamiento" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "ストレージ設定を開く" } }
       }
     },
     "Downloading speech model…": {
@@ -5871,15 +4957,6 @@
         "fr": { "stringUnit": { "state": "translated", "value": "La traduction en %@ n’est pas disponible." } },
         "es": { "stringUnit": { "state": "translated", "value": "La traducción al %@ no está disponible." } },
         "ja": { "stringUnit": { "state": "translated", "value": "%@への翻訳は利用できません。" } }
-      }
-    },
-    "Translation runs on this Mac.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Die Übersetzung läuft auf diesem Mac." } },
-        "fr": { "stringUnit": { "state": "translated", "value": "La traduction s’effectue sur ce Mac." } },
-        "es": { "stringUnit": { "state": "translated", "value": "La traducción se hace en este Mac." } },
-        "ja": { "stringUnit": { "state": "translated", "value": "翻訳はこのMac上で行われます。" } }
       }
     }
   },

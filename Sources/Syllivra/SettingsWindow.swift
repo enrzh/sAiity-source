@@ -264,13 +264,15 @@ private struct SidebarFooter: View {
                 .kitType(TypeRole.meta.tabularFigures)
                 .foregroundStyle(theme.textFaint)
                 .lineLimit(1)
+                .truncationMode(.middle)
                 .textSelection(.enabled)
-                .fixedSize()
                 .accessibilityLabel(Text(verbatim: String(localized: "Version \(Self.version)")))
             Spacer(minLength: KitSpace.s)
             KitButton(String(localized: "Quit Syllivra"), kind: .ghost, size: .row) {
                 NSApp.terminate(nil)
             }
+            .fixedSize()
+            .layoutPriority(1)
         }
         .padding(.leading, 6)
     }
