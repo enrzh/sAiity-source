@@ -165,6 +165,14 @@ struct UISnapshotTests {
             state.downloadProgress = DownloadProgress(fraction: 0.42, note: "", completed: Int64(Double(total) * 0.42),
                                                       total: total)
         }
+        for percent in [40, 0] {
+            try await settingsShot(.captions, mode, name: "settings-captions-background-\(percent)") { state, _ in
+                var style = state.style
+                style.backgroundOpacity = Double(percent) / 100
+                state.style = style
+                state.translateTo = "de"
+            }
+        }
         try await settingsShot(.captions, mode, name: "settings-captions-hidden") { state, _ in
             var style = state.style
             style.hidden = true
