@@ -151,9 +151,10 @@ import Testing
 
     @Test("I60 regression: autoWidth on a screen narrower than minWidth stays within the screen")
     func narrowScreen() {
-        #expect(BubbleGeometry.autoWidth(visible: 400, fraction: 0.5, margin: 24) == 400)
+        #expect(BubbleGeometry.autoWidth(visible: 400, fraction: 0.5, margin: 24) == BubbleGeometry.minWidth)
+        #expect(BubbleGeometry.autoWidth(visible: 300, fraction: 0.5, margin: 24) == 300)
         #expect(BubbleGeometry.autoWidth(visible: 1_440, fraction: 0.5, margin: 24) == 720)
         #expect(BubbleGeometry.autoWidth(visible: 1_440, fraction: 1, margin: 24) == 1_392)
-        #expect(BubbleGeometry.autoWidth(visible: 1_440, fraction: 0.1, margin: 24) == 420)
+        #expect(BubbleGeometry.autoWidth(visible: 1_440, fraction: 0.1, margin: 24) == BubbleGeometry.minWidth)
     }
 }

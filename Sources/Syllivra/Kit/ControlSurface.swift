@@ -23,6 +23,9 @@ struct ControlBehavior {
     var label: String
     var value: String?
     var help: String?
+    /// Shown when the pointer rests on the control; icon-only buttons name
+    /// themselves here.
+    var tooltip: String?
     var enabled = true
     /// Space and Return, a click, and VoiceOver's press.
     var press: (() -> Void)?
@@ -69,7 +72,10 @@ private struct ControlSurfaceRepresentable: NSViewRepresentable {
 /// The NSView behind `controlSurface`. Internal so tests can drive it.
 final class ControlSurfaceView: NSView {
     var behavior = ControlBehavior(label: "") {
-        didSet { if !behavior.enabled { setState { $0.hovered = false; $0.pressed = false } } }
+        didSet {
+            if toolTip != behavior.tooltip { toolTip = behavior.tooltip }
+            if !behavior.enabled { setState { $0.hovered = false; $0.pressed = false } }
+        }
     }
     var onState: ((ControlState) -> Void)?
     private(set) var state = ControlState()

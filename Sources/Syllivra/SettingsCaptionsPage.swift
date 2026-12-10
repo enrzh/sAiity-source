@@ -135,7 +135,6 @@ struct CaptionsView: View {
                 Text("Off keeps recognition and transcripts running with nothing on screen.")
             }
             if showsBubble.wrappedValue {
-                BubbleStylePicker(style: $state.style)
                 BubbleTextSizeSlider(style: $state.style)
                 BubbleBackgroundSlider(
                     style: $state.style,

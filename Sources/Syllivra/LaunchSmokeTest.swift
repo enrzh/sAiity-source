@@ -296,7 +296,8 @@ final class LaunchSmokeTest {
     private func exerciseUserSurfaces() {
         let defaults = Preferences.shared.defaults
         let keys = [Preferences.Key.captionStyle, Preferences.Key.captionFrame,
-                    Preferences.Key.captionUserWidth, Preferences.Key.onboardingResumeStep]
+                    Preferences.Key.captionUserWidth, Preferences.Key.captionPlacements,
+                    Preferences.Key.onboardingResumeStep]
         let saved = keys.map { ($0, defaults.object(forKey: $0)) }
         let captionStyle = CaptionStyle.current
         defer {
@@ -308,21 +309,28 @@ final class LaunchSmokeTest {
         }
         let caption = OverlayWindow()
         caption.isReleasedWhenClosed = false
-        for preset in BubbleStylePreset.allCases {
-            var style = preset.applying(to: captionStyle)
+        let looks: [(String, (inout CaptionStyle) -> Void)] = [
+            ("dark", { $0.appearance = .dark; $0.blurBehind = false; $0.backgroundOpacity = 1 }),
+            ("blur", { $0.blurBehind = true }),
+            ("light", { $0.appearance = .light; $0.blurBehind = false }),
+            ("clear", { $0.appearance = .dark; $0.backgroundOpacity = 0 }),
+        ]
+        for (name, look) in looks {
+            var style = captionStyle
+            look(&style)
             style.hidden = false
             CaptionStyle.current = style
             _ = runOneTurn()
-            caption.applyStyle(style)
+            caption.applyStyle()
             caption.show(text: "First caption.", isFinal: true, sentenceID: 1)
             caption.showTranslation("Erster Untertitel.", forSentenceID: 1)
             caption.show(text: "A later caption appears below it.", isFinal: true, sentenceID: 2)
             caption.contentView?.layoutSubtreeIfNeeded()
-            record("caption bubble \(preset.rawValue)", caption.isVisible && caption.frame.width > 0,
+            record("caption bubble \(name)", caption.isVisible && caption.frame.width > 0,
                    detail: "original, translation and following caption presented")
             caption.clearHistory(keepVisible: true)
             caption.show(text: "Captions continue after Clear.", isFinal: true, sentenceID: 3)
-            record("caption clear \(preset.rawValue)", caption.isVisible,
+            record("caption clear \(name)", caption.isVisible,
                    detail: "clear followed by new content kept the bubble visible")
         }
         caption.clear()

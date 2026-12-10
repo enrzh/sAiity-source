@@ -134,6 +134,11 @@ final class CaptionPipeline {
             // The Settings window gates model deletion on this, and the
             // Captions pane labels its Start/Stop button from it.
             CaptionSession.shared.pipelineStateChanged(self)
+            overlay.sessionState = switch state {
+            case .idle, .stopping: .off
+            case .starting: .starting
+            case .running: .live
+            }
             if state.isActive != oldValue.isActive { onIndicatorChanged() }
         }
     }
@@ -218,7 +223,7 @@ final class CaptionPipeline {
         // lands and clears.
         overlay.reservesTranslationRow =
             target != nil && preferences.captionStyle.showTranslation
-        if target == nil { overlay.applyStyle(preferences.captionStyle) }
+        if target == nil { overlay.applyStyle() }
     }
 
     /// The single place recording is turned on or off, wherever the request

@@ -57,7 +57,7 @@ import Testing
             let defaults = preferences.defaults
             #expect(preferences.captionStyle == CaptionStyle())
             var style = CaptionStyle()
-            style.lineGap = 11
+            style.textSize = 41
             let posts = NSLock()
             var postCount = 0
             let changes = NotificationCenter.default.addObserver(
@@ -75,19 +75,28 @@ import Testing
         }
     }
 
-    @Test("the bubble frame is an NSStringFromRect string and the user width a double")
-    func captionFrameStorage() {
-        withIsolatedPreferences { preferences in
+    @Test("bubble placements are JSON per display configuration; the old frame is read once, then removed")
+    func captionPlacementStorage() throws {
+        try withIsolatedPreferences { preferences in
             let defaults = preferences.defaults
-            #expect(preferences.captionFrame == nil && preferences.captionUserWidth == nil)
-            FrameStore.save(NSRect(x: 10, y: 20, width: 300, height: 110), in: preferences)
-            #expect(defaults.string(forKey: "captionFrame") == NSStringFromRect(NSRect(x: 10, y: 20, width: 300, height: 110)))
-            FrameStore.saveUserWidth(420, in: preferences)
-            #expect(defaults.object(forKey: "captionUserWidth") as? Double == 420)
-            #expect(FrameStore.loadUserWidth(from: preferences) == 420)
-            FrameStore.reset(in: preferences)
-            #expect(defaults.object(forKey: "captionFrame") == nil)
-            #expect(defaults.object(forKey: "captionUserWidth") == nil)
+            #expect(preferences.captionPlacements.isEmpty)
+            // A bubble placed by an earlier version: its window frame and dragged width.
+            preferences.captionFrame = NSRect(x: 10, y: 20, width: 308, height: 118)
+            preferences.captionUserWidth = 420
+            let legacy = try #require(BubblePlacementStore.load(for: "A", from: preferences))
+            #expect(legacy.frame == NSRect(x: 14, y: 24, width: 300, height: 110), "the capsule inside the old window")
+            #expect(legacy.userWidth == 420 && legacy.userHeight == nil)
+
+            let placement = BubblePlacement(frame: NSRect(x: 1, y: 2, width: 500, height: 160), userHeight: 160)
+            BubblePlacementStore.save(placement, for: "A", in: preferences)
+            #expect(defaults.object(forKey: "captionFrame") == nil && defaults.object(forKey: "captionUserWidth") == nil)
+            #expect(defaults.data(forKey: "captionPlacements") != nil)
+            #expect(Preferences(defaults: defaults).captionPlacements["A"] == placement)
+            #expect(BubblePlacementStore.load(for: "B", from: preferences) == nil, "another display set has its own")
+            BubblePlacementStore.reset(for: "A", in: preferences)
+            #expect(defaults.object(forKey: "captionPlacements") == nil)
+            defaults.set(Data("not json".utf8), forKey: "captionPlacements")
+            #expect(Preferences(defaults: defaults).captionPlacements.isEmpty)
         }
     }
 

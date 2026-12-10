@@ -50,9 +50,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         statusMenu.install()
         overlay.onCopy = { [weak self] in self?.captions.copyCurrentLine() }
-        overlay.onSaveTranscript = { [weak self] in
-            Task { @MainActor in _ = await self?.captions.saveSubtitlesTranscript() }
-        }
+        overlay.onStop = { [weak self] in self?.captions.stop() }
+        overlay.onSettings = { SettingsWindowController.show(pane: .captions) }
         overlay.onClear = { [weak self] in self?.captions.clearCaption() }
         overlay.contextMenu = { [weak self] in self?.statusMenu.bubbleMenu() }
         statusMenu.rebuild()

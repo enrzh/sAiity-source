@@ -17,7 +17,7 @@ extension CaptionPipeline {
     /// is intentionally independent of the opt-in persistent recorder.
     func saveSubtitlesTranscript() async -> SessionRef? {
         guard !recorder.isSavingCopy else { return nil }
-        overlay.showTranscriptSaveStatus(String(localized: "Saving transcript…"))
+        overlay.showTranscriptSaveStatus(String(localized: "Saving transcript…"), inProgress: true)
         // The recorder freezes the tapped session and library before waiting
         // for translations.
         switch await recorder.saveCopy(translations: translation.sentenceTasks,
@@ -33,14 +33,14 @@ extension CaptionPipeline {
         case .saved(let session):
             SessionCatalog.invalidate()
             setStatus("Transcript saved to library")
-            overlay.showTranscriptSaveStatus(String(localized: "Saved to Transcripts")) {
+            overlay.showTranscriptSaveStatus(String(localized: "Saved to Transcripts"), tone: .success) {
                 SettingsWindowController.openTranscript(session)
             }
             return session
         case .failed(let error):
             NSLog("Syllivra transcript library save failed: \(error.localizedDescription)")
             setStatus("Could not save transcript")
-            overlay.showTranscriptSaveStatus(String(localized: "Could not save transcript"))
+            overlay.showTranscriptSaveStatus(String(localized: "Could not save transcript"), tone: .danger)
             return nil
         }
     }

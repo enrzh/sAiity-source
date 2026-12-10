@@ -208,14 +208,22 @@ import Testing
         #expect(history.entries[0].startsTurn)
     }
 
-    @Test("the plain bubble label leads a turn and marks overlap; other rows show only their text")
-    func bubbleText() {
-        let lead = CaptionHistoryEntry(sentenceID: 1, original: "Hi", speaker: Self.speaker(2), startsTurn: true)
-        let same = CaptionHistoryEntry(sentenceID: 2, original: "Again", speaker: Self.speaker(2))
-        let overlap = CaptionHistoryEntry(sentenceID: 3, original: "Both", overlapping: true)
-        #expect(OverlayWindow.bubbleText(lead).hasSuffix("Hi") && OverlayWindow.bubbleText(lead) != "Hi")
-        #expect(OverlayWindow.bubbleText(same) == "Again")
-        #expect(OverlayWindow.bubbleText(overlap) != "Both")
+    @Test("a bubble row leads a turn with its speaker, marks overlap, and keeps the text apart from the label")
+    func bubbleRowLead() {
+        func row(_ entry: CaptionHistoryEntry, labels: Bool = true) -> BubbleRowContent {
+            BubbleRowContent(entry: entry, labelsShown: labels, showTranslation: true, reserveTranslation: false,
+                             isVolatile: false, isLatest: true)
+        }
+        let lead = CaptionHistoryEntry(sentenceID: 1, original: "Hi", speaker: Self.speaker(2), startsTurn: true,
+                                       speakerSettled: true)
+        let same = CaptionHistoryEntry(sentenceID: 2, original: "Again", speaker: Self.speaker(2), speakerSettled: true)
+        let overlap = CaptionHistoryEntry(sentenceID: 3, original: "Both", overlapping: true, speakerSettled: true)
+        let unsettled = CaptionHistoryEntry(sentenceID: 4, original: "Wait")
+        #expect(row(lead).lead == .speaker(Self.speaker(2)) && row(lead).original == "Hi")
+        #expect(row(same).lead == nil)
+        #expect(row(overlap).lead == .overlap)
+        #expect(row(unsettled).lead == nil, "an unsettled row reads as continuing the turn")
+        #expect(row(lead, labels: false).lead == nil, "one voice needs no names")
     }
 
     // MARK: Transcript and exports

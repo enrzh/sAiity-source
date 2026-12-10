@@ -169,26 +169,12 @@ struct BubbleGeometryTests {
         for saved in [NSRect(x: -800, y: 10, width: 4000, height: 200),
                       NSRect(x: 1690, y: 10, width: 1520, height: 200),
                       NSRect(x: 41, y: 290, width: 1520, height: 149)] {
-            var f = FrameStoreClampShim.clamp(saved, into: Self.screen)
+            var f = BubbleGeometry.restore(saved, into: Self.screen)
             f.size.width = BubbleGeometry.autoWidth(visible: Self.screen.width,
                                                     fraction: 0.62, margin: 24)
             let final = BubbleGeometry.clamp(f, into: Self.screen, margin: 24, respectMargin: true)
             #expect(final.minX >= Self.screen.minX, "\(saved) left off screen")
             #expect(final.maxX <= Self.screen.maxX, "\(saved) right off screen")
         }
-    }
-}
-
-/// Mirrors FrameStore.clamp, which is nested inside OverlayWindow and not
-/// reachable from here. Kept identical on purpose: if the real one changes and
-/// this does not, the test above stops describing the shipped behaviour.
-enum FrameStoreClampShim {
-    static func clamp(_ saved: NSRect, into visible: NSRect) -> NSRect {
-        var f = saved
-        f.size.width = min(f.width, visible.width)
-        f.size.height = min(f.height, visible.height)
-        f.origin.x = min(max(f.minX, visible.minX), visible.maxX - f.width)
-        f.origin.y = min(max(f.minY, visible.minY), visible.maxY - f.height)
-        return f
     }
 }

@@ -46,8 +46,10 @@ final class Preferences: @unchecked Sendable {
         /// had no speaker labels.
         static let speakerSeparation = "speakerSeparation"
         static let captionStyle = "captionStyle"
+        /// Read until the first save of `captionPlacements`, then removed.
         static let captionFrame = "captionFrame"
         static let captionUserWidth = "captionUserWidth"
+        static let captionPlacements = "captionPlacements"
 
         // Translation
         static let translateTo = "translateTo"
@@ -137,7 +139,26 @@ final class Preferences: @unchecked Sendable {
     @ObservationIgnored private let styleLock = NSLock()
     @ObservationIgnored private var cachedStyle: CaptionStyle?
 
-    /// Where the caption bubble was last left, as `NSStringFromRect`.
+    /// The caption bubble's place and user-chosen size per display
+    /// configuration (`BubblePlacementStore`). JSON; anything that does not
+    /// decode reads as no placements.
+    var captionPlacements: [String: BubblePlacement] {
+        get {
+            read(\.captionPlacements) {
+                $0.data(forKey: Key.captionPlacements)
+                    .flatMap { try? JSONDecoder().decode([String: BubblePlacement].self, from: $0) } ?? [:]
+            }
+        }
+        set {
+            write(\.captionPlacements) {
+                if newValue.isEmpty { $0.removeObject(forKey: Key.captionPlacements) }
+                else if let data = try? JSONEncoder().encode(newValue) { $0.set(data, forKey: Key.captionPlacements) }
+            }
+        }
+    }
+
+    /// Where the caption bubble's window was left, as `NSStringFromRect`, by
+    /// versions before `captionPlacements`.
     var captionFrame: NSRect? {
         get { read(\.captionFrame) { $0.string(forKey: Key.captionFrame).map(NSRectFromString) } }
         set {
@@ -148,7 +169,8 @@ final class Preferences: @unchecked Sendable {
         }
     }
 
-    /// A bubble width the user chose by dragging an edge; nil when none.
+    /// A bubble width the user chose by dragging an edge, by versions before
+    /// `captionPlacements`; nil when none.
     var captionUserWidth: Double? {
         get {
             read(\.captionUserWidth) {

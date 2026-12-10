@@ -134,29 +134,6 @@ struct RequiredModelRow: View {
 
 // MARK: - Bubble appearance
 
-/// The bubble's look as one menu. Every stored style resolves to one of the
-/// looks (`CaptionStyle.preset`), so the picker always names what is drawn.
-struct BubbleStylePicker: View {
-    @Binding var style: CaptionStyle
-
-    private var selection: Binding<BubbleStylePreset> {
-        Binding(
-            get: { style.preset },
-            set: { preset in style = preset.applying(to: style) })
-    }
-
-    var body: some View {
-        Picker(selection: selection) {
-            ForEach(BubbleStylePreset.allCases, id: \.self) { preset in
-                Text(verbatim: preset.title).tag(preset)
-            }
-        } label: {
-            Text("Style")
-            Text(verbatim: style.preset.summary)
-        }
-    }
-}
-
 /// Text size for both lines of a bubble, which always change together.
 struct BubbleTextSizeSlider: View {
     @Binding var style: CaptionStyle
@@ -165,7 +142,7 @@ struct BubbleTextSizeSlider: View {
 
     private var size: Binding<Double> {
         Binding(
-            get: { style.original.fontSize },
+            get: { style.textSize },
             set: { value in style = style.withTextSize(value) })
     }
 
@@ -177,11 +154,11 @@ struct BubbleTextSizeSlider: View {
                     .accessibilityHidden(true)
                 Slider(value: size, in: Self.range)
                     .frame(maxWidth: 200)
-                    .accessibilityValue(Text("\(Int(style.original.fontSize.rounded())) pt"))
+                    .accessibilityValue(Text("\(Int(style.textSize.rounded())) pt"))
                 Image(systemName: "textformat.size.larger")
                     .foregroundStyle(.secondary)
                     .accessibilityHidden(true)
-                Text("\(Int(style.original.fontSize.rounded())) pt")
+                Text("\(Int(style.textSize.rounded())) pt")
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
                     .frame(width: 44, alignment: .trailing)

@@ -13,7 +13,7 @@ extension ASRBackendPool {
 }
 
 extension BubbleSurfaceView {
-    var usesLiquidGlassForTests: Bool { !liquid.isHidden }
+    var blurShownForTests: Bool { !blur.isHidden && blur.alphaValue > 0 }
     var contentAttachedForTests: Bool {
         guard content.frame.width > 0, content.frame.height > 0 else { return false }
         var view: NSView? = content
@@ -98,8 +98,7 @@ extension TranscriptRecorder {
 }
 
 extension OverlayWindow {
-    var renderedBubbleStyleForTests: Int { surface.renderedStyle }
-    var usesLiquidGlassForTests: Bool { surface.usesLiquidGlassForTests }
+    var blurShownForTests: Bool { surface.blurShownForTests }
     var renderedStyleForTests: CaptionStyle { effectiveStyle }
     var renderPassesForTests: Int { renderPassCount }
     var historyLayoutPassesForTests: Int { historyLayoutPassCount }
@@ -108,6 +107,9 @@ extension OverlayWindow {
     var historyScrollOffsetForTests: CGFloat { scrollView.contentView.bounds.minY }
     var historyEntriesForTests: [CaptionHistoryEntry] { history.entries }
     var historyScrollMaximumForTests: CGFloat { max(0, historyStack.bounds.height - scrollView.contentView.bounds.height) }
+    var rowViewsForTests: [BubbleRowView] {
+        history.entries.compactMap { rowViews[$0.sentenceID] }
+    }
     func scrollHistoryForTests(to offset: CGFloat) {
         scrollView.contentView.scroll(to: NSPoint(x: 0, y: offset))
         historyScrollChanged()

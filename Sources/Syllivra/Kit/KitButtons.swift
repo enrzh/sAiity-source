@@ -92,7 +92,8 @@ struct KitIconButton: View {
             .kitElevation(skin.elevation, radius: KitRadius.md)
             .opacity(enabled ? 1 : skin.disabledOpacity)
             .kitFocusRing(state.focused, radius: KitRadius.md)
-            .controlSurface(ControlBehavior(label: label, enabled: enabled, press: action), state: $live)
+            .controlSurface(ControlBehavior(label: label, tooltip: label, enabled: enabled, press: action),
+                            state: $live)
     }
 }
 

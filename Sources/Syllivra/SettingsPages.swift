@@ -12,47 +12,13 @@ struct BubbleSurfaceControls: View {
 
     var body: some View {
         Group {
-            LabeledToggle("Transparent background",
-                          "Use a translucent background. Turn off for a solid background. macOS accessibility settings take precedence.",
-                          isOn: styleBinding(\.backgroundIsTransparent))
             if includePositioning {
-                Picker("Sizing", selection: styleBinding(\.autoResize)) {
-                    Text("Auto adjust").tag(true)
-                    Text("Drag to resize").tag(false)
-                }
-                .pickerStyle(.segmented)
-                if style.autoResize {
-                    Text("The bubble adapts to the display automatically.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                } else {
-                    Text("Drag any bubble edge to choose its width.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
                 surfaceSlider("Gap to screen edge", styleBinding(\.screenMargin), 0...160, "%.0f")
                 surfaceSlider("Maximum height", styleBinding(\.maxHeight), 120...720, "%.0f")
             } else {
                 surfaceSlider("Maximum result height", styleBinding(\.maxHeight), 120...420, "%.0f")
             }
-            Label {
-                Text(verbatim: layoutSummary)
-            } icon: {
-                Image(systemName: "ruler")
-            }
-                .font(.caption)
-                .foregroundStyle(.secondary)
         }
-    }
-
-    private var layoutSummary: String {
-        if includePositioning {
-            let sizing = String(localized: style.autoResize ? "Auto width" : "Drag to resize")
-            let format = String(localized: "%@ · max height %d pt · %d pt edge")
-            return String(format: format, sizing, Int(style.maxHeight), Int(style.screenMargin))
-        }
-        let format = String(localized: "Preset width · max result height %d pt")
-        return String(format: format, Int(style.maxHeight))
     }
 
     private func styleBinding<Value>(_ keyPath: WritableKeyPath<CaptionStyle, Value>) -> Binding<Value> {

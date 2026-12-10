@@ -243,7 +243,7 @@ enum Snapshot {
 
     /// Draws a blurred, tinted copy of the backdrop under `frame`, standing in
     /// for the window-server material that offscreen rendering cannot capture.
-    /// `alpha` is the app's own material alpha (`BubbleBackdrop.materialAlpha`):
+    /// `alpha` is the app's own material alpha (`BubbleBackdrop.blurAlpha`):
     /// the stand-in fades exactly as much as the real material is told to,
     /// and at 0 nothing is drawn, so a render cannot show a container the app
     /// did not draw.
