@@ -173,9 +173,14 @@ struct BubbleBackgroundRow: View {
                        ? String(localized: "Reduce Transparency or Increase Contrast keeps it solid")
                        : String(localized: "Lower it to let the text float over the picture")) {
             KitSlider(value: opacity, in: 0...1, label: String(localized: "Background"),
-                      display: "\(percent) %", step: 0.05)
+                      display: String(localized: "\(percent)%"),
+                      spoken: String(localized: "\(percent) percent"), step: 0.05)
         }
         .disabled(systemKeepsBackground)
+        // The longer reason, on hover.
+        .help(systemKeepsBackground
+              ? String(localized: "Reduce Transparency or Increase Contrast is on in System Settings, so the bubble keeps its background.")
+              : String(localized: "Lower it to let the text float over the picture. The bubble can still be moved and resized."))
     }
 }
 
