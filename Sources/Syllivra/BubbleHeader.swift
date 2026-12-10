@@ -70,6 +70,15 @@ final class BubbleHeaderModel {
 struct BubbleHeader: View {
     let model: BubbleHeaderModel
 
+    /// SF Symbols names, not interface text.
+    private enum Symbol {
+        static let jump = "arrow.down.to.line"
+        static let stop = "stop.fill"
+        static let copy = "doc.on.doc"
+        static let settings = "gearshape"
+        static let hide = "xmark"
+    }
+
     var body: some View {
         let theme = model.theme
         HStack(spacing: 0) {
@@ -83,19 +92,19 @@ struct BubbleHeader: View {
             Spacer(minLength: KitSpace.s)
             HStack(spacing: Tokens.Bubble.buttonGap) {
                 if model.showsJump {
-                    KitIconButton("arrow.down.to.line", label: String(localized: "Jump to latest"),
+                    KitIconButton(Symbol.jump, label: String(localized: "Jump to latest"),
                                   kind: .ghostMuted) { model.onJump?() }
                 }
                 if model.revealed {
                     if model.session != .off {
-                        KitIconButton("stop.fill", label: String(localized: "Stop captions"),
+                        KitIconButton(Symbol.stop, label: String(localized: "Stop captions"),
                                       kind: .ghostMuted) { model.onStop?() }
                     }
-                    KitIconButton("doc.on.doc", label: String(localized: "Copy this caption"),
+                    KitIconButton(Symbol.copy, label: String(localized: "Copy this caption"),
                                   kind: .ghostMuted) { model.onCopy?() }
-                    KitIconButton("gearshape", label: String(localized: "Caption settings"),
+                    KitIconButton(Symbol.settings, label: String(localized: "Caption settings"),
                                   kind: .ghostMuted) { model.onSettings?() }
-                    KitIconButton("xmark", label: String(localized: "Hide captions"),
+                    KitIconButton(Symbol.hide, label: String(localized: "Hide captions"),
                                   kind: .ghostMuted) { model.onHide?() }
                 }
             }

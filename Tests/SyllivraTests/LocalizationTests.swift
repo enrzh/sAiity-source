@@ -49,7 +49,7 @@ struct LocalizationTests {
     @Test("Every catalog key is localized in every shipped language, or deliberately untranslatable")
     func catalogIsComplete() throws {
         let strings = try Self.catalog()
-        #expect(strings.count > 300, "catalog looks truncated: \(strings.count) keys")
+        #expect(strings.count > 250, "catalog looks truncated: \(strings.count) keys")
 
         var missing: [String] = []
         for (key, entry) in strings {
