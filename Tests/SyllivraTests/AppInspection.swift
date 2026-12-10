@@ -175,14 +175,6 @@ extension TranslationCoordinator {
     }
 }
 
-extension RetranslationEngine {
-    /// A stand-in translator that counts as installed: the gate, cancellation
-    /// and atomic write run on the production path without weights on disk.
-    static func fixed(_ translator: any Translating) -> RetranslationEngine {
-        RetranslationEngine(isInstalled: { true }, make: { translator })
-    }
-}
-
 extension TranscriptStore {
     /// The directory of the session being written, straight from the store. A
     /// test must not reach this by listing `sessionsDir` and taking `[0]` — that

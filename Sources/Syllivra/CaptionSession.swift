@@ -68,23 +68,6 @@ final class CaptionSession {
         if !state.occupiesResources { translationBacklogged = false }
     }
 
-    /// True while a saved transcript is being re-translated.
-    ///
-    /// The rule "only one translator at a time" was written one-directionally
-    /// — re-translation refused to start during a session, but a session was
-    /// free to start during a re-translation, which is the same two models in
-    /// memory at once by the other route. This is the other half.
-    private var retranslationRuns = 0
-    var isRetranslating: Bool { retranslationRuns > 0 }
-    func beginRetranslation() { retranslationRuns += 1 }
-    func endRetranslation() { retranslationRuns = max(0, retranslationRuns - 1) }
-
-    var isProcessingTranscript: Bool { isRetranslating }
-
-    var transcriptWorkMessage: String.LocalizationValue {
-        "Translating a saved transcript — wait for that to finish, or cancel it"
-    }
-
     /// Drop every loaded model so its files can actually be removed. No-op when
     /// nothing is loaded.
     func releaseEverything() async {
@@ -102,11 +85,6 @@ final class CaptionSession {
         guard let pipeline else { return true }
         return await pipeline.prepareForModelCleanup()
     }
-
-    /// The one gate every native translation call passes through, including
-    /// re-translating a saved transcript, which runs with no caption session.
-    /// MADLAD's Metal runtime is not safe to overlap.
-    var translationInferenceGate: TranslationInferenceGate? { pipeline?.translation.inferenceGate }
 
     /// Start or stop captioning. The Captions pane's primary action reaches
     /// the same `toggle()` the hot key and the menu bar item use, rather than

@@ -3,16 +3,12 @@ import Testing
 
 @testable import Syllivra
 
-/// Re-translating a saved transcript decodes every line, changes two fields,
-/// and writes the whole thing back. Everything the app never looks at on that
-/// path — the per-word timings the SRT splitter needs, the turn break, the
-/// clock — rides along through a decode → re-encode it did not ask for. If any
-/// of it failed to survive, the damage would be silent: the file still parses,
-/// the captions still read fine, and only an SRT export weeks later would be
-/// visibly worse.
-///
-/// The live check of re-translation ran against a transcript with no `words`,
-/// so that field in particular was never exercised. This covers it.
+/// Saving a session from the bubble encodes lines that were decoded or built
+/// in memory. Everything on a line — the per-word timings the SRT splitter
+/// needs, the turn break, the clock — has to survive a decode → re-encode. If
+/// any of it failed to survive, the damage would be silent: the file still
+/// parses, the captions still read fine, and only an SRT export weeks later
+/// would be visibly worse.
 struct SegmentRoundTripTests {
 
     @Test("A fully populated segment survives decode → re-encode unchanged")
@@ -29,7 +25,7 @@ struct SegmentRoundTripTests {
                     TimedWord(start: 12.6, end: 13.1, text: " Morgen,")],
             turn: true)
 
-        // Exactly what Retranslator.write does: encode the decoded value.
+        // Encode the decoded value, as a save of loaded lines does.
         let line = try JSONEncoder().encode(original)
         let back = try JSONDecoder().decode(Segment.self, from: line)
 

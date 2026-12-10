@@ -311,10 +311,10 @@ struct TranscriptsView: View {
     @State private var searchHits: [SearchHit] = []
     @State private var isSearching = false
     @State private var retentionDays = TranscriptRetention.days
-    @State private var retranslator = Retranslator()
-    @State private var retranslateProgress: Retranslator.Progress?
-    @State private var retranslateNote: String?
-    @State private var retranslating: SessionRef?
+    /// Export All's progress while it writes every session.
+    @State private var exportProgress: (done: Int, total: Int)?
+    /// The outcome of the last library action, shown under the list.
+    @State private var libraryNote: String?
     @State private var libraryRevision = 0
     @State private var renamingSession: SessionRef?
     @State private var nameDraft = ""
@@ -333,7 +333,6 @@ struct TranscriptsView: View {
                         Text(TranscriptRetention.label(d)).tag(d)
                     }
                 }
-                .disabled(CaptionSession.shared.isProcessingTranscript)
                 .onChange(of: retentionDays) { old, new in
                     // Ask first: choosing a shorter period deletes everything
                     // already older than it, immediately and irreversibly.
@@ -355,7 +354,7 @@ struct TranscriptsView: View {
                     TranscriptRetention.days = new
                     Task {
                         let result = await TranscriptRetention.sweep()
-                        retranslateNote = result.failed == 0
+                        libraryNote = result.failed == 0
                             ? "✓ " + String(localized: "Deleted \(result.deleted) transcripts.")
                             : String(localized: "Deleted \(result.deleted) transcripts; \(result.failed) could not be removed.")
                         await state.refreshLibraryAsync(force: true)
@@ -403,18 +402,16 @@ struct TranscriptsView: View {
                         .buttonStyle(.plain)
                         .help("Open this transcript")
                     }
-                    // Keep a running session and its Cancel reachable during search.
-                    if let s = retranslating { sessionRow(s) }
                 } else if !state.sessions.isEmpty {
                     ForEach(state.sessions, id: \.id) { s in
                         sessionRow(s)
                     }
                 }
-                if let p = retranslateProgress, retranslating == nil {
-                    TranscriptProgressRow(label: "\(p.note) \(p.done)/\(p.total)",
+                if let p = exportProgress {
+                    TranscriptProgressRow(label: "Exporting… \(p.done)/\(p.total)",
                                           done: p.done, total: p.total)
                 }
-                if let note = retranslateNote {
+                if let note = libraryNote {
                     Text(verbatim: note)
                         .foregroundStyle(note.hasPrefix("✓")
                                          ? AnyShapeStyle(.secondary)
@@ -434,7 +431,7 @@ struct TranscriptsView: View {
                             Button("WebVTT") { exportLibrary("vtt") }
                         }
                         .fixedSize()
-                        .disabled(retranslateProgress != nil || retranslating != nil)
+                        .disabled(exportProgress != nil)
                     }
                     LabeledContent("Delete") {
                         Button("Delete All…", role: .destructive) {
@@ -446,14 +443,14 @@ struct TranscriptsView: View {
                             a.alertStyle = .warning
                             if a.runModal() == .alertFirstButtonReturn {
                                 let result = TranscriptStore.deleteAll()
-                                retranslateNote = result.failed == 0
+                                libraryNote = result.failed == 0
                                     ? "✓ " + String(localized: "Deleted \(result.deleted) transcripts.")
                                     : String(localized: "Deleted \(result.deleted) transcripts; \(result.failed) could not be removed.")
                                 SessionCatalog.invalidate()
                                 Task { await state.refreshLibraryAsync(force: true) }
                             }
                         }
-                        .disabled(CaptionSession.shared.isProcessingTranscript || retranslating != nil)
+                        .disabled(exportProgress != nil)
                     }
                 }
             }
@@ -479,7 +476,7 @@ struct TranscriptsView: View {
                     }
                     Button("Save Name") { rename(session) }
                         .buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
-                        .disabled(renameBusy || nameDraft.trimmingCharacters(in: .whitespacesAndNewlines).count > 80 || CaptionSession.shared.isProcessingTranscript)
+                        .disabled(renameBusy || nameDraft.trimmingCharacters(in: .whitespacesAndNewlines).count > 80)
                 }.padding(16)
             }
         }
@@ -520,22 +517,15 @@ struct TranscriptsView: View {
                         Button("WebVTT") { export(s, "vtt") }
                         Button("Markdown") { export(s, "md") }
                     }
-                    Menu("Translate") {
-                        ForEach(state.recentTargetsForMenu, id: \.self) { code in
-                            Button(AppLanguage(code: code).displayName) { startRetranslate(s, to: code) }
-                        }
-                    }
-                    .disabled(retranslateProgress != nil || retranslating != nil || CaptionSession.shared.isProcessingTranscript)
                     Button("Rename…") {
                         nameDraft = s.meta.title ?? ""
                         renameFailure = nil
                         renamingSession = s
                     }
-                    .disabled(CaptionSession.shared.isRunning || CaptionSession.shared.isProcessingTranscript)
+                    .disabled(CaptionSession.shared.isRunning)
                     Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([s.url]) }
                     Divider()
                     Button("Delete…", role: .destructive) {
-                        guard retranslating?.id != s.id else { return }
                         let a = NSAlert()
                         a.messageText = String(localized: "Delete this transcript?")
                         a.informativeText = String(localized: "It is removed from this Mac. This cannot be undone.")
@@ -544,14 +534,13 @@ struct TranscriptsView: View {
                         a.addButton(withTitle: String(localized: "Cancel"))
                         guard a.runModal() == .alertFirstButtonReturn else { return }
                         guard TranscriptStore.delete(s) else {
-                            retranslateNote = String(localized: "Could not delete this transcript.")
+                            libraryNote = String(localized: "Could not delete this transcript.")
                             Task { await state.refreshLibraryAsync(force: true) }
                             return
                         }
                         SessionCatalog.invalidate()
                         Task { await state.refreshLibraryAsync(force: true) }
                     }
-                    .disabled(retranslating?.id == s.id)
                 } label: {
                     Label("Session actions", systemImage: "ellipsis")
                         .labelStyle(.iconOnly)
@@ -561,12 +550,6 @@ struct TranscriptsView: View {
                 .menuIndicator(.hidden)
                 .fixedSize()
                 .help("Session actions")
-            }
-            if let p = retranslateProgress, retranslating?.id == s.id {
-                TranscriptProgressRow(
-                    label: "Translating \(s.meta.startedAt.formatted(date: .abbreviated, time: .shortened))… \(p.done)/\(p.total)",
-                    done: p.done, total: p.total,
-                    cancel: { Task { await retranslator.cancelAndWait() } })
             }
         }
     }
@@ -620,28 +603,8 @@ struct TranscriptsView: View {
         }
     }
 
-    private func startRetranslate(_ s: SessionRef, to code: String) {
-        guard retranslating == nil, retranslateProgress == nil else { return }
-        retranslateNote = nil
-        retranslating = s
-        Task {
-            await retranslator.run(session: s, target: code) { p in
-                retranslateProgress = p
-            } onFinish: { err in
-                retranslateProgress = nil
-                retranslating = nil
-                if let err {
-                    retranslateNote = s.meta.startedAt.formatted(date: .abbreviated, time: .shortened) + ": " + err
-                } else {
-                    retranslateNote = "✓ " + s.meta.startedAt.formatted(date: .abbreviated, time: .shortened) + ": " + String(localized: "Translated into \(AppLanguage(code: code).displayName).")
-                    Task { await state.refreshLibraryAsync(force: true) }
-                }
-            }
-        }
-    }
-
     private func rename(_ session: SessionRef) {
-        guard !renameBusy, !CaptionSession.shared.isRunning, !CaptionSession.shared.isProcessingTranscript else { return }
+        guard !renameBusy, !CaptionSession.shared.isRunning else { return }
         let title = nameDraft
         renameBusy = true
         Task {
@@ -668,14 +631,13 @@ struct TranscriptsView: View {
         // session, and a library of a few hundred long meetings would freeze
         // the window for the duration with no way to tell it was working.
         let sessions = state.sessions
-        retranslateProgress = Retranslator.Progress(
-            done: 0, total: sessions.count, note: String(localized: "Exporting…"))
+        exportProgress = (0, sessions.count)
         Task {
             let r = await Task.detached(priority: .userInitiated) {
                 Export.writeLibrary(sessions, format: format, to: dir)
             }.value
-            retranslateProgress = nil
-            retranslateNote = r.failed == 0
+            exportProgress = nil
+            libraryNote = r.failed == 0
                 ? "✓ " + String(localized: "Exported \(r.written) transcripts.")
                 : String(localized: "Exported \(r.written); \(r.failed) could not be written.")
             NSWorkspace.shared.activateFileViewerSelecting([dir])
@@ -700,19 +662,12 @@ private struct TranscriptProgressRow: View {
     let label: LocalizedStringKey
     let done: Int
     let total: Int
-    var cancel: (() -> Void)?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             ProgressView(value: Double(done), total: Double(max(total, 1)))
                 .accessibilityLabel(Text(label))
-            HStack {
-                Text(label).font(.caption).foregroundStyle(.secondary)
-                Spacer()
-                if let cancel {
-                    Button("Cancel", action: cancel).buttonStyle(.bordered)
-                }
-            }
+            Text(label).font(.caption).foregroundStyle(.secondary)
         }
     }
 }

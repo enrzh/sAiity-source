@@ -350,10 +350,6 @@ final class AppState {
             modelError = String(localized: "Captions are running. Stop them first.")
             return false
         }
-        guard !session.isProcessingTranscript else {
-            modelError = String(localized: session.transcriptWorkMessage)
-            return false
-        }
         guard activeDownload == nil else {
             modelError = String(localized: "A download is still in progress.")
             return false

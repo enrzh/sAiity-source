@@ -672,56 +672,6 @@ actor TranscriptStore {
         TranscriptStore.postLibraryChanged()
     }
 
-    /// Compare and replace without suspending, in the same actor turn as app
-    /// appends/patches. A stale run never replaces the newer spoken record.
-    func publishRetranslation(_ segments: [Segment], to session: SessionRef,
-                              source: Data, target: String) throws {
-        guard Self.isLibrarySession(session) else {
-            throw NSError(domain: "Syllivra.TranscriptStore", code: 1,
-                          userInfo: [NSLocalizedDescriptionKey: String(localized: "That transcript is no longer in the saved library.")])
-        }
-        let destination = session.url.appendingPathComponent("segments.jsonl")
-        let metadata = session.url.appendingPathComponent("meta.json")
-        let directory = session.url.standardizedFileURL.resolvingSymlinksInPath()
-        guard [destination, metadata].allSatisfy({
-            $0.standardizedFileURL.resolvingSymlinksInPath().deletingLastPathComponent() == directory
-                && (try? $0.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey]))
-                    .map { $0.isRegularFile == true && $0.isSymbolicLink != true } == true
-        }) else {
-            throw CocoaError(.fileReadNoSuchFile)
-        }
-        guard try Data(contentsOf: destination) == source,
-              dir?.standardizedFileURL.resolvingSymlinksInPath() != directory else {
-            throw NSError(domain: "Syllivra.TranscriptStore", code: 2,
-                          userInfo: [NSLocalizedDescriptionKey: String(localized: "The transcript changed during translation. The current transcript was kept.")])
-        }
-        var blob = Data()
-        for segment in segments {
-            blob.append(try encoder.encode(segment))
-            blob.append(0x0A)
-        }
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        var currentMeta = try decoder.decode(SessionMeta.self, from: Data(contentsOf: metadata))
-        currentMeta.translateTo = target
-        let metadataEncoder = JSONEncoder()
-        metadataEncoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        metadataEncoder.dateEncodingStrategy = .iso8601
-        let metadataBytes = try metadataEncoder.encode(currentMeta)
-        let staging = session.url.appendingPathComponent("segments-\(UUID().uuidString).new")
-        defer { try? FileManager.default.removeItem(at: staging) }
-        try blob.write(to: staging, options: .atomic)
-        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: staging.path)
-        try Task.checkCancellation()
-        _ = try FileManager.default.replaceItemAt(destination, withItemAt: staging)
-        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: destination.path)
-        // Metadata remains best-effort after the spoken file commits. Preserve
-        // its latest counters/dates rather than rewriting a stale SessionRef.
-        try? metadataBytes.write(to: metadata, options: .atomic)
-        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: metadata.path)
-        Self.listCache.remove(session.id)
-        SegmentCache.shared.invalidate(path: destination.path)
-    }
 }
 
 /// Broadcasts "the set of stored sessions changed".

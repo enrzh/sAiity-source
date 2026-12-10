@@ -120,11 +120,6 @@ final class CaptionPipeline {
     @discardableResult
     func prepareForModelCleanup() async -> Bool {
         guard state == .idle,
-              // A re-translation is a live session of its own, holding a
-              // translator this is about to stop and files it is about to
-              // unlink. It reports through the same global flag captions do, so
-              // the check belongs here as much as in the window.
-              !CaptionSession.shared.isProcessingTranscript,
               translation.isQuiescent else { return false }
         await releaseModels()
         return true
@@ -334,17 +329,6 @@ final class CaptionPipeline {
             // teardown the menu said Idle and offered Start, and every press did
             // nothing at all.
             if state == .stopping { setStatus("Still stopping — try again in a moment") }
-            return
-        }
-        // The other half of "one translator at a time". Re-translation refuses
-        // to start during a session; without this, a session was free to start
-        // during a re-translation — the same two multi-gigabyte models in
-        // memory at once, by the other route, on a machine this app has
-        // already been taught not to push into swap.
-        guard !CaptionSession.shared.isProcessingTranscript else {
-            setStatus(CaptionSession.shared.transcriptWorkMessage)
-            overlay.show(text: String(localized: CaptionSession.shared.transcriptWorkMessage),
-                         isFinal: true)
             return
         }
         // There is one speech engine. Missing bytes before setup is done mean

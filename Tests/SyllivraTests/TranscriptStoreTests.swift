@@ -441,29 +441,6 @@ struct TranscriptStoreTests {
         }
     }
 
-    @Test("DUP7 rename and retranslation preserve each other's latest metadata")
-    func dup7RenameAndRetranslationShareActorOrdering() async throws {
-        try await TranscriptTestLibrary.withTemporaryDirectory { root in
-            let store = TranscriptStore()
-            let segment = Segment(i: 0, t0: 0, t1: 1, text: "hello", loc: "en", tr: nil, trLoc: nil, words: nil)
-            let session = try TranscriptStore.saveSession([segment], locale: "en", translateTo: nil)
-            let source = try Data(contentsOf: session.url.appendingPathComponent("segments.jsonl"))
-            var translated = segment
-            translated.tr = "hallo"
-            translated.trLoc = "de"
-            let rename = Task { try await store.renameSession(session, title: "Meeting") }
-            let translation = Task { try await store.publishRetranslation([translated], to: session, source: source, target: "de") }
-            let renameResult = await rename.result
-            let translationResult = await translation.result
-            try renameResult.get()
-            try translationResult.get()
-            let current = try #require(TranscriptStore.list(in: root).first)
-            #expect(current.meta.title == "Meeting" && current.meta.translateTo == "de")
-            #expect(current.meta.lineCount == 1)
-            #expect(TranscriptStore.segments(of: current).first?.tr == "hallo")
-        }
-    }
-
     @Test("DUP7 rename publication failure preserves metadata and all artifacts")
     func dup7RenameWriteFailureLeavesNoStagingFiles() async throws {
         try await TranscriptTestLibrary.withTemporaryDirectory { _ in
@@ -857,44 +834,7 @@ struct TranscriptStoreTests {
         }
     }
 
-    @Test("publication preserves latest metadata, summaries, exports and private permissions")
-    func publicationPreservesSessionFiles() async throws {
-        try await withTemporaryLibrary { _ in
-            let originalSegment = Segment(i: 0, t0: 0, t1: 1, text: "hello", loc: "en", tr: nil, trLoc: nil, words: nil,
-                                          turn: true)
-            let session = try TranscriptStore.saveSession([originalSegment], locale: "en", translateTo: nil)
-            let file = session.url.appendingPathComponent("segments.jsonl")
-            let source = try Data(contentsOf: file)
-            let summary = session.url.appendingPathComponent("summary.json")
-            let export = session.url.appendingPathComponent("transcript.md")
-            let kept = Data("unchanged artifact".utf8)
-            try kept.write(to: summary)
-            try kept.write(to: export)
-            var latest = session.meta
-            latest.lineCount = 42
-            latest.endedAt = Date(timeIntervalSince1970: 1_700_000_000)
-            let encoder = JSONEncoder()
-            encoder.dateEncodingStrategy = .iso8601
-            try encoder.encode(latest).write(to: session.url.appendingPathComponent("meta.json"), options: .atomic)
-            var translated = originalSegment
-            translated.tr = "hallo"
-            translated.trLoc = "de"
-            try await TranscriptStore.shared.publishRetranslation([translated], to: session, source: source, target: "de")
-            let stored = try #require(TranscriptStore.segments(of: session).first)
-            #expect(stored.text == "hello" && stored.tr == "hallo" && stored.trLoc == "de")
-            #expect(stored.turn == true)
-            let metadata = try #require(TranscriptStore.list().first).meta
-            #expect(metadata.lineCount == 42 && metadata.endedAt == latest.endedAt && metadata.translateTo == "de")
-            #expect(try Data(contentsOf: summary) == kept)
-            #expect(try Data(contentsOf: export) == kept)
-            for url in [file, session.url.appendingPathComponent("meta.json")] {
-                let permissions = try FileManager.default.attributesOfItem(atPath: url.path)[.posixPermissions] as? NSNumber
-                #expect(permissions?.intValue == 0o600)
-            }
-        }
-    }
-
-    @Test("publication and deletion reject missing, nested and symlinked library targets")
+    @Test("rename and deletion reject missing, nested and symlinked library targets")
     func mutationIsConfinedToLibrary() async throws {
         try await withTemporaryLibrary { root in
             let segments = [Segment(i: 0, t0: 0, t1: 1, text: "private", loc: "en", tr: nil, trLoc: nil, words: nil)]
@@ -910,7 +850,7 @@ struct TranscriptStoreTests {
             for url in [nested, link, missing] {
                 let invalid = SessionRef(id: url.lastPathComponent, url: url, meta: saved.meta)
                 await #expect(throws: (any Error).self) {
-                    try await TranscriptStore.shared.publishRetranslation(segments, to: invalid, source: source, target: "de")
+                    try await TranscriptStore.shared.renameSession(invalid, title: "x")
                 }
                 #expect(!TranscriptStore.delete(invalid))
             }
@@ -921,7 +861,7 @@ struct TranscriptStoreTests {
             try FileManager.default.removeItem(at: spoken)
             try FileManager.default.createSymbolicLink(at: spoken, withDestinationURL: nested.appendingPathComponent("segments.jsonl"))
             await #expect(throws: (any Error).self) {
-                try await TranscriptStore.shared.publishRetranslation(segments, to: saved, source: source, target: "de")
+                try await TranscriptStore.shared.renameSession(saved, title: "x")
             }
             #expect(try Data(contentsOf: nested.appendingPathComponent("segments.jsonl")) == source)
         }
@@ -965,7 +905,7 @@ extension SavedTranscriptOperationTests {
             // Never against a real library.
             try #require(TranscriptStore.sessionsDir == root)
             try #require(root.path.hasPrefix(FileManager.default.temporaryDirectory.path))
-            try #require(!CaptionSession.shared.isRunning && !CaptionSession.shared.isProcessingTranscript)
+            try #require(!CaptionSession.shared.isRunning)
             let fm = FileManager.default
             let now = Date()
             func session(daysOld: Double, _ text: String) throws -> SessionRef {

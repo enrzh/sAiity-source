@@ -151,16 +151,15 @@ enum TranscriptRetention {
     /// Apply the policy. Called at launch, on change, and every six hours.
     ///
     /// List away from the main actor using the captured library root. Final
-    /// admission and removal share a main-actor turn: a retranslation or
-    /// caption start cannot slip into a suspended check/deletion gap.
+    /// admission and removal share a main-actor turn: a caption start cannot
+    /// slip into a suspended check/deletion gap.
     /// `afterListing` runs between the off-main listing and the final
     /// admission checks, the window in which a session may start.
     @MainActor
     @discardableResult
     static func sweep(afterListing: (@MainActor () async -> Void)? = nil) async -> (deleted: Int, failed: Int) {
         let d = days
-        guard d > 0, !CaptionSession.shared.isProcessingTranscript,
-              !CaptionSession.shared.isRunning else { return (0, 0) }
+        guard d > 0, !CaptionSession.shared.isRunning else { return (0, 0) }
         let library = TranscriptStore.sessionsDir
         let doomed = await Task.detached {
             TranscriptStore.sessionsOlderThan(days: d, in: library)
@@ -171,7 +170,6 @@ enum TranscriptRetention {
             // No await after this final check. Notification observers may
             // reenter between removals, so admit each session individually.
             guard days == d, TranscriptStore.sessionsDir == library,
-                  !CaptionSession.shared.isProcessingTranscript,
                   !CaptionSession.shared.isRunning else { break }
             if TranscriptStore.delete(session) { deleted += 1 } else { failed += 1 }
         }

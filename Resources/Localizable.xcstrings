@@ -1,6 +1,15 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Exporting… %lld/%lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Wird exportiert … %lld/%lld" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Exportation… %lld/%lld" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Exportando… %lld/%lld" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "書き出し中… %lld/%lld" } }
+      }
+    },
     "Background": {
       "extractionState": "manual",
       "localizations": {
@@ -640,15 +649,6 @@
         "ja": { "stringUnit": { "state": "translated", "value": "この文字起こしは保存済みライブラリにありません。" } }
       }
     },
-    "The transcript changed during translation. The current transcript was kept.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Das Transkript wurde während der Übersetzung geändert. Das aktuelle Transkript wurde beibehalten." } },
-        "fr": { "stringUnit": { "state": "translated", "value": "La transcription a changé pendant la traduction. La transcription actuelle a été conservée." } },
-        "es": { "stringUnit": { "state": "translated", "value": "La transcripción cambió durante la traducción. Se conservó la transcripción actual." } },
-        "ja": { "stringUnit": { "state": "translated", "value": "翻訳中に文字起こしが変更されました。現在の文字起こしを保持しました。" } }
-      }
-    },
     "Session actions": {
       "extractionState": "manual",
       "localizations": {
@@ -665,15 +665,6 @@
         "fr": { "stringUnit": { "state": "translated", "value": "Afficher dans le Finder" } },
         "es": { "stringUnit": { "state": "translated", "value": "Mostrar en Finder" } },
         "ja": { "stringUnit": { "state": "translated", "value": "Finderに表示" } }
-      }
-    },
-    "Translating %@… %lld/%lld": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "%@ wird übersetzt… %lld/%lld" } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Traduction de %@… %lld/%lld" } },
-        "es": { "stringUnit": { "state": "translated", "value": "Traduciendo %@… %lld/%lld" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "%@を翻訳中… %lld/%lld" } }
       }
     },
     "Jump to latest": {
@@ -1410,35 +1401,6 @@
         }
       }
     },
-    "%@ is not downloaded yet. Fetch it under Settings → Models first.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ ist noch nicht geladen. Lade es zuerst unter Einstellungen → Modelle."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ aún no está descargado. Descárgalo primero en Ajustes → Modelos."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ n’est pas encore téléchargé. Récupère-le d’abord dans Réglages → Modèles."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ はまだダウンロードされていません。先に「設定 → モデル」で取得してください。"
-          }
-        }
-      }
-    },
     "%lld lines · %@": {
       "extractionState": "manual",
       "localizations": {
@@ -1895,35 +1857,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "キャンセル"
-          }
-        }
-      }
-    },
-    "Cancelled — the transcript was not changed.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Abgebrochen – das Transkript wurde nicht verändert."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cancelado: la transcripción no se modificó."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Annulé — la transcription n’a pas été modifiée."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "キャンセルしました。文字起こしは変更されていません。"
           }
         }
       }
@@ -3207,35 +3140,6 @@
         }
       }
     },
-    "Exporting…": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wird exportiert …"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Exportando…"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Exportation…"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "書き出し中…"
-          }
-        }
-      }
-    },
     "Gap to screen edge": {
       "localizations": {
         "de": {
@@ -3578,35 +3482,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "ライブ字幕"
-          }
-        }
-      }
-    },
-    "Loading the translator…": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Übersetzer wird geladen …"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cargando el traductor…"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chargement du traducteur…"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "翻訳エンジンを読み込み中…"
           }
         }
       }
@@ -4989,35 +4864,6 @@
         }
       }
     },
-    "Stop the captions first — the translator is busy with the live session.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stoppe zuerst die Untertitel – der Übersetzer ist mit der laufenden Sitzung beschäftigt."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Detén primero los subtítulos: el traductor está ocupado con la sesión en curso."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Arrête d’abord les sous-titres : le traducteur est occupé par la session en cours."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "先に字幕を停止してください。翻訳エンジンは実行中のセッションで使用されています。"
-          }
-        }
-      }
-    },
     "Stop this download. The part already fetched is kept, and Download resumes from it.": {
       "extractionState": "manual",
       "localizations": {
@@ -5335,35 +5181,6 @@
         }
       }
     },
-    "Translate": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Übersetzen"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Traducir"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Traduire"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "翻訳"
-          }
-        }
-      }
-    },
     "Translate captions to": {
       "localizations": {
         "de": {
@@ -5420,64 +5237,6 @@
         }
       }
     },
-    "Translated %lld lines; %lld could not be translated and kept what they had.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld Zeilen übersetzt; %lld konnten nicht übersetzt werden und behielten ihren bisherigen Stand."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld líneas traducidas; %lld no se pudieron traducir y conservaron lo que tenían."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld lignes traduites ; %lld n’ont pas pu l’être et ont conservé leur contenu."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld行を翻訳しました。%lld行は翻訳できず、元の内容のままです。"
-          }
-        }
-      }
-    },
-    "Translated into %@.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ins %@ übersetzt."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Traducido al %@."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Traduit en %@."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@に翻訳しました。"
-          }
-        }
-      }
-    },
     "Translated to": {
       "extractionState": "manual",
       "localizations": {
@@ -5503,64 +5262,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "翻訳先"
-          }
-        }
-      }
-    },
-    "Translating a saved transcript — wait for that to finish, or cancel it": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ein gesichertes Transkript wird übersetzt – warte, bis das fertig ist, oder brich es ab"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Se está traduciendo una transcripción guardada: espera a que termine o cancélala"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Une transcription enregistrée est en cours de traduction — attends la fin ou annule-la"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "保存済みの文字起こしを翻訳中です。完了を待つか、キャンセルしてください"
-          }
-        }
-      }
-    },
-    "Translating…": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wird übersetzt …"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Traduciendo…"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Traduction…"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "翻訳中…"
           }
         }
       }

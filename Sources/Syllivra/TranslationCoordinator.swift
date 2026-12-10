@@ -26,10 +26,6 @@ final class TranslationCoordinator {
     weak var host: (any TranslationCoordinatorHost)?
 
     let runtime = TranslationRuntime()
-    /// The one gate every native translation call passes through, including
-    /// re-translating a saved transcript, which runs with no caption session.
-    /// MADLAD's Metal runtime is not safe to overlap.
-    var inferenceGate: TranslationInferenceGate { runtime.gate }
 
     /// BCP-47, nil = off. Persisted — it was previously an in-memory var, so the
     /// chosen target silently reset to "off" on every launch, which is one of the

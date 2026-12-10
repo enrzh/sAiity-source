@@ -58,9 +58,6 @@ extension SavedTranscriptOperationTests {
             let app = Self.launch(preferences)
             #expect(CaptionSession.shared.pipeline === app.pipeline)
             #expect(app.delegate.captions === app.pipeline)
-            // Re-translating a saved transcript waits on the live session's
-            // gate; it must be this pipeline's.
-            #expect(CaptionSession.shared.translationInferenceGate === app.pipeline.translation.inferenceGate)
         }
     }
 

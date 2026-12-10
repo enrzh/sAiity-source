@@ -201,7 +201,7 @@ enum TranslationLanguage {
 
 /// Native MLX calls are not safe to overlap, even when they belong to
 /// different Swift tasks. Keep one FIFO gate for every translation operation so
-/// a live caption cannot enter while a retranslation is loading or decoding.
+/// a live preview cannot enter while a sentence translation is loading or decoding.
 actor TranslationInferenceGate {
     private var tail: Task<Void, Never>?
 

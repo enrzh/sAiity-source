@@ -73,7 +73,7 @@ The gates below name the behaviour that automated tests cannot show. Each is
 | Named gate | Required observation |
 | --- | --- |
 | STOP-ADMISSION | During native drain/stopping, Start, the setup trial and other conflicting capture/model work cannot admit a new session; delayed callbacks cannot repaint or start capture. |
-| CAPTURE-ROOT-STORAGE | With disposable roots, race queued writes, save, refresh, retranslation and deletion against root changes; operations stay bound to their captured library/session and cannot publish into another root. A different bundle ID alone does not isolate the fixed transcript root. |
+| CAPTURE-ROOT-STORAGE | With disposable roots, race queued writes, save, refresh, rename and deletion against root changes; operations stay bound to their captured library/session and cannot publish into another root. A different bundle ID alone does not isolate the fixed transcript root. |
 | HISTORY-TRANSLATION | Final translations patch their original committed rows, including rows outside the latest-50 display; target/session changes cannot relabel old translations. While reviewing history, updates do not scroll the reader; Jump to latest resumes follow. |
 | SAVE-OVER-50 | Save a session with more than 50 committed lines and pending final translations; every committed line at the save action survives, the latest-50 display cap does not truncate storage, and the saved session opens. Check failure, clear/restart and session/root races without a false success. |
 | DELETE-COUNTS | Force single and bulk deletion failures in disposable storage; report actual successful/failed counts, refresh from disk and never claim that failed deletion preserved or removed a transcript without checking. |
