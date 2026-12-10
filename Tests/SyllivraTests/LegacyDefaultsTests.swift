@@ -66,7 +66,7 @@ import Testing
         "dictationVocabulary", "dictationCorrections",
         "saiityRecentRuntimeFailures", "saiityRecentRuntimeTimings",
         "captureAppBundleID", "translationTiming", "speechGapEnabled", "speechGapHoldMs",
-        "suppressMoveToApplications",
+        "suppressMoveToApplications", "permissionAsked.microphone",
     ]
 
     @Test("an install that ran the version-3 cleanup drops the removed features' settings once")
@@ -96,7 +96,8 @@ import Testing
     @Test("the cleanup never names a key the app still stores")
     func neverRemovesLiveKeys() {
         let live: Set = ["AppleSymbolicHotKeys", Preferences.Key.announceCaptions, Preferences.Key.captionStyle,
-                         Preferences.Key.saveTranscript, Preferences.Key.translateTo]
+                         Preferences.Key.saveTranscript, Preferences.Key.translateTo,
+                         Preferences.Key.permissionAsked(.screenRecording)]
         #expect(live.isDisjoint(with: LegacyDefaults.removedKeys))
         #expect(Set(LegacyDefaults.removedKeys).count == LegacyDefaults.removedKeys.count)
     }

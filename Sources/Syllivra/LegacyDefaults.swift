@@ -35,7 +35,7 @@ enum LegacyDefaults {
         "dictationVocabulary", "dictationCorrections",
         "saiityRecentRuntimeFailures", "saiityRecentRuntimeTimings",
         "captureAppBundleID", "translationTiming", "speechGapEnabled", "speechGapHoldMs",
-        "suppressMoveToApplications",
+        "suppressMoveToApplications", "permissionAsked.microphone",
     ]
 
     static func removeIfNeeded(from defaults: UserDefaults = .standard) {

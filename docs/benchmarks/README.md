@@ -239,8 +239,8 @@ improvement to Nemotron and not a general subsecond promise.
   canned text, Apple M4 / 16 GB / macOS 27.0.1) measured p95 below 1 ms for every
   case. It involved no audio, recognition or translation and says nothing about
   speech accuracy.
-- Speaker labels (2 October 2026): the implementation uses FluidAudio's LS-EEND
-  DIHARD III model with a bounded CPU queue. No diarization accuracy or latency
+- Speaker labels (2 October 2026, since removed): the implementation used
+  FluidAudio's LS-EEND DIHARD III model with a bounded CPU queue. No diarization accuracy or latency
   claim was ever established; real speaker weights and multi-person audio were
   not installed when the notes were written.
 - The 12-cohort natural-speech language evidence contract (9 October 2026) was

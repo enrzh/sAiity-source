@@ -20,7 +20,7 @@ enum Diagnostics {
         NSLog("Syllivra failure: \(message)")
     }
 
-    struct Facts: Equatable {
+    struct Facts {
         var appVersion: String
         var build: String
         var macOS: String
@@ -29,12 +29,6 @@ enum Diagnostics {
         /// or "damaged: …", in the order the Models page lists them.
         var models: [(name: String, state: String)]
         var lastError: String?
-
-        static func == (a: Facts, b: Facts) -> Bool {
-            a.appVersion == b.appVersion && a.build == b.build && a.macOS == b.macOS && a.chip == b.chip
-                && a.models.map(\.name) == b.models.map(\.name) && a.models.map(\.state) == b.models.map(\.state)
-                && a.lastError == b.lastError
-        }
     }
 
     static func problemReport(_ facts: Facts) -> String {

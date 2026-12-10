@@ -185,7 +185,7 @@ With `madlad`, MADLAD must be installed, every fixture needs a manifest entry `e
 | Sources/Syllivra/StreamingASRBackend.swift | Streaming recognition, partial text, pauses and sentence commits |
 | Sources/Syllivra/SpeechModel.swift | The speech model's files, install check, download and backend |
 | Sources/Syllivra/NemotronBackend.swift | Nemotron CoreML streaming engine |
-| Sources/Syllivra/TranslationModel.swift | The translation model's asset, translator and timing |
+| Sources/Syllivra/TranslationModel.swift | The translation model's asset and translator |
 | Sources/Syllivra/ModelRegistry.swift | Model rows, removal and old model files |
 | Sources/Syllivra/Translators.swift | MADLAD translation lifecycle |
 | Sources/Syllivra/TranslationRuntime.swift | Resident translator, native serialization and lifetime leases |
