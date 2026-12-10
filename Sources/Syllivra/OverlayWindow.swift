@@ -927,7 +927,7 @@ private final class CaptionRowView: NSView {
 
     func set(entry: CaptionHistoryEntry, style: CaptionStyle, staleDim: CGFloat,
              reserveTranslation: Bool) {
-        original.stringValue = entry.original
+        original.stringValue = OverlayWindow.bubbleText(entry)
         translation.stringValue = entry.translation ?? ""
         apply(style: style,
               staleDim: entry.translationIsStale ? staleDim : 1,
@@ -969,11 +969,12 @@ private final class CaptionRowView: NSView {
 
     static func height(for entry: CaptionHistoryEntry, style: CaptionStyle,
                        width: CGFloat, reserveTranslation: Bool) -> CGFloat {
-        let originalFont = style.original.fittedFont(for: entry.original,
+        let text = OverlayWindow.bubbleText(entry)
+        let originalFont = style.original.fittedFont(for: text,
                                                      width: width,
                                                      minimumSize: 18,
                                                      maxLines: style.original.maxLines)
-        let original = textHeight(entry.original, font: originalFont,
+        let original = textHeight(text, font: originalFont,
                                   width: width, maxLines: style.original.maxLines)
         guard style.showTranslation,
               reserveTranslation || !(entry.translation ?? "").isEmpty else {
@@ -1638,6 +1639,24 @@ final class OverlayWindow: NSPanel {
         }
         renderHistory(changedSentenceID: text.isEmpty ? nil : sentenceID, immediate: true)
     }
+
+    /// A row's text with a plain speaker label leading a turn, or marking
+    /// overlapping voices.
+    nonisolated static func bubbleText(_ entry: CaptionHistoryEntry) -> String {
+        guard let label = Segment.speakerLabel(entry.startsTurn ? entry.speaker : nil,
+                                               overlapping: entry.overlapping) else { return entry.original }
+        return String(localized: "\(label): \(entry.original)", comment: "A caption line led by who is speaking")
+    }
+
+    /// A caption line's speaker settled. See `CaptionHistory.setSpeaker`.
+    func showSpeaker(_ speaker: SpeakerID?, overlapping: Bool, forSentenceID sentenceID: Int) {
+        history.setSpeaker(speaker, overlapping: overlapping, forSentenceID: sentenceID)
+        guard speaker != nil || overlapping else { return }
+        renderHistory(changedSentenceID: sentenceID, immediate: true)
+    }
+
+    /// A new caption session.
+    func resetSpeakers() { history.resetSpeakers() }
 
     /// The source moved on while this translation stayed. Same dimming as
     /// `showTranslation(stale: true)` without re-setting the text.

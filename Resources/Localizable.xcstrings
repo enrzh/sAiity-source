@@ -1,6 +1,88 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Identify speakers": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Sprecher erkennen" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Identifier les intervenants" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Identificar hablantes" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "話者を識別" } }
+      }
+    },
+    "Labels voices in captions and transcripts. Applies to the next session.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Kennzeichnet Stimmen in Untertiteln und Transkripten. Gilt ab der nächsten Sitzung." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Identifie les voix dans les sous-titres et transcriptions. S’applique à la prochaine session." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Etiqueta las voces en subtítulos y transcripciones. Se aplica a la próxima sesión." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "字幕とトランスクリプトで話者を区別します。次のセッションから適用されます。" } }
+      }
+    },
+    "Speaker identification": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Sprechererkennung" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Identification des intervenants" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Identificación de hablantes" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "話者識別" } }
+      }
+    },
+    "Local voice labels for captions. Up to 10 speakers; overlapping voices are marked, not separated.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Lokale Sprecherkennzeichnung für Untertitel. Bis zu 10 Sprecher; überlappende Stimmen werden markiert, nicht getrennt." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Identification locale des voix pour les sous-titres. Jusqu’à 10 intervenants ; les voix superposées sont signalées, pas séparées." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Etiquetas de voz locales para subtítulos. Hasta 10 hablantes; las voces superpuestas se marcan, no se separan." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "字幕にローカルの話者ラベルを追加。最大10人。重なった声は分離せずに表示します。" } }
+      }
+    },
+    "Downloading speaker identification…": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Sprechererkennung wird heruntergeladen…" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Téléchargement de l’identification des intervenants…" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Descargando identificación de hablantes…" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "話者識別をダウンロード中…" } }
+      }
+    },
+    "Download Speaker identification from Models first.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Lade zuerst die Sprechererkennung unter Modelle herunter." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Téléchargez d’abord l’identification des intervenants dans Modèles." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Descarga primero la identificación de hablantes en Modelos." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "まず「モデル」から話者識別をダウンロードしてください。" } }
+      }
+    },
+    "Speaker %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Sprecher %lld" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Intervenant %lld" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Hablante %lld" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "話者 %lld" } }
+      }
+    },
+    "Overlapping voices": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Überlappende Stimmen" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Voix superposées" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Voces superpuestas" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "重なった声" } }
+      }
+    },
+    "%@: %@": {
+      "comment": "A caption line led by who is speaking",
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "%1$@: %2$@" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "%1$@ : %2$@" } },
+        "es": { "stringUnit": { "state": "translated", "value": "%1$@: %2$@" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "%1$@：%2$@" } }
+      }
+    },
     "Version, Mac, models and the last error, as text. Never your words.": {
       "extractionState": "manual",
       "localizations": {

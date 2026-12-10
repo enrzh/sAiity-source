@@ -72,6 +72,13 @@ struct CaptionsView: View {
                 PermissionRow(permission: permission, status: permissions.status(permission))
             }
             RequiredModelRow(state: state, asset: SpeechModel.asset())
+            Toggle(isOn: stored.speakerSeparation) {
+                Text("Identify speakers")
+                Text("Labels voices in captions and transcripts. Applies to the next session.")
+            }
+            if state.preferences.speakerSeparation {
+                RequiredModelRow(state: state, asset: CaptionSpeakerTracker.asset)
+            }
         }
     }
 

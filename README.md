@@ -40,6 +40,8 @@ You can open setup again from Settings → General → **Run Setup Again…**.
 - Captions come from everything the Mac plays, apart from Syllivra itself.
 - A pause of about three quarters of a second ends a sentence, since most recognised speech carries no punctuation.
 
+**Identify speakers** (Captions page, on by default) labels who is speaking, numbered Speaker 1, 2, … in order of first appearance; overlapping voices are marked, not separated. A line's label is set once and never changes. It needs the Speaker identification model (about 45 MB), which a session downloads by itself if it is missing; captions never wait for it. Applies from the next session.
+
 Under **Advanced** on the Captions page: **Let clicks pass through the bubble**, **Announce captions to VoiceOver**, the bubble's transparent background and sizing, and **Show Preview**, **Reset Position** and **Reset Appearance**.
 
 ## Translation
@@ -52,7 +54,7 @@ Pick a language under **Translate to** on the Captions page. Translation uses MA
 
 ## Transcripts and export
 
-**Save transcripts of sessions** (Settings → Transcripts) is off by default. When on, each captioned session is stored on this Mac with its translation. **Keep transcripts** can delete sessions after 7, 30 or 90 days; choosing a shorter period deletes older sessions immediately after a confirmation. The Transcripts page offers search across all sessions, renaming, deletion and export to plain text or SRT. In the bubble, **Save** stores all committed lines of the running session, including lines beyond the latest 50 that are displayed.
+**Save transcripts of sessions** (Settings → Transcripts) is off by default. When on, each captioned session is stored on this Mac with its translation and speaker labels. **Keep transcripts** can delete sessions after 7, 30 or 90 days; choosing a shorter period deletes older sessions immediately after a confirmation. The Transcripts page offers search across all sessions, renaming, deletion and export to plain text or SRT. In the bubble, **Save** stores all committed lines of the running session, including lines beyond the latest 50 that are displayed.
 
 Sessions are stored under `~/Library/Application Support/de.aiity.saiity/Sessions`, one directory per session with `meta.json` and `segments.jsonl`. Audio is not saved.
 
@@ -83,8 +85,8 @@ The executable inside the app bundle accepts two options, used by the build and 
 
 - System audio is captured with ScreenCaptureKit, gated by the Screen & System Audio Recording permission. Syllivra's own audio is excluded from the capture.
 - The microphone and camera are never opened; the app has no usage description or entitlement for either.
-- Recognition, translation and transcripts run on the Mac. Audio is not written to disk.
-- Network access, as far as the app's own code goes: model downloads from huggingface.co (Nemotron and MADLAD-400-3B), started by a Download button in Setup, Captions or Models, or by a session that needs a model that is missing (the code downloads Nemotron and MADLAD in that case), and Sparkle update checks against the feed `https://enrzh.github.io/sAiity/appcast.xml`. Automatic update checks are off until you choose them; **Check for Updates…** in the menu checks on request. The app code contains no other network calls. The Nemotron download is made by the FluidAudio library; the MADLAD download is made by the app's own `HubFileDownloader` (`Vendor/MADLADKit/HubFileDownloader.swift`).
+- Recognition, translation, speaker labels and transcripts run on the Mac. Audio is not written to disk.
+- Network access, as far as the app's own code goes: model downloads from huggingface.co (Nemotron, MADLAD-400-3B and the speaker-identification model), started by a Download button in Setup, Captions or Models, or by a session that needs a model that is missing (the code downloads Nemotron, MADLAD and, with **Identify speakers** on, the speaker model in that case), and Sparkle update checks against the feed `https://enrzh.github.io/sAiity/appcast.xml`. Automatic update checks are off until you choose them; **Check for Updates…** in the menu checks on request. The app code contains no other network calls. The Nemotron and speaker-identification downloads are made by the FluidAudio library; the MADLAD download is made by the app's own `HubFileDownloader` (`Vendor/MADLADKit/HubFileDownloader.swift`).
 - **Copy Problem Report** (Settings → General) puts the app and macOS version, the chip, which models are installed and the last error message on the clipboard as plain text. It contains nothing that was said.
 
 Data lives under `~/Library/Application Support/de.aiity.saiity/`: `Models/` for downloaded weights and `Sessions/` for transcripts. Settings → Models can delete each model, all models, interrupted downloads and old model files (see Troubleshooting).
@@ -95,6 +97,7 @@ Data lives under `~/Library/Application Support/de.aiity.saiity/`: `Models/` for
 | --- | --- | --- | --- |
 | NVIDIA Nemotron multilingual streaming (1120 ms chunks) | Recognition, via FluidAudio on CoreML | about 664 MB, huggingface.co/FluidInference | NVIDIA Open Model License |
 | MADLAD-400-3B (int4) | Translation, on MLX | about 1.86 GB, huggingface.co/aufklarer | Apache-2.0 (Google MADLAD-400) |
+| Speaker identification (LS-EEND, DIHARD III variant, 100 ms) | Speaker labels, via FluidAudio on CoreML (CPU) | about 45 MB, huggingface.co/FluidInference/ls-eend-coreml | not shown in the app |
 
 The app does not ship model weights. Downloads are staged; they can be cancelled and interrupted ones resumed or removed from the Models page.
 
