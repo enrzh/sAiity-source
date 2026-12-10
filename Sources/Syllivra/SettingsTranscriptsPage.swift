@@ -259,7 +259,8 @@ struct TranscriptsPane: View {
     /// "en-US" → "English (United States)", in the interface language. A
     /// code the system does not know is shown as stored.
     static func languageName(_ code: String) -> String {
-        Locale.current.localizedString(forIdentifier: code) ?? code
+        let interface = Locale(identifier: Bundle.main.preferredLocalizations.first ?? "en")
+        return interface.localizedString(forIdentifier: code) ?? code
     }
 
     /// Seconds from the session start as "04:12", or "1:04:12" past an hour.
@@ -293,7 +294,7 @@ struct TranscriptDetail: View {
 
     @State private var segments: [Segment] = []
     @State private var loaded = false
-    @State private var readingSize = TypeRole.body.size
+    @State private var readingSize: CGFloat = 14
     @Environment(\.modalCenter) private var modals
     @Environment(\.kitTheme) private var theme
 
@@ -356,7 +357,8 @@ struct TranscriptDetail: View {
                 Text(verbatim: facts)
                     .kitType(TypeRole.description.tabularFigures)
                     .foregroundStyle(theme.textMuted)
-                    .lineLimit(1)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: KitSpace.l)
             HStack(spacing: KitSpace.xs) {

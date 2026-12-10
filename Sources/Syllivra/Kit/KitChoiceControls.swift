@@ -137,7 +137,9 @@ struct KitSlider: View {
             Text(verbatim: display)
                 .kitType(TypeRole.description.tabularFigures)
                 .foregroundStyle(theme.textFaint)
-                .frame(width: 36, alignment: .trailing)
+                .lineLimit(1)
+                .fixedSize()
+                .frame(minWidth: 44, alignment: .trailing)
                 .accessibilityHidden(true)
         }
         .opacity(enabled ? 1 : 0.5)

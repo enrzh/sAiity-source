@@ -259,14 +259,15 @@ private struct SidebarFooter: View {
     }
 
     var body: some View {
-        HStack(spacing: KitSpace.s) {
+        HStack {
             Text(verbatim: Self.version)
                 .kitType(TypeRole.meta.tabularFigures)
                 .foregroundStyle(theme.textFaint)
                 .lineLimit(1)
                 .textSelection(.enabled)
+                .fixedSize()
                 .accessibilityLabel(Text(verbatim: String(localized: "Version \(Self.version)")))
-            Spacer(minLength: 0)
+            Spacer(minLength: KitSpace.s)
             KitButton(String(localized: "Quit Syllivra"), kind: .ghost, size: .row) {
                 NSApp.terminate(nil)
             }

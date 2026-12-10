@@ -43,7 +43,8 @@ struct ModelsPane: View {
                 KitNote(String(localized: "Checking downloaded models…"))
             }
             ForEach(assets(family)) { status in
-                SettingRow(title: status.asset.title,
+                SettingRow(symbol: family == .recognition ? "waveform" : "character.bubble",
+                           title: status.asset.title,
                            description: subtitle(status),
                            descriptionTone: state.loadFailures[status.asset.id] != nil ? .danger : .neutral) {
                     AssetControl(state: state, status: status)
