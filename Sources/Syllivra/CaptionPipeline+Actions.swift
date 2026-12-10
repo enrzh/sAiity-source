@@ -52,10 +52,17 @@ extension CaptionPipeline {
     /// arriving mid-flash simply overwrites it; live always wins.
     func showRecentCaptions() {
         guard state == .running else { return }
-        let recent = recorder.lines.suffix(3).enumerated().map { index, segment in
-            CaptionHistoryEntry(sentenceID: -1_000_000 - index,
-                                 original: segment.text,
-                                 translation: segment.tr)
+        let lines = recorder.lines.suffix(3)
+        let recent = lines.enumerated().map { index, segment in
+            // A recap leads every named turn, including its first row.
+            let above = index > 0 ? lines[lines.startIndex + index - 1].speaker : nil
+            return CaptionHistoryEntry(sentenceID: -1_000_000 - index,
+                                       original: segment.text,
+                                       translation: segment.tr,
+                                       speaker: segment.speaker,
+                                       overlapping: segment.overlappingSpeech == true,
+                                       startsTurn: segment.speaker != nil && segment.speaker != above,
+                                       speakerSettled: true)
         }
         guard !recent.isEmpty else { return }
         recentFlashTask?.cancel()

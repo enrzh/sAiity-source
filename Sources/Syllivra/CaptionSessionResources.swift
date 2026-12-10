@@ -6,6 +6,12 @@ final class CaptionSessionResources {
     let capture = SystemAudioCapture()
     let pool: ASRBackendPool
     let sink = BackendSink()
+    /// Session audio for the optional diarizer. See `CaptionPipeline+Speakers`.
+    let speakerSink = CaptionSpeakerSink()
+    let speakerInbox = CaptionSpeakerInbox()
+    var speakerTracker: CaptionSpeakerTracker?
+    /// Download (when missing) and load of the diarizer; never awaited by start.
+    var speakerPreparation: Task<Void, Never>?
     var backend: (any TranscriptionBackend)?
     var startTask: Task<Void, Never>?
     var gapTask: Task<Void, Never>?
@@ -26,8 +32,11 @@ final class CaptionSessionResources {
     }
 
     /// Does not await startTask: failed startup calls this from inside that task.
-    func stopAudio() async {
+    /// True when the diarizer finished normally (see `stopSpeakers`).
+    @discardableResult
+    func stopAudio() async -> Bool {
         await stopCapture()
+        let speakersFinished = await stopSpeakers()
         // Stop delivery before returning a backend to the warm pool.
         sink.point(at: nil)
         if let backend {
@@ -35,5 +44,19 @@ final class CaptionSessionResources {
             await pool.release(backend, discard: false)
             self.backend = nil
         }
+        return speakersFinished
+    }
+
+    /// Stop the diarizer after capture: every frame it owes lands in the
+    /// inbox before this returns. True when it finished normally.
+    @discardableResult
+    func stopSpeakers() async -> Bool {
+        speakerSink.detach()
+        speakerPreparation?.cancel()
+        await speakerPreparation?.value
+        speakerPreparation = nil
+        let finished = await speakerTracker?.stop() ?? false
+        speakerTracker = nil
+        return finished
     }
 }

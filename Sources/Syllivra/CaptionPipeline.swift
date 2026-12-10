@@ -111,6 +111,10 @@ final class CaptionPipeline {
 
     /// The session's lines and their opt-in on-disk copy.
     let recorder = TranscriptRecorder()
+    /// Who said which line. See `CaptionPipeline+Speakers`.
+    var speakerAttribution = CaptionSpeakerAttribution()
+    /// Bubble rows of closed lines still waiting for their speaker.
+    var captionSentenceIDs: [Int: Int] = [:]
 
     /// Quiesce runtime-backed models before Settings removes an incomplete
     /// selected asset. The caller has already established that no transfer is
@@ -344,6 +348,7 @@ final class CaptionPipeline {
         recentFlashTask?.cancel()
         recentFlashTask = nil
         sessionGeneration += 1
+        resetCaptionSpeakers()
         sentence.reset()
         detector.reset()
         detectedLanguage = nil
@@ -425,8 +430,9 @@ final class CaptionPipeline {
                     // unsynchronised read/write of a class reference. Binding it
                     // once also guarantees the audio goes to the engine the
                     // stream was configured for.
-                    onBuffer: { [captureSink = resources.sink] buf in
+                    onBuffer: { [captureSink = resources.sink, speakerSink = resources.speakerSink] buf in
                         captureSink.feed(buf)
+                        speakerSink.feed(buf)
                     },
                     onState: { audio in
                         Task { @MainActor [self] in self.captureStateChanged(audio) }
@@ -442,6 +448,10 @@ final class CaptionPipeline {
                 // Stop may have arrived while capture or recording was starting.
                 try Task.checkCancellation()
                 state = .running
+                // After the recogniser is up, so loading it never competes
+                // with the first words; its frames are put on the session's
+                // audio clock wherever it starts.
+                prepareCaptionSpeakers()
                 setListeningStatus()
                 // ASR must be visible while the optional translator warms up.
                 overlay.show(text: String(localized: "listening…"), isFinal: false)
@@ -577,8 +587,9 @@ final class CaptionPipeline {
     /// two callers can both run it without coordinating.
     @MainActor
     private func releaseSessionResources() async {
-        await resources.stopAudio()
+        let speakersFinished = await resources.stopAudio()
         closeSentence()
+        finishCaptionSpeakers(finished: speakersFinished)
         await translation.waitForSentenceTranslations()
         await recorder.finishPendingWrites()
         await recorder.endRecording()
@@ -591,7 +602,8 @@ final class CaptionPipeline {
     func releaseModels() async {
         await stopAsync()
         // A second deletion request can arrive while stopAsync is already in
-        // .stopping. Wait for the optional native owner too before unlinking.
+        // .stopping. Wait for the optional native owners too before unlinking.
+        await resources.stopSpeakers()
         await resources.pool.invalidate()
         await translation.unloadTranslator(reason: "model deletion")
     }

@@ -240,7 +240,10 @@ extension CaptionPipeline {
 
         // Persist original speech in order, behind every line claimed before
         // it. Synchronous: the recorder freezes everything the write needs now.
-        recorder.record(chunk, locale: srcCode, turn: turn,
+        recorder.record(chunk, index: idx, locale: srcCode, turn: turn,
                         translation: translationTask, target: target)
+        // Queue it for its speaker; it settles once, when the diarizer has
+        // heard it (or at once, when there is no diarizer).
+        captionLineClosed(idx, start: chunk.start, end: chunk.end, sentenceID: sentenceID)
     }
 }
