@@ -136,6 +136,9 @@ while IFS= read -r dependency; do
     }
 done < <(otool -L "$APP/Contents/MacOS/$NAME" | awk '$1 ~ /^@rpath\// { print $1 }')
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
+# The kit's typefaces (Inter, IBM Plex Mono) with their OFL licences;
+# registered at launch by KitFonts.registerBundled().
+ditto Resources/Fonts "$APP/Contents/Resources/Fonts"
 
 # Localizations. SwiftUI keys against Bundle.main's Localizable table, so the
 # compiled catalog goes straight into Contents/Resources — a bare swift-build
