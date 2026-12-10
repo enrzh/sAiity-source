@@ -116,6 +116,24 @@ struct KitTests {
         #expect(KitTest.pixel(rep, 140, 122)[0] < 8)
     }
 
+    @Test("Increase Contrast doubles the hairline rings")
+    func contrastRings() {
+        let normal = Elevation.raised.layers(.dark)[1]
+        let strong = Elevation.raised.layers(Theme(dark: true, increasedContrast: true))[1]
+        #expect(strong.color.opacity == min(1, normal.color.opacity * 2))
+        #expect(Elevation.raised.layers(Theme(dark: true, increasedContrast: true))[2] == Elevation.raised.layers(.dark)[2])
+    }
+
+    @Test("a kit scroll view rests its scroll bars hidden")
+    func overlayScrollers() {
+        let hosted = KitTest.host(KitScrollView { Color.clear.frame(height: 2000) }, size: CGSize(width: 200, height: 200))
+        defer { hosted.close() }
+        func all(_ view: NSView) -> [NSView] { view.subviews + view.subviews.flatMap(all) }
+        let scroll = all(hosted.host).compactMap { $0 as? NSScrollView }.first
+        #expect(scroll?.scrollerStyle == .overlay)
+        #expect(scroll?.autohidesScrollers == true)
+    }
+
     // MARK: Fonts
 
     @Test("the bundled fonts register and resolve as Inter and IBM Plex Mono")

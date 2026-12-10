@@ -24,8 +24,6 @@ struct ControlBehavior {
     var value: String?
     var help: String?
     var enabled = true
-    /// Text fields take focus on click; buttons only by keyboard.
-    var focusOnClick = false
     /// Space and Return, a click, and VoiceOver's press.
     var press: (() -> Void)?
     /// Instead of `press`, for controls that open something anchored to
@@ -90,7 +88,7 @@ final class ControlSurfaceView: NSView {
 
     override var acceptsFirstResponder: Bool { behavior.enabled }
     override var canBecomeKeyView: Bool {
-        behavior.enabled && (behavior.focusOnClick || NSApp.isFullKeyboardAccessEnabled)
+        behavior.enabled && NSApp.isFullKeyboardAccessEnabled
     }
     override func becomeFirstResponder() -> Bool {
         setState { $0.focused = true }
@@ -108,7 +106,8 @@ final class ControlSurfaceView: NSView {
     override func keyDown(with event: NSEvent) {
         guard behavior.enabled else { return super.keyDown(with: event) }
         switch event.keyCode {
-        case 49, 36, 76: // Space, Return, keypad Enter
+        case 49, 36, 76: // Space, Return, keypad Enter; a held key presses once
+            if event.isARepeat { return }
             if canActivate {
                 setState { $0.pressed = true }
                 activate()
@@ -154,7 +153,6 @@ final class ControlSurfaceView: NSView {
 
     override func mouseDown(with event: NSEvent) {
         guard behavior.enabled else { return }
-        if behavior.focusOnClick { window?.makeFirstResponder(self) }
         setState { $0.pressed = true }
         dragged(event, done: false)
     }

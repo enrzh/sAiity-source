@@ -86,7 +86,7 @@ struct SelectTrigger: View {
         HStack(spacing: KitSpace.xs) {
             Text(verbatim: title).kitType(.label).foregroundStyle(theme.textBase).lineLimit(1)
             KitIcon(open ? "chevron.up" : "chevron.down", color: theme.iconMuted, size: 12)
-                .frame(width: 20, height: 20)
+                .frame(width: KitMetrics.icon, height: KitMetrics.icon)
         }
         .padding(.leading, KitSpace.s)
         .padding(.trailing, KitSpace.xs)

@@ -160,7 +160,8 @@ struct LinkRow: View {
         RowLayout(symbol: symbol, title: title, description: nil, descriptionTone: .neutral) {
             HStack(spacing: KitSpace.xs) {
                 Text(verbatim: value).kitType(.label).foregroundStyle(theme.textBase).lineLimit(1)
-                KitIcon("chevron.right", color: theme.iconMuted, size: 12).frame(width: 20, height: 20)
+                KitIcon("chevron.right", color: theme.iconMuted, size: 12)
+                    .frame(width: KitMetrics.icon, height: KitMetrics.icon)
             }
             .padding(.leading, KitSpace.s)
             .padding(.trailing, KitSpace.xs)

@@ -25,6 +25,21 @@ struct KitGallerySnapshotTests {
         try Snapshot.write(rep, name: "kit-controls-\(mode.rawValue)")
     }
 
+    @Test("rows, sections and headers in every state", arguments: Snapshot.Mode.allCases)
+    func rows(_ mode: Snapshot.Mode) throws {
+        let rep = KitTest.render(RowsGallery(), size: CGSize(width: 980, height: 2240), mode: mode)
+        #expect(Snapshot.contentFraction(of: rep) > 0.02)
+        try Snapshot.write(rep, name: "kit-rows-\(mode.rawValue)")
+    }
+
+    @Test("the General pane under Increase Contrast", arguments: Snapshot.Mode.allCases)
+    func generalPaneHighContrast(_ mode: Snapshot.Mode) throws {
+        let theme = Theme(dark: mode == .dark, increasedContrast: true)
+        let rep = KitTest.render(GeneralPaneProof().environment(\.kitTheme, theme),
+                                 size: CGSize(width: 980, height: 760), mode: mode)
+        try Snapshot.write(rep, name: "kit-settings-general-contrast-\(mode.rawValue)")
+    }
+
     @Test("type, status, keycaps, menu and shells", arguments: Snapshot.Mode.allCases)
     func surfaces(_ mode: Snapshot.Mode) throws {
         let rep = KitTest.render(SurfacesGallery(), size: CGSize(width: 980, height: 760), mode: mode)
@@ -118,6 +133,51 @@ private struct ControlsGallery: View {
                     .frame(width: 224, alignment: .leading)
             }
         }
+    }
+}
+
+// MARK: - Rows
+
+private struct RowsGallery: View {
+    @Environment(\.kitTheme) private var theme
+
+    private let states: [(String, ControlState?, Bool)] = [
+        ("Rest", ControlState(), true),
+        ("Hover", ControlState(hovered: true), true),
+        ("Pressed", ControlState(hovered: true, pressed: true), true),
+        ("Focus", ControlState(focused: true), true),
+        ("Disabled", ControlState(), false),
+    ]
+
+    var body: some View {
+        VStack(spacing: 0) {
+            PaneHeader("Captions") {
+                KitIconButton("magnifyingglass", label: "Search", size: .row) {}
+                KitButton("Start captions", kind: .primary) {}
+            }
+            VStack(alignment: .leading, spacing: KitMetrics.sectionGap) {
+                ForEach(states, id: \.0) { state in
+                    KitSection(state.0) {
+                        ToneTag("Lab", tone: .info)
+                    } content: {
+                        ToggleRow(symbol: "captions.bubble", title: "Show captions",
+                                  description: "Over every app, on the screen with the pointer", isOn: .constant(true))
+                        LinkRow(symbol: "waveform", title: "Speech model", value: "Nemotron") {}
+                        SettingRow(symbol: "arrow.down.circle", title: "Translation model",
+                                   description: "The download stopped: the network connection was lost",
+                                   descriptionTone: .danger) {
+                            KitButton("Retry", size: .row) {}
+                        }
+                    }
+                    .environment(\.kitPreviewState, state.1)
+                    .disabled(!state.2)
+                }
+            }
+            .padding(KitMetrics.edge)
+            Spacer(minLength: 0)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(theme.bgBase)
     }
 }
 

@@ -80,13 +80,11 @@ struct Theme: Equatable, Sendable {
 
     /// The theme an AppKit view should paint with.
     init(appearance: NSAppearance) {
-        let match = appearance.bestMatch(from: [
-            .aqua, .darkAqua, .accessibilityHighContrastAqua, .accessibilityHighContrastDarkAqua,
-        ])
-        let dark = match == .darkAqua || match == .accessibilityHighContrastDarkAqua
-        let contrast = match == .accessibilityHighContrastAqua || match == .accessibilityHighContrastDarkAqua
-            || NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
-        self.init(dark: dark, increasedContrast: contrast)
+        // AppKit only resolves the high-contrast appearances from the system
+        // setting (asking for one by name yields plain Dark Aqua), so the
+        // setting itself is the signal.
+        self.init(dark: appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua,
+                  increasedContrast: NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast)
     }
 
     init(dark: Bool, increasedContrast: Bool) {
@@ -187,7 +185,7 @@ struct KitColor: Equatable, Hashable, Sendable, ShapeStyle {
     var cgColor: CGColor { CGColor(srgbRed: red, green: green, blue: blue, alpha: opacity) }
 
     func opacity(_ factor: Double) -> KitColor {
-        KitColor(red: red, green: green, blue: blue, opacity: opacity * factor)
+        KitColor(red: red, green: green, blue: blue, opacity: min(1, opacity * factor))
     }
 
     /// This colour painted over an opaque `backdrop` (source-over in sRGB).
@@ -220,11 +218,18 @@ struct KitColor: Equatable, Hashable, Sendable, ShapeStyle {
     }
 }
 
+private struct ThemeOverrideKey: EnvironmentKey {
+    static let defaultValue: Theme? = nil
+}
+
 extension EnvironmentValues {
     /// The kit theme for this view: its colour scheme and the Increase
-    /// Contrast setting. Force an appearance with `.environment(\.colorScheme, .dark)`.
+    /// Contrast setting. Force one with `.environment(\.kitTheme, .dark)`
+    /// (or just `.environment(\.colorScheme, .dark)`).
     var kitTheme: Theme {
-        Theme(dark: colorScheme == .dark, increasedContrast: colorSchemeContrast == .increased)
+        get { self[ThemeOverrideKey.self] ?? Theme(dark: colorScheme == .dark,
+                                                   increasedContrast: colorSchemeContrast == .increased) }
+        set { self[ThemeOverrideKey.self] = newValue }
     }
 }
 

@@ -23,8 +23,16 @@ enum Elevation: CaseIterable, Sendable {
         let inset: Bool
     }
 
+    /// The layers for `theme`. Under Increase Contrast the hairline rings
+    /// (no blur, positive spread) are twice as strong, so outlines read.
     func layers(_ theme: Theme) -> [Layer] {
-        Self.parse(theme.isDark ? darkSource : lightSource)
+        let layers = Self.parse(theme.isDark ? darkSource : lightSource)
+        guard theme.increasedContrast else { return layers }
+        return layers.map { layer in
+            guard layer.blur == 0, layer.spread > 0 else { return layer }
+            return Layer(color: layer.color.opacity(2), x: layer.x, y: layer.y, blur: 0, spread: layer.spread,
+                         inset: layer.inset)
+        }
     }
 
     /// The theme file's strings, verbatim.
