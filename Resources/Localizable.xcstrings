@@ -1,6 +1,78 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Light": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Hell" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Clair" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Claro" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "ライト" } }
+      }
+    },
+    "Dark": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Dunkel" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Sombre" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Oscuro" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "ダーク" } }
+      }
+    },
+    "Reset Size": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Größe zurücksetzen" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Réinitialiser la taille" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Restablecer tamaño" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "サイズをリセット" } }
+      }
+    },
+    "Open": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Öffnen" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Ouvrir" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Abrir" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "開く" } }
+      }
+    },
+    "Hide captions": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Untertitel ausblenden" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Masquer les sous-titres" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Ocultar subtítulos" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "字幕を隠す" } }
+      }
+    },
+    "Caption settings": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Untertitel-Einstellungen" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Réglages des sous-titres" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Ajustes de subtítulos" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "字幕の設定" } }
+      }
+    },
+    "Stop captions": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Untertitel stoppen" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Arrêter les sous-titres" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Detener subtítulos" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "字幕を停止" } }
+      }
+    },
+    "Live": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Live" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "En direct" } },
+        "es": { "stringUnit": { "state": "translated", "value": "En directo" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "ライブ" } }
+      }
+    },
     "Identify speakers": {
       "extractionState": "manual",
       "localizations": {
@@ -452,60 +524,6 @@
         "ja": { "stringUnit": { "state": "translated", "value": "Syllivra、字幕オフ" } }
       }
     },
-    "Standard": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Standard" } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Standard" } },
-        "es": { "stringUnit": { "state": "translated", "value": "Estándar" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "標準" } }
-      }
-    },
-    "Solid": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Deckend" } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Opaque" } },
-        "es": { "stringUnit": { "state": "translated", "value": "Opaco" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "不透明" } }
-      }
-    },
-    "Glass": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Glas" } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Verre" } },
-        "es": { "stringUnit": { "state": "translated", "value": "Cristal" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "ガラス" } }
-      }
-    },
-    "Frosted dark glass. Works over most pictures.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Dunkles Milchglas. Passt zu den meisten Bildern." } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Verre dépoli sombre. Convient à la plupart des images." } },
-        "es": { "stringUnit": { "state": "translated", "value": "Cristal esmerilado oscuro. Funciona sobre casi cualquier imagen." } },
-        "ja": { "stringUnit": { "state": "translated", "value": "暗いすりガラス。ほとんどの映像に合います。" } }
-      }
-    },
-    "An opaque box. The most legible over bright or busy pictures.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Ein deckender Kasten. Am besten lesbar über hellen oder unruhigen Bildern." } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Un cadre opaque. Le plus lisible sur des images claires ou chargées." } },
-        "es": { "stringUnit": { "state": "translated", "value": "Un recuadro opaco. El más legible sobre imágenes claras o recargadas." } },
-        "ja": { "stringUnit": { "state": "translated", "value": "不透明なボックス。明るい映像や情報量の多い映像でも最も読みやすくなります。" } }
-      }
-    },
-    "Liquid Glass that lets the picture show through.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Liquid Glass, durch das das Bild durchscheint." } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Liquid Glass qui laisse transparaître l’image." } },
-        "es": { "stringUnit": { "state": "translated", "value": "Liquid Glass que deja ver la imagen." } },
-        "ja": { "stringUnit": { "state": "translated", "value": "映像が透けて見える Liquid Glass。" } }
-      }
-    },
     "Saving transcript": {
       "extractionState": "manual",
       "localizations": {
@@ -576,24 +594,6 @@
         "fr": { "stringUnit": { "state": "translated", "value": "Certains anciens fichiers de modèles n’ont pas pu être supprimés." } },
         "es": { "stringUnit": { "state": "translated", "value": "No se pudieron eliminar algunos archivos de modelos antiguos." } },
         "ja": { "stringUnit": { "state": "translated", "value": "一部の古いモデルファイルを削除できませんでした。" } }
-      }
-    },
-    "Transparent background": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Transparenter Hintergrund" } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Arrière-plan transparent" } },
-        "es": { "stringUnit": { "state": "translated", "value": "Fondo transparente" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "背景を半透明にする" } }
-      }
-    },
-    "Use a translucent background. Turn off for a solid background. macOS accessibility settings take precedence.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Einen durchscheinenden Hintergrund verwenden. Für einen deckenden Hintergrund ausschalten. Die macOS-Bedienungshilfen haben Vorrang." } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Utiliser un arrière-plan translucide. Désactiver pour un arrière-plan opaque. Les réglages d’accessibilité de macOS sont prioritaires." } },
-        "es": { "stringUnit": { "state": "translated", "value": "Usar un fondo translúcido. Desactivar para un fondo opaco. Los ajustes de accesibilidad de macOS tienen prioridad." } },
-        "ja": { "stringUnit": { "state": "translated", "value": "背景を半透明にします。オフにすると不透明になります。macOSのアクセシビリティ設定が優先されます。" } }
       }
     },
     "Rename Transcript": {
@@ -704,15 +704,6 @@
         "ja": { "stringUnit": { "state": "translated", "value": "文字起こしに保存しました" } }
       }
     },
-    "Open transcript": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Transkript öffnen" } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Ouvrir la transcription" } },
-        "es": { "stringUnit": { "state": "translated", "value": "Abrir transcripción" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "文字起こしを開く" } }
-      }
-    },
     "Saving transcript…": {
       "extractionState": "manual",
       "localizations": {
@@ -720,15 +711,6 @@
         "fr": { "stringUnit": { "state": "translated", "value": "Enregistrement de la transcription…" } },
         "es": { "stringUnit": { "state": "translated", "value": "Guardando transcripción…" } },
         "ja": { "stringUnit": { "state": "translated", "value": "文字起こしを保存中…" } }
-      }
-    },
-    "Bubble history shows the latest 50 lines. Saving includes all committed lines.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Der Verlauf in der Sprechblase zeigt die letzten 50 Zeilen. Beim Speichern werden alle abgeschlossenen Zeilen eingeschlossen." } },
-        "fr": { "stringUnit": { "state": "translated", "value": "L’historique de la bulle affiche les 50 dernières lignes. L’enregistrement inclut toutes les lignes finalisées." } },
-        "es": { "stringUnit": { "state": "translated", "value": "El historial de la burbuja muestra las últimas 50 líneas. Al guardar se incluyen todas las líneas finalizadas." } },
-        "ja": { "stringUnit": { "state": "translated", "value": "バブルの履歴には最新の50行が表示されます。保存時には確定済みのすべての行が含まれます。" } }
       }
     },
     "Deleted %lld transcripts; %lld could not be removed.": {
@@ -937,151 +919,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "サイドバーを隠す"
-          }
-        }
-      }
-    },
-    "Sizing": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Größenmodus"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tamaño"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Taille"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "サイズ"
-          }
-        }
-      }
-    },
-    "Auto adjust": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Automatisch anpassen"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ajuste automático"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ajustement automatique"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "自動調整"
-          }
-        }
-      }
-    },
-    "Drag to resize": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zum Ändern der Größe ziehen"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Arrastra para cambiar el tamaño"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Faire glisser pour redimensionner"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ドラッグしてサイズ変更"
-          }
-        }
-      }
-    },
-    "The bubble adapts to the display automatically.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Die Sprechblase passt sich automatisch an den Bildschirm an."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La burbuja se adapta automáticamente a la pantalla."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La bulle s’adapte automatiquement à l’écran."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "バブルは画面に合わせて自動調整されます。"
-          }
-        }
-      }
-    },
-    "Drag any bubble edge to choose its width.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ziehe an einer Blasenkante, um ihre Breite festzulegen."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Arrastra cualquier borde de la burbuja para elegir su anchura."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Faites glisser un bord de la bulle pour choisir sa largeur."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "バブルの端をドラッグして幅を設定します。"
           }
         }
       }
@@ -2129,35 +1966,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "この字幕をコピー"
-          }
-        }
-      }
-    },
-    "Copy this line": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Diese Zeile kopieren"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Copiar esta línea"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Copier cette ligne"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "この行をコピー"
           }
         }
       }
@@ -5113,93 +4921,6 @@
         }
       }
     },
-    "%@ · max height %d pt · %d pt edge": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ · maximale Höhe %d pt · %d pt Rand"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ · altura máxima %d pt · %d pt de margen"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ · hauteur maximale %d pt · %d pt de marge"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ · 最大高さ %d pt · %d pt の余白"
-          }
-        }
-      }
-    },
-    "Preset width · max result height %d pt": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Preset-Breite · maximale Ergebnishöhe %d pt"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ancho del preajuste · altura máxima del resultado %d pt"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Largeur du préréglage · hauteur maximale du résultat %d pt"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "プリセット幅 · 結果の最大高さ %d pt"
-          }
-        }
-      }
-    },
-    "Auto width": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Automatische Breite"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ancho automático"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Largeur automatique"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "幅を自動調整"
-          }
-        }
-      }
-    },
     "All models": {
       "extractionState": "manual",
       "localizations": {
@@ -5503,15 +5224,6 @@
         "fr": { "stringUnit": { "state": "translated", "value": "Nécessite un téléchargement de %@." } },
         "es": { "stringUnit": { "state": "translated", "value": "Necesita una descarga de %@." } },
         "ja": { "stringUnit": { "state": "translated", "value": "%@のダウンロードが必要です。" } }
-      }
-    },
-    "Style": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Stil" } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Style" } },
-        "es": { "stringUnit": { "state": "translated", "value": "Estilo" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "スタイル" } }
       }
     },
     "Everything runs on this Mac. Audio, text and transcripts never leave it.": {

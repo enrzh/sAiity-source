@@ -698,6 +698,9 @@ final class OverlayWindow: NSPanel {
         }
         let size = NSSize(width: docWidth, height: docHeight)
         if historyStack.frame.size != size { historyStack.setFrameSize(size) }
+        // A new size (a resize, a reset, a late label) keeps the newest line
+        // in view; while reading back, `renderHistory` keeps the reader's line.
+        scrollIfFollowing()
     }
 
     private func scrollToLatest() {
