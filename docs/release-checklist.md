@@ -78,7 +78,7 @@ The gates below name the behaviour that automated tests cannot show. Each is
 | SAVE-OVER-50 | Save a session with more than 50 committed lines and pending final translations; every committed line at the save action survives, the latest-50 display cap does not truncate storage, and the saved session opens. Check failure, clear/restart and session/root races without a false success. |
 | DELETE-COUNTS | Force single and bulk deletion failures in disposable storage; report actual successful/failed counts, refresh from disk and never claim that failed deletion preserved or removed a transcript without checking. |
 | MODEL-RECOVERY | Missing or partial Nemotron and MADLAD downloads stay visibly unavailable with repair actions (Resume, Remove, Delete under Old model files); a failed or cancelled download never marks a model ready. |
-| PRESETS-LOCALIZATION-ACCESSIBILITY | Bubble presets and settings show the real state; check minimum/760/980-point widths, de/en/fr/es/ja, light/dark, VoiceOver, keyboard, Increased Contrast and Reduce Motion. Verify the actual system microphone prompt and its localized explanation, including denial and recovery. |
+| PRESETS-LOCALIZATION-ACCESSIBILITY | Bubble presets and settings show the real state; check minimum/760/980-point widths, de/en/fr/es/ja, light/dark, VoiceOver, keyboard, Increased Contrast and Reduce Motion. |
 | NATURAL-SPEECH-QUALITY | Recognition and translation quality on authorized natural recordings with reviewed source and target references and recorded provenance or consent, measured with installed models. Not covered by any automated test. |
 | DEVICE-UPGRADE | macOS 26 and 27 Bluetooth switching, sleep/wake and previous-release upgrade preserve data and give truthful recovery. Unavailable combinations must be recorded explicitly. |
 
@@ -92,7 +92,7 @@ hardware, installed models and each outcome.
 | Workflow | Required observation |
 | --- | --- |
 | Fresh installation | DMG opens, Applications installation launches, setup offers the Nemotron download and explains the required permission |
-| Permission denial/recovery | Setup trial explains Screen & System Audio Recording failure; returning from System Settings and retrying succeeds. With Include my microphone on, the same for Microphone |
+| Permission denial/recovery | Setup trial explains Screen & System Audio Recording failure; returning from System Settings and retrying succeeds |
 | Captions | Start and stop from the menu, the shortcut and Settings; the bubble shows interim and final text from a video with speech |
 | Speech model upgrade | An existing 1120 ms install (`encoder.mlmodelc` + marker) starts captions with no download, also with `encoder_v2.mlmodelc` beside it, which is listed under Old model files. An install with only the old 2240 ms model shows a Download control; after it, captions start, and the 2240 ms folder appears under Old model files |
 | Translation | With MADLAD installed, whole-sentence and Realtime translation show below the original; stale previews never overwrite final translations; saved transcripts keep the final translation |

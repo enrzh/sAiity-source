@@ -106,7 +106,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// one place their commands are connected to `captions`. Launch calls it;
     /// tests call the same function, so a broken connection fails them.
     func connectSession() {
-        // Every CaptionSession command (Start/Stop, recording, microphone,
+        // Every CaptionSession command (Start/Stop, recording,
         // pause length, translation timing, bubble reset) goes to the pipeline
         // attached here, including stopping it and dropping loaded models
         // before a delete.

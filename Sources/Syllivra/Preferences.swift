@@ -54,7 +54,6 @@ final class Preferences: @unchecked Sendable {
         static let translationTiming = "translationTiming"
 
         // Capture
-        static let includeMicrophone = "includeMicrophone"
         static let captureAppBundleID = "captureAppBundleID"
         static let speechGapEnabled = "speechGapEnabled"
         static let speechGapHoldMs = "speechGapHoldMs"
@@ -204,12 +203,6 @@ final class Preferences: @unchecked Sendable {
     }
 
     // MARK: - Capture
-
-    /// Mix the microphone into recognition. Off by default.
-    var includeMicrophone: Bool {
-        get { read(\.includeMicrophone) { $0.bool(forKey: Key.includeMicrophone) } }
-        set { write(\.includeMicrophone) { $0.set(newValue, forKey: Key.includeMicrophone) } }
-    }
 
     /// Bundle id of the single app to capture, or nil for the whole mix.
     var captureAppBundleID: String? {

@@ -21,6 +21,5 @@ import Testing
         #expect(!AppPermission.screenRecording.wasAsked(in: preferences))
         defaults.set(true, forKey: "permissionAsked.screenRecording")
         #expect(AppPermission.screenRecording.wasAsked(in: preferences))
-        #expect(!AppPermission.microphone.wasAsked(in: preferences))
     }
 }

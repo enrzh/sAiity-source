@@ -145,10 +145,6 @@ if [ -f Resources/Localizable.xcstrings ]; then
         --output-directory "$APP/Contents/Resources"
     echo "localized: $(ls -d "$APP/Contents/Resources/"*.lproj | wc -l | tr -d ' ') languages"
 fi
-if [ -f Resources/InfoPlist.xcstrings ]; then
-    xcrun xcstringstool compile Resources/InfoPlist.xcstrings \
-        --output-directory "$APP/Contents/Resources"
-fi
 
 # Stamp the build so a bug report can name it.
 if [ -n "$GIT_VERSION" ]; then
@@ -294,11 +290,9 @@ fi
 
 if [ -n "$SIGN_ID" ] && [ "$SIGN_ID" != "-" ]; then
     # Hardened runtime + secure timestamp are both required for notarisation, and
-    # harmless before it. The entitlements file matters under hardened runtime:
-    # without audio-input there, the opt-in microphone mixing fails silently in
-    # exactly the signed builds users run.
+    # harmless before it. No entitlements: the app opens no microphone or camera.
     codesign --force --options runtime --timestamp \
-             --entitlements Resources/Syllivra.entitlements --sign "$SIGN_ID" "$APP"
+             --sign "$SIGN_ID" "$APP"
     echo "signed: $SIGN_ID"
 else
     codesign --force --sign - "$APP"

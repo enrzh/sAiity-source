@@ -62,6 +62,7 @@ import Testing
     /// Settings of the features removed to keep the app to live subtitles.
     static let removedFeatureKeys = [
         "captionIdentifySpeakers", "speakerLabelsEnabled",
+        "includeMicrophone",
     ]
 
     @Test("an install that ran the version-3 cleanup drops the removed features' settings once")

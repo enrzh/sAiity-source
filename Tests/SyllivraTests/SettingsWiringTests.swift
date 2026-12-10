@@ -143,29 +143,6 @@ extension SavedTranscriptOperationTests {
         }
     }
 
-    @Test("Switching the microphone off mid-session reaches the running capture")
-    func microphoneSettingReachesTheCapture() async {
-        await withIsolatedPreferences { preferences in
-            let app = Self.launch(preferences)
-            let state = AppState(preferences: preferences)
-            // On while idle: nothing runs, so nothing is said. The capture has
-            // no stream, so the input is never opened in a test.
-            state.includeMic = true
-            #expect(preferences.includeMicrophone)
-            try? await Task.sleep(for: .milliseconds(50))
-            let idleStatus = app.pipeline.statusLine
-
-            app.pipeline.setCaptionStateForTests(.running)
-            defer { app.pipeline.setCaptionStateForTests(.idle) }
-            state.includeMic = false
-            #expect(!preferences.includeMicrophone)
-            let released = String(localized: "Microphone released — captions continue from system audio")
-            #expect(await Self.eventually { app.pipeline.statusLine == released },
-                    "the change never reached the running pipeline (status: \(app.pipeline.statusLine), before: \(idleStatus))")
-            #expect(app.pipeline.resources.capture.micStatus == .off)
-        }
-    }
-
     @Test("Switching translation timing to Realtime translates the open sentence of the running session")
     func translationTimingReachesTheSession() async {
         await withIsolatedPreferences { preferences in

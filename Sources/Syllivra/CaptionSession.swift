@@ -113,15 +113,6 @@ final class CaptionSession {
     /// a second code path that could quietly drift from it.
     func toggle() { pipeline?.toggle() }
 
-    /// "Include my microphone" changed; a running capture must act on it now.
-    /// Switching it off must release the microphone immediately.
-    func microphoneSettingChanged() {
-        // The pipeline attached now, not whichever one is attached when the
-        // task runs.
-        guard let pipeline else { return }
-        Task { @MainActor in await pipeline.applyMicSetting() }
-    }
-
     /// The speech-gap setting changed; a running capture picks it up without
     /// waiting for the next session.
     func speechGapChanged() { pipeline?.applySpeechGapSettings() }

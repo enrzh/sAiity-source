@@ -9,12 +9,8 @@ precise about.
 - **System audio**, via ScreenCaptureKit. macOS gates this behind Screen
   Recording permission — there is no audio-only permission to ask for, which is
   why the app requests something that sounds broader than what it does.
-- **The microphone**, only if you turn on the optional **Include my
-  microphone** caption setting. It is off by default; access is requested only
-  after you turn it on, and the microphone is then mixed into recognition so
-  your side of a call is captioned too. It is opened only while captions run
-  and released when they stop. `Info.plist` declares the microphone usage
-  description for this one opt-in path.
+- **Not the microphone or the camera.** The app never opens either and
+  declares no usage description or entitlement for them.
 - **huggingface.co**, once per model, to download weights. Nothing else is
   fetched at runtime except the update feed, if you switch update checks on.
 - **The local filesystem**, under

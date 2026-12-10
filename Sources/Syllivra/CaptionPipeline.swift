@@ -223,25 +223,6 @@ final class CaptionPipeline {
         resources.capture.applySpeechGapSettings()
     }
 
-    /// "Include my microphone" changed; a running capture acts on it now.
-    func applyMicSetting() async {
-        await resources.capture.applyMicSetting()
-        // Say what happened: turning it off mid-session is exactly
-        // the moment someone wants confirmation that it is off.
-        switch resources.capture.micStatus {
-        case .off where state.isActive:
-            setStatus("Microphone released — captions continue from system audio")
-        case .mixing:
-            setStatus("Microphone added to the captions")
-        case .denied:
-            setStatus("Captions run without your microphone — allow Syllivra under System Settings → Privacy & Security → Microphone")
-        case .failed:
-            setStatus("Captions run without your microphone — it could not be started")
-        default:
-            break
-        }
-    }
-
     /// A new translation target from the menu bar or Settings. The caller
     /// swaps the translator afterwards.
     func setTranslationTarget(_ target: String?) {
@@ -277,8 +258,7 @@ final class CaptionPipeline {
                 Sessions are written to ~/Library/Application Support/de.aiity.saiity \
                 and never leave the device.
 
-                System audio includes everyone on a call — and with "Include my \
-                microphone" switched on, your own side as well. Recording other \
+                System audio includes everyone on a call. Recording other \
                 people may require their consent, or be regulated where you are — \
                 it is worth telling them.
                 """)
@@ -526,17 +506,6 @@ final class CaptionPipeline {
                 // The global hotkey gives no feedback a screen reader can
                 // perceive; a no-op unless one is listening.
                 announce(String(localized: "Captions started"))
-                // The mic is an addition; its failure is reported, never
-                // propagated — but silently running without it would break
-                // the transcript the user turned it on for.
-                switch resources.capture.micStatus {
-                case .denied:
-                    setStatus("Captions run without your microphone — allow Syllivra under System Settings → Privacy & Security → Microphone")
-                case .failed:
-                    setStatus("Captions run without your microphone — it could not be started")
-                case .off, .mixing:
-                    break
-                }
                 NSLog("Syllivra engine: started; preparing translator")
                 await translation.prepareTranslatorIfNeeded()
                 kickLiveTranslation(of: sentence.liveText,

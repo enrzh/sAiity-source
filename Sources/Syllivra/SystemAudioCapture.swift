@@ -74,13 +74,6 @@ final class SystemAudioCapture: NSObject, SCStreamOutput, @unchecked Sendable {
     private var onBuffer: (@Sendable (AVAudioPCMBuffer) -> Void)?
     private var onState: (@Sendable (State) -> Void)?
 
-    /// How the opt-in mic mixing fared at this session's start, for the UI.
-    /// A mic that cannot start never takes the captions down with it — the
-    /// mic is an addition, and its failure is reported, not propagated.
-    enum MicStatus: Equatable { case off, mixing, denied, failed }
-    private(set) var micStatus: MicStatus = .off
-    private var micMixer: MicMixer?
-
     private let lock = NSLock()
     private var lastBufferAt = Date.distantPast
     /// Consecutive digital-silence frames. Capture queue and `stop()` both write
@@ -112,61 +105,6 @@ final class SystemAudioCapture: NSObject, SCStreamOutput, @unchecked Sendable {
     /// enabled flag it mirrors from `SpeechGap.enabled` plus the diagnostics
     /// window and the per-session fire count.
     let gapGate = SpeechGapGate(holdFrames: 36_000)
-
-    /// Apply the microphone setting to a session that is already running.
-    ///
-    /// Switching it off has to take effect NOW, not at the next start. The
-    /// setting was read once in `start()`, so turning it off mid-session left
-    /// the input tap open — and macOS quite correctly went on showing the
-    /// microphone as in use, in an app whose whole argument is that it does
-    /// not listen to you unless you ask it to. A privacy control that applies
-    /// later is not a privacy control.
-    ///
-    /// Switching it on mid-session works too, and asks for permission the same
-    /// way `start()` does.
-    func applyMicSetting() async {
-        let wanted = MicMix.enabled
-        let running = lock.withLock { micMixer != nil }
-        guard wanted != running else { return }
-
-        if !wanted {
-            let m = lock.withLock { () -> MicMixer? in
-                let old = micMixer
-                micMixer = nil          // the audio callback sees nil from here
-                return old
-            }
-            m?.stop()
-            micStatus = .off
-            NSLog("Syllivra mic: released mid-session (setting turned off)")
-            return
-        }
-        // Turning it on: only meaningful while a stream is actually running;
-        // otherwise the next start() will pick the setting up anyway.
-        guard stream != nil else { return }
-        guard await AVCaptureDevice.requestAccess(for: .audio) else {
-            micStatus = .denied
-            return
-        }
-        guard MicMix.shouldStart(requested: wanted, current: MicMix.enabled) else {
-            micStatus = .off
-            return
-        }
-        let m = MicMixer()
-        do {
-            try m.start(sampleRate: Self.streamSampleRate)
-            guard MicMix.shouldStart(requested: wanted, current: MicMix.enabled) else {
-                m.stop()
-                micStatus = .off
-                return
-            }
-            lock.withLock { micMixer = m }
-            micStatus = .mixing
-            NSLog("Syllivra mic: mixing into a running session (setting turned on)")
-        } catch {
-            micStatus = .failed
-            NSLog("Syllivra mic: failed to start mid-session — \(error.localizedDescription)")
-        }
-    }
 
     /// Re-read the speech-gap setting. Called on start, and again whenever the
     /// user moves the slider, so a change lands on the running session instead
@@ -244,48 +182,12 @@ final class SystemAudioCapture: NSObject, SCStreamOutput, @unchecked Sendable {
         config.minimumFrameInterval = CMTime(value: 1, timescale: 1)
         config.queueDepth = 6
 
-        // Opt-in mic mixing, before the stream starts delivering. The system
-        // permission prompt appears here on first use — only ever after the
-        // user has explicitly turned the setting on, which is the privacy
-        // contract the README states.
-        micStatus = .off
-        if MicMix.enabled {
-            if await AVCaptureDevice.requestAccess(for: .audio) {
-                let m = MicMixer()
-                do {
-                    try m.start(sampleRate: Self.streamSampleRate)
-                    lock.withLock { micMixer = m }
-                    micStatus = .mixing
-                    NSLog("Syllivra mic: mixing into recognition")
-                } catch {
-                    micStatus = .failed
-                    NSLog("Syllivra mic: failed to start — \(error.localizedDescription)")
-                }
-            } else {
-                micStatus = .denied
-                NSLog("Syllivra mic: permission denied")
-            }
-        }
 
-        // From here on the microphone may already be open, so every exit has
-        // to close it. Without this a failed stream start — or a Stop landing
-        // during one — left the engine running with nothing consuming it: the
-        // orange mic indicator lit, in an app that had just failed to start
-        // captions. Nothing outside this type can see micMixer, so the
-        // cleanup cannot be left to the caller.
-        do {
-            let s = SCStream(filter: filter, configuration: config, delegate: nil)
-            try s.addStreamOutput(self, type: .audio,
-                                  sampleHandlerQueue: DispatchQueue(label: "captions.audio"))
-            try await s.startCapture()
-            self.stream = s
-        } catch {
-            lock.withLock { () -> MicMixer? in
-                let m = micMixer; micMixer = nil; return m
-            }?.stop()
-            micStatus = .off
-            throw error
-        }
+        let s = SCStream(filter: filter, configuration: config, delegate: nil)
+        try s.addStreamOutput(self, type: .audio,
+                              sampleHandlerQueue: DispatchQueue(label: "captions.audio"))
+        try await s.startCapture()
+        self.stream = s
 
         lock.withLock { lastBufferAt = Date() }
         gapGate.reset()
@@ -296,11 +198,6 @@ final class SystemAudioCapture: NSObject, SCStreamOutput, @unchecked Sendable {
         watchdog?.cancel()
         watchdog = nil
         try? await stream?.stopCapture()
-        // After stopCapture, so no buffer callback can race the teardown.
-        lock.withLock { () -> MicMixer? in
-            let m = micMixer; micMixer = nil; return m
-        }?.stop()
-        micStatus = .off
         stream = nil
         converter = nil
         onBuffer = nil
@@ -348,18 +245,6 @@ final class SystemAudioCapture: NSObject, SCStreamOutput, @unchecked Sendable {
 
         lock.withLock { lastBufferAt = Date() }
 
-        // Mic joins the stream BEFORE gap detection on purpose: the user
-        // speaking is not a pause, and their sentences should close on their
-        // own pauses like everyone else's.
-        //
-        // Read under the lock: this runs on the capture queue ~50×/s while the
-        // setting can be switched off from the main actor, and tearing the
-        // mixer down underneath an unsynchronised read of the reference is a
-        // use-after-free waiting for a user who flips the toggle mid-sentence.
-        let mixer = lock.withLock { micMixer }
-        if let mixer, let ch = pcm.floatChannelData {
-            mixer.mix(into: ch[0], count: Int(pcm.frameLength))
-        }
         classify(pcm)
 
         if pcm.format.sampleRate == target.sampleRate,

@@ -199,10 +199,6 @@ struct CaptionsView: View {
                     Text(verbatim: app.name).tag(Optional(app.bundleID))
                 }
             }
-            Toggle(isOn: $state.includeMic) {
-                Text("Include my microphone")
-                Text("For calls: adds your own voice, which system audio does not carry.")
-            }
             Toggle(isOn: $state.speechGapEnabled) {
                 Text("End a sentence on a pause")
                 Text("Most speech has no punctuation, so a pause is what finishes a line for translation.")

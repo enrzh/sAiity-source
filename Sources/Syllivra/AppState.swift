@@ -153,21 +153,6 @@ final class AppState {
     }
 
 
-    /// Mix the microphone into recognition — the one deliberate exception to
-    /// "the microphone is never opened". Opt-in, loudly labelled, and the
-    /// permission prompt only ever appears after this is switched on.
-    var includeMic: Bool {
-        get { preferences.includeMicrophone }
-        set {
-            guard newValue != preferences.includeMicrophone else { return }
-            preferences.includeMicrophone = newValue
-            // Live, not at the next start. Switching this off must release the
-            // microphone immediately — leaving the input open after the user
-            // said stop is the one thing this app cannot be seen doing.
-            CaptionSession.shared.microphoneSettingChanged()
-        }
-    }
-
     struct RunningApp: Sendable {
         let bundleID: String
         let name: String

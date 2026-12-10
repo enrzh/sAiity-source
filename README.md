@@ -28,7 +28,6 @@ Setup is one screen. Press **Turn On Captions**: Syllivra asks macOS for **Scree
 
 You can open setup again from Settings → General → **Run Setup Again…**.
 
-The **Microphone** permission is not part of setup. macOS asks for it only when you turn on **Include my microphone** (see below).
 
 ## Using captions
 
@@ -42,7 +41,6 @@ The **Microphone** permission is not part of setup. macOS asks for it only when 
 Under **Advanced** on the Captions page:
 
 - **Listen to**: everything the Mac plays, or one running app.
-- **Include my microphone**: mixes your own voice into recognition, for calls, where system audio carries only the other side. Off by default.
 - **End a sentence on a pause**, with an adjustable pause length.
 - **Vocabulary**: up to 50 names and terms to spell your way, and explicit whole-phrase corrections (heard text and its replacement). Nothing is learned automatically.
 - **Announce captions to VoiceOver**.
@@ -96,7 +94,7 @@ The `saiity://` scheme accepts the verbs `toggle`, `start`, `stop`, `copy`, `cop
 ## Privacy
 
 - System audio is captured with ScreenCaptureKit, gated by the Screen & System Audio Recording permission. Syllivra's own audio is excluded from the capture.
-- The microphone is opened only while **Include my microphone** is on. The usage description in `Info.plist` and the audio-input entitlement exist for that setting alone. There is no camera access.
+- The microphone and camera are never opened; the app has no usage description or entitlement for either.
 - Recognition, translation and transcripts run on the Mac. Audio is not written to disk.
 - Network access, as far as the app's own code goes: model downloads from huggingface.co (Nemotron and MADLAD-400-3B), started by a Download button in Setup, Captions or Models, or by a session that needs a model that is missing (the code downloads Nemotron and MADLAD in that case), and Sparkle update checks against the feed `https://enrzh.github.io/sAiity/appcast.xml`. Automatic update checks are off until you choose them; **Check for Updates…** in the menu checks on request. The app code contains no other network calls. The Nemotron download is made by the FluidAudio library; the MADLAD download is made by the app's own `HubFileDownloader` (`Vendor/MADLADKit/HubFileDownloader.swift`).
 - Diagnostics (Settings → General → **Save Diagnostics…**) write a text file with timings and settings for bug reports, without your words.
@@ -195,7 +193,7 @@ With `madlad`, MADLAD must be installed, every fixture needs a manifest entry `e
 
 | Path | Responsibility |
 | --- | --- |
-| Sources/Syllivra/SystemAudioCapture.swift | ScreenCaptureKit capture and optional microphone mix |
+| Sources/Syllivra/SystemAudioCapture.swift | ScreenCaptureKit system-audio capture |
 | Sources/Syllivra/StreamingASRBackend.swift | Streaming recognition, partial text, pauses and sentence commits |
 | Sources/Syllivra/SpeechModel.swift | The speech model's files, install check, download and backend |
 | Sources/Syllivra/NemotronBackend.swift | Nemotron CoreML streaming engine |

@@ -1,4 +1,3 @@
-import AVFoundation
 import AppKit
 import CoreGraphics
 
@@ -7,14 +6,13 @@ import CoreGraphics
 /// Setup, General settings and Captions each used to carry their own copy of
 /// these checks, with different wording and different buttons.
 enum AppPermission: String, CaseIterable, Identifiable, Sendable {
-    case microphone, screenRecording
+    case screenRecording
 
     var id: String { rawValue }
 
     /// The name System Settings uses, so the user can find the same row there.
     var title: String {
         switch self {
-        case .microphone: String(localized: "Microphone")
         case .screenRecording: String(localized: "Screen & System Audio Recording")
         }
     }
@@ -22,13 +20,11 @@ enum AppPermission: String, CaseIterable, Identifiable, Sendable {
     /// What Syllivra does with it, in one short sentence.
     var purpose: String {
         switch self {
-        case .microphone: String(localized: "Adds your voice to the captions when Include my microphone is on.")
         case .screenRecording: String(localized: "Hears what your Mac plays, for captions. Nothing is recorded.")
         }
     }
 
-    /// Captions cannot run without these. The microphone is optional: it is
-    /// only opened when "Include my microphone" is on.
+    /// Captions cannot run without these.
     static let requiredForCaptions: [AppPermission] = [.screenRecording]
 
     enum Status: Equatable, Sendable {
@@ -42,12 +38,6 @@ enum AppPermission: String, CaseIterable, Identifiable, Sendable {
 
     var status: Status {
         switch self {
-        case .microphone:
-            switch AVCaptureDevice.authorizationStatus(for: .audio) {
-            case .authorized: .granted
-            case .notDetermined: .notAsked
-            default: .off
-            }
         case .screenRecording:
             Self.screenRecordingStatus(granted: CGPreflightScreenCaptureAccess(),
                                        asked: wasAsked())
@@ -76,29 +66,18 @@ enum AppPermission: String, CaseIterable, Identifiable, Sendable {
     /// also open System Settings instead of appearing to do nothing.
     @MainActor
     func request(in preferences: Preferences = .shared) {
-        if self == .microphone {
-            if status == .notAsked {
-                AVCaptureDevice.requestAccess(for: .audio) { _ in }
-            } else {
-                openSettings()
-            }
-            return
-        }
         let askedBefore = wasAsked(in: preferences)
         preferences.setPermissionAsked(self)
         let granted: Bool
         switch self {
         case .screenRecording:
             granted = CGRequestScreenCaptureAccess()
-        case .microphone:
-            granted = true
         }
         if askedBefore, !granted { openSettings() }
     }
 
     var settingsURL: URL? {
         let pane = switch self {
-        case .microphone: "Privacy_Microphone"
         case .screenRecording: "Privacy_ScreenCapture"
         }
         return URL(string: "x-apple.systempreferences:com.apple.preference.security?\(pane)")

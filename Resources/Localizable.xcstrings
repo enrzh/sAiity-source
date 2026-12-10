@@ -1985,64 +1985,6 @@
         }
       }
     },
-    "Captions run without your microphone — allow Syllivra under System Settings → Privacy & Security → Microphone": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Untertitel laufen ohne dein Mikrofon – erlaube Syllivra unter Systemeinstellungen → Datenschutz & Sicherheit → Mikrofon"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Los subtítulos funcionan sin tu micrófono — permite Syllivra en Ajustes del Sistema → Privacidad y seguridad → Micrófono"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Les sous-titres fonctionnent sans votre microphone — autorisez Syllivra dans Réglages Système → Confidentialité et sécurité → Microphone"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "字幕はマイクなしで動作しています — 「システム設定」→「プライバシーとセキュリティ」→「マイク」でSyllivraを許可してください"
-          }
-        }
-      }
-    },
-    "Captions run without your microphone — it could not be started": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Untertitel laufen ohne dein Mikrofon – es ließ sich nicht starten"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Los subtítulos funcionan sin tu micrófono — no se pudo iniciar"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Les sous-titres fonctionnent sans votre microphone — il n'a pas pu être démarré"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "字幕はマイクなしで動作しています — マイクを開始できませんでした"
-          }
-        }
-      }
-    },
     "Captions started": {
       "extractionState": "manual",
       "localizations": {
@@ -3351,35 +3293,6 @@
         }
       }
     },
-    "Include my microphone": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mein Mikrofon einbeziehen"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Incluir mi micrófono"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Inclure mon microphone"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "自分のマイクも含める"
-          }
-        }
-      }
-    },
     "Keep everything": {
       "extractionState": "manual",
       "localizations": {
@@ -3730,64 +3643,6 @@
         }
       }
     },
-    "Microphone added to the captions": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mikrofon zu den Untertiteln hinzugefügt"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Micrófono añadido a los subtítulos"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Microphone ajouté aux sous-titres"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "マイクを字幕に追加しました"
-          }
-        }
-      }
-    },
-    "Microphone released — captions continue from system audio": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mikrofon freigegeben – Untertitel laufen mit Systemton weiter"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Micrófono liberado: los subtítulos continúan con el audio del sistema"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Microphone libéré — les sous-titres continuent avec l’audio système"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "マイクを解放しました。字幕はシステムオーディオで続きます"
-          }
-        }
-      }
-    },
     "Models": {
       "localizations": {
         "de": {
@@ -3961,35 +3816,6 @@
         }
       }
     },
-    "No microphone is available on this Mac.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Auf diesem Mac ist kein Mikrofon verfügbar."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No hay ningún micrófono disponible en este Mac."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aucun microphone n’est disponible sur ce Mac."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "このMacで使用できるマイクがありません。"
-          }
-        }
-      }
-    },
     "Allowed": {
       "extractionState": "manual",
       "localizations": {
@@ -4015,35 +3841,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "許可済み"
-          }
-        }
-      }
-    },
-    "Microphone": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mikrofon"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Micrófono"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Microphone"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "マイク"
           }
         }
       }
@@ -7025,15 +6822,6 @@
         "ja": { "stringUnit": { "state": "translated", "value": "画面収録とシステムオーディオ録音" } }
       }
     },
-    "Adds your voice to the captions when Include my microphone is on.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Fügt deine Stimme zu den Untertiteln hinzu, wenn „Mein Mikrofon einbeziehen“ aktiv ist." } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Ajoute votre voix aux sous-titres lorsque « Inclure mon microphone » est activé." } },
-        "es": { "stringUnit": { "state": "translated", "value": "Añade tu voz a los subtítulos cuando «Incluir mi micrófono» está activado." } },
-        "ja": { "stringUnit": { "state": "translated", "value": "「自分のマイクも含める」がオンのとき、あなたの声を字幕に加えます。" } }
-      }
-    },
     "Hears what your Mac plays, for captions. Nothing is recorded.": {
       "extractionState": "manual",
       "localizations": {
@@ -7122,15 +6910,6 @@
         "fr": { "stringUnit": { "state": "translated", "value": "Écouter" } },
         "es": { "stringUnit": { "state": "translated", "value": "Escuchar" } },
         "ja": { "stringUnit": { "state": "translated", "value": "聞き取る対象" } }
-      }
-    },
-    "For calls: adds your own voice, which system audio does not carry.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": { "stringUnit": { "state": "translated", "value": "Für Anrufe: fügt deine eigene Stimme hinzu, die das Systemaudio nicht enthält." } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Pour les appels : ajoute votre propre voix, absente de l’audio du système." } },
-        "es": { "stringUnit": { "state": "translated", "value": "Para llamadas: añade tu propia voz, que el audio del sistema no incluye." } },
-        "ja": { "stringUnit": { "state": "translated", "value": "通話向け：システム音声に含まれない自分の声を追加します。" } }
       }
     },
     "Most speech has no punctuation, so a pause is what finishes a line for translation.": {

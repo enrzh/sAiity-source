@@ -40,15 +40,7 @@
   <key>NSHumanReadableCopyright</key><string>On-device live subtitles. See Credits in the app's About window.</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
   <!-- ScreenCaptureKit system-audio capture triggers the Screen Recording
-       prompt, which macOS does not gate on an Info.plist string.
-
-       The microphone entry backs exactly ONE opt-in setting ("Include my
-       microphone", off by default): system audio on a call carries only the
-       remote side, so without it a transcript misses the user's own half.
-       The prompt is only ever triggered after the user turns that setting
-       on. There is deliberately NO camera entry — the app has no camera call
-       site, and declaring intent it does not have is both untrue and an
-       automatic App Store 5.1.1 rejection. -->
-  <key>NSMicrophoneUsageDescription</key><string>Used to include your voice in captions when you turn that on. Audio stays on this Mac.</string>
+       prompt, which macOS does not gate on an Info.plist string. There is
+       deliberately no microphone or camera entry: the app opens neither. -->
 </dict>
 </plist>
