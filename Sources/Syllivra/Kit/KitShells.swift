@@ -50,12 +50,16 @@ struct SidebarItem: View {
     let symbol: String
     let title: String
     let selected: Bool
+    /// ↑/↓ (and ←/→) on a focused item: −1 moves down the list, +1 up.
+    var step: ((Int) -> Void)?
     let action: () -> Void
 
-    init(symbol: String, title: String, selected: Bool, action: @escaping () -> Void) {
+    init(symbol: String, title: String, selected: Bool, step: ((Int) -> Void)? = nil,
+         action: @escaping () -> Void) {
         self.symbol = symbol
         self.title = title
         self.selected = selected
+        self.step = step
         self.action = action
     }
 
@@ -82,7 +86,7 @@ struct SidebarItem: View {
         }
         .kitFocusRing(state.focused, radius: KitRadius.sm, offset: 0)
         .controlSurface(ControlBehavior(role: .radioButton, label: title, value: selected ? "1" : "0",
-                                        press: action), state: $live)
+                                        press: action, step: step), state: $live)
     }
 }
 

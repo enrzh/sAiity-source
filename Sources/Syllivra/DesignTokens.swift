@@ -1,30 +1,8 @@
 import AppKit
-import SwiftUI
 
-/// The spacing scale and text styles the setup window draws with, and the
-/// caption bubble's own metrics. System controls keep their own metrics; these are for
-/// the places where the app lays things out itself, so those places agree.
+/// The caption bubble's own metrics. Every other surface draws with the kit
+/// (`Kit/`); these are the numbers only the bubble and its preview use.
 enum Tokens {
-    /// A 4-point scale. Anything the app spaces by hand picks one of these.
-    enum Space {
-        static let xxs: CGFloat = 4
-        static let xs: CGFloat = 8
-        static let s: CGFloat = 12
-        static let m: CGFloat = 16
-        static let l: CGFloat = 20
-        static let xl: CGFloat = 24
-        static let xxl: CGFloat = 32
-    }
-
-    /// Text styles for the app's own SwiftUI surfaces.
-    enum Text {
-        static let title = Font.title2.weight(.semibold)
-        static let headline = Font.headline
-        static let body = Font.body
-        static let secondary = Font.callout
-        static let caption = Font.caption
-    }
-
     /// The caption bubble's own numbers, on the kit's grammar: a capsule
     /// (`KitCapsule`) with a 36 pt header strip, caption rows on the 16 pt
     /// text rail, and the Background setting's legibility aids.

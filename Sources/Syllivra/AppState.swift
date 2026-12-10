@@ -147,6 +147,10 @@ final class AppState {
         set { preferences.captionStyle = newValue }
     }
 
+    /// Renders and tests set `assets` themselves; the panes' refresh must
+    /// not replace them with what this Mac has on disk.
+    func markModelsLoadedForTesting() { modelsLoaded = true }
+
     private func applyModelInventory(_ inventory: ModelInventory) {
         assets = inventory.assets
         loadFailures = LoadHealth.all

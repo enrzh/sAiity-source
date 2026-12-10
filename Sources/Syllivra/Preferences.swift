@@ -64,7 +64,6 @@ final class Preferences: @unchecked Sendable {
         static let onboardingCompletedVersion = "onboardingCompletedVersion"
         static let onboardingDismissedVersion = "onboardingDismissedVersion"
         static let onboardingResumeStep = "onboardingResumeStep"
-        static let settingsSidebarVisible = "syllivra.settings.sidebarVisible"
         /// Sparkle's own key; Sparkle reads it directly.
         static let automaticUpdateChecks = "SUEnableAutomaticChecks"
 
@@ -270,12 +269,6 @@ final class Preferences: @unchecked Sendable {
     var automaticUpdateChecks: Bool {
         get { read(\.automaticUpdateChecks) { $0.bool(forKey: Key.automaticUpdateChecks) } }
         set { write(\.automaticUpdateChecks) { $0.set(newValue, forKey: Key.automaticUpdateChecks) } }
-    }
-
-    /// The settings window's sidebar is shown. Defaults on.
-    var settingsSidebarVisible: Bool {
-        get { read(\.settingsSidebarVisible) { $0.object(forKey: Key.settingsSidebarVisible) as? Bool ?? true } }
-        set { write(\.settingsSidebarVisible) { $0.set(newValue, forKey: Key.settingsSidebarVisible) } }
     }
 
     // MARK: - Helpers

@@ -86,16 +86,20 @@ struct KitSlider: View {
     let label: String
     /// The value as the row shows and VoiceOver reads it ("60 %").
     let display: String
+    /// What VoiceOver reads instead of `display`, when the short form is
+    /// not a word ("60 %" → "60 percent").
+    var spoken: String?
     var width: CGFloat = 160
     /// Arrow keys and VoiceOver move by this much.
     var step: Double
 
     init(value: Binding<Double>, in range: ClosedRange<Double> = 0...1, label: String, display: String,
-         width: CGFloat = 160, step: Double? = nil) {
+         spoken: String? = nil, width: CGFloat = 160, step: Double? = nil) {
         _value = value
         self.range = range
         self.label = label
         self.display = display
+        self.spoken = spoken
         self.width = width
         self.step = step ?? (range.upperBound - range.lowerBound) / 20
     }
@@ -128,7 +132,7 @@ struct KitSlider: View {
             .frame(width: width, height: 22)
             .contentShape(Rectangle())
             .controlSurface(ControlBehavior(
-                role: .slider, label: label, value: display, enabled: enabled,
+                role: .slider, label: label, value: spoken ?? display, enabled: enabled,
                 step: { by in value = (value + Double(by) * step).clamped(to: range) },
                 drag: { x, _ in
                     let knobFraction = (x * width - Self.knob / 2) / max(1, travel)
@@ -137,7 +141,9 @@ struct KitSlider: View {
             Text(verbatim: display)
                 .kitType(TypeRole.description.tabularFigures)
                 .foregroundStyle(theme.textFaint)
-                .frame(width: 36, alignment: .trailing)
+                .lineLimit(1)
+                .fixedSize()
+                .frame(minWidth: 44, alignment: .trailing)
                 .accessibilityHidden(true)
         }
         .opacity(enabled ? 1 : 0.5)

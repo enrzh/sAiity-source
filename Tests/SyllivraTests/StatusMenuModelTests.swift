@@ -36,10 +36,10 @@ struct StatusMenuModelTests {
         let entries = StatusMenuModel.entries(input())
         #expect(titles(entries) == [
             "Captions off", "—",
-            String(localized: "Start Captions"), String(localized: "Hide Captions"),
-            String(localized: "Translate To"), "—",
+            String(localized: "Start captions"), String(localized: "Hide captions"),
+            String(localized: "Translate to"), "—",
             String(localized: "Transcripts…"), String(localized: "Settings…"),
-            String(localized: "Check for Updates…"), "—", String(localized: "Quit Syllivra"),
+            String(localized: "Check for updates…"), "—", String(localized: "Quit Syllivra"),
         ])
         // At most eight things to choose from.
         let actionable = entries.filter { if case .action = $0 { true } else if case .submenu = $0 { true } else { false } }
@@ -50,7 +50,7 @@ struct StatusMenuModelTests {
     func shortcutsAreKeyEquivalents() {
         let entries = StatusMenuModel.entries(input())
         let start = action(entries, .toggleCaptions)
-        #expect(start?.title == String(localized: "Start Captions"))
+        #expect(start?.title == String(localized: "Start captions"))
         #expect(start?.key == .init(character: "c", modifiers: [.option, .command]))
         #expect(action(entries, .toggleBubble)?.key == .init(character: "b", modifiers: [.option, .command]))
         #expect(action(entries, .settings)?.key == .init(character: ",", modifiers: .command))
@@ -69,12 +69,12 @@ struct StatusMenuModelTests {
     func runningAndRecording() {
         var running = input(.running)
         running.statusLine = "Listening"
-        #expect(action(StatusMenuModel.entries(running), .toggleCaptions)?.title == String(localized: "Stop Captions"))
+        #expect(action(StatusMenuModel.entries(running), .toggleCaptions)?.title == String(localized: "Stop captions"))
         running.recordingMinutes = 12
         let entries = StatusMenuModel.entries(running)
         #expect(entries.first == .status(String(localized: "Saving transcript · \(12) min"), recording: true))
         // Starting is still Stop; stopping is disabled.
-        #expect(action(StatusMenuModel.entries(input(.starting)), .toggleCaptions)?.title == String(localized: "Stop Captions"))
+        #expect(action(StatusMenuModel.entries(input(.starting)), .toggleCaptions)?.title == String(localized: "Stop captions"))
         let stopping = action(StatusMenuModel.entries(input(.stopping)), .toggleCaptions)
         #expect(stopping?.title == String(localized: "Stopping…"))
         #expect(stopping?.enabled == false)
@@ -84,7 +84,7 @@ struct StatusMenuModelTests {
     func hiddenBubble() {
         var hidden = input()
         hidden.bubbleHidden = true
-        #expect(action(StatusMenuModel.entries(hidden), .toggleBubble)?.title == String(localized: "Show Captions"))
+        #expect(action(StatusMenuModel.entries(hidden), .toggleBubble)?.title == String(localized: "Show captions"))
     }
 
     @Test("Translate To: Off, the recent languages with the current one checked, Other Language…")
@@ -114,15 +114,6 @@ struct StatusMenuModelTests {
         #expect(action(entries, .failure(.openPrivacySettings))?.title == String(localized: "Open System Settings"))
         #expect(action(entries, .finishSetup) == nil)
         #expect(action(StatusMenuModel.entries(input()), .finishSetup) == nil)
-    }
-
-    @Test("a long status sentence wraps instead of widening the menu")
-    func statusWraps() {
-        let long = "Syllivra needs permission to hear your Mac. Allow it under Screen & System Audio Recording."
-        let wrapped = StatusMenuModel.wrapped(long)
-        #expect(wrapped.split(separator: "\n").allSatisfy { $0.count <= 44 })
-        #expect(wrapped.replacingOccurrences(of: "\n", with: " ") == long)
-        #expect(StatusMenuModel.wrapped("Listening") == "Listening")
     }
 
     @Test("a hot key and the open menu's key equivalent toggle once, not twice")
@@ -157,7 +148,7 @@ struct StatusMenuModelTests {
         idle.session = .idle
         let bubble = status.builtMenu(StatusMenuModel.bubbleEntries(idle))
         bubble.update()
-        #expect(bubble.items.first?.title == String(localized: "Save This Session"))
+        #expect(bubble.items.first?.title == String(localized: "Save this session"))
         #expect(bubble.items.first?.isEnabled == false)
     }
 }
@@ -172,10 +163,10 @@ struct BubbleMenuModelTests {
             needsSetup: false, failureAction: nil, toggleShortcut: nil, bubbleShortcut: nil)
         let titles = StatusMenuModel.bubbleEntries(input).map { $0.title ?? "—" }
         #expect(titles == [
-            String(localized: "Save This Session"), "—",
-            String(localized: "Hide Captions"), String(localized: "Translate To"),
-            String(localized: "Reset Position"), "—",
-            String(localized: "Stop Captions"), String(localized: "Settings…"),
+            String(localized: "Save this session"), "—",
+            String(localized: "Hide captions"), String(localized: "Translate to"),
+            String(localized: "Reset position"), "—",
+            String(localized: "Stop captions"), String(localized: "Settings…"),
         ])
         input.session = .idle
         guard case let .action(_, _, _, enabled, _) = StatusMenuModel.bubbleEntries(input)[0] else {

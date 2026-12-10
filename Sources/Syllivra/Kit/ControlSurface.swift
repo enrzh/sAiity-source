@@ -53,14 +53,23 @@ private struct ControlSurfaceRepresentable: NSViewRepresentable {
     let behavior: ControlBehavior
     @Binding var state: ControlState
 
+    /// A control inside `.disabled(true)` (a window under a dialog) is
+    /// disabled however it was built.
+    private func effective(_ context: Context) -> ControlBehavior {
+        var behavior = behavior
+        behavior.enabled = behavior.enabled && context.environment.isEnabled
+        return behavior
+    }
+
     func makeNSView(context: Context) -> ControlSurfaceView {
         let view = ControlSurfaceView()
-        view.behavior = behavior
+        view.behavior = effective(context)
         view.onState = { new in if state != new { state = new } }
         return view
     }
 
     func updateNSView(_ view: ControlSurfaceView, context: Context) {
+        let behavior = effective(context)
         view.behavior = behavior
         view.onState = { new in if state != new { state = new } }
         if !behavior.enabled, view.window?.firstResponder === view {

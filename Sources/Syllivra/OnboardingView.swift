@@ -119,8 +119,11 @@ struct OnboardingView: View {
     /// app; set by snapshot renders, which cannot change the real permission.
     var permissionOverride: AppPermission.Status? = nil
     @State private var permissions = PermissionMonitor()
+    @Environment(\.kitTheme) private var theme
 
-    static let size = NSSize(width: 480, height: 400)
+    static let size = NSSize(width: 640, height: 600)
+    /// The centred column: header, card and button.
+    static let columnWidth: CGFloat = 440
 
     private var permissionStatus: AppPermission.Status {
         permissionOverride ?? permissions.status(.screenRecording)
@@ -128,205 +131,168 @@ struct OnboardingView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            header
-            Group {
-                switch model.phase {
-                case .intro: intro
-                case .working: working
-                case .done: done
-                }
+            Spacer(minLength: KitSpace.xxxl)
+            VStack(spacing: KitSpace.xl) {
+                header
+                KitCard { rows }
+                action
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            Divider()
-            footer
+            .frame(width: Self.columnWidth)
+            Spacer(minLength: KitSpace.xl)
+            privacy
+                .padding(.bottom, KitSpace.xl)
         }
-        .frame(width: Self.size.width, height: Self.size.height)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(theme.bgDeep)
         .task { await permissions.watch() }
         .task(id: model.phase == .working) { await model.watch() }
     }
 
-    private var title: LocalizedStringKey {
+    // MARK: Header
+
+    private var heading: String {
         switch model.phase {
-        case .intro: "Live subtitles for anything your Mac is playing."
-        case .working: "Setting up captions…"
-        case .done: "Captions are on."
+        case .intro: String(localized: "Live captions for your Mac")
+        case .working: String(localized: "Setting up captions…")
+        case .done: String(localized: "Captions are on")
+        }
+    }
+
+    private var line: String {
+        switch model.phase {
+        case .intro: String(localized: "Syllivra writes what your Mac plays as captions on screen.")
+        case .working: String(localized: "Captions start on their own once both are ready.")
+        case .done: String(localized: "They show in a bubble near the bottom of the screen.")
         }
     }
 
     private var header: some View {
-        VStack(spacing: Tokens.Space.xs) {
+        VStack(spacing: KitSpace.m) {
             Image(nsImage: NSApp.applicationIconImage)
                 .resizable()
                 .frame(width: 64, height: 64)
                 .accessibilityHidden(true)
-            Text(title)
-                .font(Tokens.Text.title)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .frame(maxWidth: 400)
-        .padding(.top, Tokens.Space.xl)
-        .padding(.bottom, Tokens.Space.xxs)
-    }
-
-    // MARK: Intro
-
-    private var intro: some View {
-        Form {
-            Section {
-                Text("Syllivra listens to what your Mac plays and shows it as captions. macOS asks once for Screen & System Audio Recording.")
-                    .fixedSize(horizontal: false, vertical: true)
-                Text("Everything runs on this Mac. No audio, video or text ever leaves it.")
-                    .foregroundStyle(.secondary)
+            VStack(spacing: KitSpace.s) {
+                Text(verbatim: heading)
+                    .kitType(.headline)
+                    .foregroundStyle(theme.textBase)
+                    .multilineTextAlignment(.center)
+                    .accessibilityAddTraits(.isHeader)
+                Text(verbatim: line)
+                    .kitType(.body)
+                    .foregroundStyle(theme.textMuted)
+                    .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Section {
-                Toggle(isOn: $model.wantsAutoUpdates) {
-                    Text("Check for updates automatically")
-                    Text("About once a day. Sends no audio, text or identifiers.")
+        }
+    }
+
+    // MARK: Card
+
+    @ViewBuilder
+    private var rows: some View {
+        switch model.phase {
+        case .intro:
+            SettingRow(symbol: "waveform", title: AppPermission.screenRecording.title,
+                       description: String(localized: "macOS asks once. Nothing is recorded")) {
+                EmptyView()
+            }
+            SettingRow(symbol: "arrow.down.circle", title: String(localized: "Speech model"),
+                       description: String(localized: "One download of \(ModelRegistry.format(model.recognitionAsset.advertisedBytes ?? 0))")) {
+                EmptyView()
+            }
+            ToggleRow(symbol: "arrow.triangle.2.circlepath", title: String(localized: "Check for updates automatically"),
+                      description: String(localized: "About once a day. Sends no audio, text or identifiers."),
+                      isOn: $model.wantsAutoUpdates)
+        case .working:
+            SettingRow(symbol: "waveform", title: AppPermission.screenRecording.title,
+                       description: AppPermission.screenRecording.purpose) {
+                PermissionControl(permission: .screenRecording, status: permissionStatus)
+            }
+            downloadRow
+        case .done:
+            SettingRow(symbol: "hand.draw", title: String(localized: "Move the bubble"),
+                       description: String(localized: "Drag it anywhere; it remembers the spot")) {
+                EmptyView()
+            }
+            SettingRow(symbol: "menubar.rectangle", title: String(localized: "Stop, hide or translate"),
+                       description: String(localized: "From the Syllivra icon in the menu bar")) {
+                if let shortcut = HotKeyCenter.shortcut(for: .toggleCaptions) {
+                    KitKeyTray(label: shortcut.displayString, keys: shortcut.keycaps)
                 }
             }
         }
-        .formStyle(.grouped)
-        .scrollDisabled(true)
-    }
-
-    // MARK: Working
-
-    private var working: some View {
-        Form {
-            Section {
-                PermissionRow(permission: .screenRecording, status: permissionStatus)
-                downloadRow
-            }
-            if let error = model.state.modelError {
-                Section {
-                    // The error and the one thing to do about it.
-                    LabeledContent {
-                        Button("Try Again") {
-                            model.state.modelError = nil
-                            model.resume()
-                        }
-                    } label: {
-                        Label {
-                            Text(verbatim: error).fixedSize(horizontal: false, vertical: true)
-                        } icon: {
-                            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
-                        }
-                    }
-                }
-            }
-        }
-        .formStyle(.grouped)
-        .scrollDisabled(true)
-        .task { await model.state.refreshModelsAsync(force: true) }
     }
 
     @ViewBuilder
     private var downloadRow: some View {
         let asset = model.recognitionAsset
         let status = model.state.assets.first { $0.asset.id == asset.id }
-        let downloading = model.state.activeDownload == asset.id
-        if downloading {
+        if model.state.activeDownload == asset.id {
             let row = SetupDownloadRow(progress: model.state.downloadProgress,
                                        advertisedBytes: asset.advertisedBytes)
-            VStack(alignment: .leading, spacing: Tokens.Space.xs) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text("Speech model")
-                    Spacer()
-                    if let percent = row.percent {
-                        Text(verbatim: percent).monospacedDigit().font(.body.weight(.medium))
-                    }
-                }
-                ProgressView(value: row.fraction)
-                    .progressViewStyle(.linear)
-                    .accessibilityLabel(Text("Speech model download"))
-                    .accessibilityValue(Text(verbatim: [row.percent, row.detail].compactMap { $0 }.joined(separator: ", ")))
-                HStack {
-                    Text(verbatim: row.detail).monospacedDigit().foregroundStyle(.secondary)
-                    Spacer()
-                    Button("Cancel") { model.state.cancelDownload() }
-                        .controlSize(.small)
+            SettingRow(symbol: "arrow.down.circle", title: String(localized: "Speech model"),
+                       description: row.detail) {
+                HStack(spacing: KitSpace.s) {
+                    KitProgress(fraction: row.fraction ?? 0, label: String(localized: "Speech model download"),
+                                display: [row.percent, row.detail].compactMap { $0 }.joined(separator: ", "))
+                        .frame(width: 96)
+                    Text(verbatim: row.percent ?? "")
+                        .kitType(TypeRole.label.tabularFigures)
+                        .foregroundStyle(theme.textBase)
+                        .frame(width: 40, alignment: .trailing)
+                        .accessibilityHidden(true)
+                    KitButton(String(localized: "Cancel"), size: .row) { model.state.cancelDownload() }
                 }
             }
-            .padding(.vertical, Tokens.Space.xxs)
+        } else if let error = model.state.modelError {
+            // The error and the one thing to do about it.
+            SettingRow(symbol: "exclamationmark.triangle", title: String(localized: "Speech model"),
+                       description: error, descriptionTone: .danger) {
+                KitButton(String(localized: "Try again"), size: .row) {
+                    model.state.modelError = nil
+                    model.resume()
+                }
+            }
         } else {
-            LabeledContent {
+            SettingRow(symbol: "arrow.down.circle", title: String(localized: "Speech model"),
+                       description: ModelRegistry.format(asset.advertisedBytes ?? 0)) {
                 if status?.isInstalled == true {
-                    Label("Downloaded", systemImage: "checkmark.circle.fill")
-                        .foregroundStyle(.secondary)
-                } else if model.state.modelError != nil {
-                    // The error below carries the one action.
-                    Text("Not downloaded").foregroundStyle(.secondary)
-                } else if let status {
-                    AssetControl(state: model.state, status: status, prominent: true)
-                } else {
-                    ProgressView().controlSize(.small)
-                }
-            } label: {
-                Text("Speech model")
-                Text(verbatim: ModelRegistry.format(asset.advertisedBytes ?? 0))
-            }
-        }
-    }
-
-    // MARK: Done
-
-    private var done: some View {
-        Form {
-            Section {
-                Label {
-                    Text("Captions appear in a bubble near the bottom of the screen. Drag it anywhere.")
-                        .fixedSize(horizontal: false, vertical: true)
-                } icon: {
-                    Image(systemName: "captions.bubble")
-                }
-                Label {
-                    if let shortcut = HotKeyCenter.shortcut(for: .toggleCaptions)?.displayString {
-                        Text("Stop, hide or translate them from the Syllivra icon in the menu bar, or press \(shortcut).")
-                            .fixedSize(horizontal: false, vertical: true)
-                    } else {
-                        Text("Stop, hide or translate them from the Syllivra icon in the menu bar.")
-                            .fixedSize(horizontal: false, vertical: true)
+                    HStack(spacing: KitSpace.xs) {
+                        KitIcon("checkmark", color: theme.success.fg, size: 12)
+                        Text(verbatim: String(localized: "Downloaded")).kitType(.label).foregroundStyle(theme.textMuted)
                     }
-                } icon: {
-                    Image(systemName: "menubar.arrow.up.rectangle")
+                    .accessibilityElement(children: .combine)
+                } else if let status {
+                    AssetControl(state: model.state, status: status)
                 }
             }
         }
-        .formStyle(.grouped)
-        .scrollDisabled(true)
     }
 
-    // MARK: Footer
+    // MARK: Action
 
-    private var footer: some View {
-        HStack {
-            if model.phase == .intro {
-                Text("Downloads a \(ModelRegistry.format(model.recognitionAsset.advertisedBytes ?? 0)) speech model once.")
-                    .font(Tokens.Text.secondary)
-                    .foregroundStyle(.secondary)
-            }
-            Spacer()
-            switch model.phase {
-            case .intro:
-                Button("Turn On Captions") { model.begin() }
-                    .buttonStyle(.borderedProminent)
-                    .keyboardShortcut(.defaultAction)
-            case .working:
-                // Nothing to press: setup finishes by itself once both rows
-                // are done. Keep the footer's height.
-                Button("Turn On Captions") {}
-                    .buttonStyle(.borderedProminent)
-                    .hidden()
-            case .done:
-                Button("Done") { onFinish() }
-                    .buttonStyle(.borderedProminent)
-                    .keyboardShortcut(.defaultAction)
-            }
+    @ViewBuilder
+    private var action: some View {
+        switch model.phase {
+        case .intro:
+            KitButton(String(localized: "Turn on captions"), kind: .primary) { model.begin() }
+        case .working:
+            // Nothing to press: setup finishes by itself. Keep the height.
+            KitButton(String(localized: "Turn on captions"), kind: .primary) {}.hidden()
+        case .done:
+            KitButton(String(localized: "Done"), kind: .primary) { onFinish() }
         }
-        .padding(.horizontal, Tokens.Space.l)
-        .padding(.vertical, Tokens.Space.m)
+    }
+
+    private var privacy: some View {
+        HStack(spacing: KitSpace.s) {
+            KitIcon("lock", color: theme.iconMuted, size: 12)
+            Text(verbatim: String(localized: "Everything runs on this Mac. No audio, video or text leaves it."))
+                .kitType(.description)
+                .foregroundStyle(theme.textMuted)
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -344,17 +310,24 @@ final class OnboardingWindowController: NSObject, NSWindowDelegate {
             return
         }
         let model = OnboardingModel(state: state)
-        let w = NSWindow(contentRect: NSRect(origin: .zero, size: OnboardingView.size),
-                         styleMask: [.titled, .closable],
-                         backing: .buffered, defer: false)
+        let w = SettingsChromeWindow(contentRect: NSRect(origin: .zero, size: OnboardingView.size),
+                                     styleMask: [.titled, .closable, .fullSizeContentView],
+                                     backing: .buffered, defer: false)
         w.title = String(localized: "Set up Syllivra")
-        // Give the native titlebar and window controls a solid system surface.
-        w.makeOpaqueSettingsSurface()
+        // The kit draws to the edges; the traffic lights stay.
+        w.titlebarAppearsTransparent = true
+        w.titleVisibility = .hidden
+        w.backgroundColor = .kit(\.bgDeep)
         w.center()
         w.isReleasedWhenClosed = false
         w.delegate = self
+        let modals = ModalCenter()
+        w.onEscape = { modals.handleEscape() }
         w.contentViewController = NSHostingController(
-            rootView: OnboardingView(model: model) { [weak self] in self?.window?.close() })
+            rootView: ModalHost(center: modals, state: state) {
+                OnboardingView(model: model) { [weak self] in self?.window?.close() }
+            }
+            .ignoresSafeArea())
         window = w
         ForegroundActivation.begin()
         w.makeKeyAndOrderFront(nil)

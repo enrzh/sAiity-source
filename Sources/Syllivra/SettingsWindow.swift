@@ -7,118 +7,62 @@ extension Notification.Name {
     /// broadcast: every AppState follows it, and the caption session swaps
     /// its translator.
     static let syllivraTranslateTargetChanged = Notification.Name("SyllivraTranslateTargetChanged")
-    static let syllivraSelectSettingsPane = Notification.Name("SyllivraSelectSettingsPane")
-    static let syllivraToggleSettingsSidebar = Notification.Name("SyllivraToggleSettingsSidebar")
     static let syllivraCheckForUpdates = Notification.Name("SyllivraCheckForUpdates")
 }
 
 // MARK: - Window
 
-/// The window's own translucency, as the OS draws it.
+/// The settings and transcripts window: OpenCode Desktop's layout, drawn by
+/// the kit edge to edge under a transparent title bar. The traffic lights
+/// stay and sit over the sidebar; the window has no toolbar.
 ///
-/// This is deliberately NOT a painted background. The app used to wash its
-/// windows in an accent gradient, which is the thing that made them read as a
-/// web page wearing a Mac costume. `NSVisualEffectView` blending *behind the
-/// window* is the real effect: it samples the desktop and windows underneath,
-/// reacts to the window becoming inactive, and follows light/dark and the
-/// accessibility settings without being told. The grouped form's rounded
-/// section cards then float on it, which is exactly the composition System
-/// Settings uses.
-struct VibrantBackground: NSViewRepresentable {
-    /// `.windowBackground`, not `.underWindowBackground`. The latter is the
-    /// most transparent material AppKit has — measured on screen, text in the
-    /// window *behind* Settings stayed readable through the gaps between the
-    /// section cards, which is a legibility problem dressed up as a design.
-    /// This one still tints and blurs what is behind it; it just does not
-    /// compete with the settings on top of it.
-    var material: NSVisualEffectView.Material = .windowBackground
+/// Esc closes an open dialog; ⌘1…⌘5 switch panes.
+final class SettingsChromeWindow: NSWindow {
+    /// Esc with a dialog up. True when it was handled.
+    var onEscape: (() -> Bool)?
+    /// ⌘ and a digit: the pane at that place in the sidebar.
+    var onPaneShortcut: ((Int) -> Bool)?
 
-    func makeNSView(context: Context) -> NSVisualEffectView {
-        let v = NSVisualEffectView()
-        v.material = material
-        v.blendingMode = .behindWindow
-        // Not `.active`: an inactive window whose background keeps sampling
-        // live content looks wrong next to every other window on the Mac.
-        v.state = .followsWindowActiveState
-        return v
+    override func cancelOperation(_ sender: Any?) {
+        if onEscape?() != true { super.cancelOperation(sender) }
     }
 
-    func updateNSView(_ v: NSVisualEffectView, context: Context) {
-        v.material = material
+    override func keyDown(with event: NSEvent) {
+        if event.keyCode == 53, onEscape?() == true { return }
+        super.keyDown(with: event)
+    }
+
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+        if flags == .command, let digit = event.charactersIgnoringModifiers.flatMap(Int.init),
+           onPaneShortcut?(digit) == true {
+            return true
+        }
+        return super.performKeyEquivalent(with: event)
     }
 }
-
-extension NSWindow {
-    /// Settings and setup use an opaque semantic base so the titlebar cannot
-    /// sample a bright window behind it. The content can still use its own
-    /// system materials without turning the window chrome into a see-through
-    /// layer.
-    func makeOpaqueSettingsSurface() {
-        isOpaque = true
-        backgroundColor = .windowBackgroundColor
-        titlebarAppearsTransparent = false
-    }
-}
-
-@MainActor
-private final class SettingsToolbarTarget: NSObject, NSToolbarDelegate {
-    static let sidebarIdentifier = NSToolbarItem.Identifier("Syllivra.sidebar")
-
-    @objc func toggleSidebar() {
-        NotificationCenter.default.post(name: .syllivraToggleSettingsSidebar, object: nil)
-    }
-
-    func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        [Self.sidebarIdentifier]
-    }
-
-    func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        [Self.sidebarIdentifier]
-    }
-
-    func toolbar(_ toolbar: NSToolbar,
-                 itemForItemIdentifier itemIdentifier: NSToolbarItem.Identifier,
-                 willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
-        guard itemIdentifier == Self.sidebarIdentifier else { return nil }
-        let item = NSToolbarItem(itemIdentifier: itemIdentifier)
-        let sidebarVisible = SettingsWindowController.state.preferences.settingsSidebarVisible
-        let label = sidebarVisible ? String(localized: "Hide sidebar") : String(localized: "Show sidebar")
-        item.label = label
-        item.toolTip = label
-        item.image = NSImage(systemSymbolName: "sidebar.left", accessibilityDescription: label)
-        item.isNavigational = true
-        item.target = self
-        item.action = #selector(toggleSidebar)
-        return item
-    }
-}
-
-/// The settings window keeps the standard AppKit title bar and window
-/// controls. The AppKit toolbar owns the sidebar action; the system owns
-/// resizing, minimizing, full screen, and the traffic-light state.
-final class SettingsChromeWindow: NSWindow {}
 
 @MainActor
 enum SettingsWindowController {
-    private static var window: NSWindow?
-    private static let toolbarTarget = SettingsToolbarTarget()
+    private static var window: SettingsChromeWindow?
     static let settingsWindowIdentifier = NSUserInterfaceItemIdentifier("syllivra.settings")
-    /// Shared, so the menu bar can raise a specific sheet in this window.
+    /// The frame AppKit saves and restores across launches.
+    static let frameAutosaveName = "SyllivraSettingsWindow"
+    /// Shared, so the menu bar can raise a specific dialog in this window.
     static let state = AppState(preferences: .standard)
-    static var selectedPane: SettingsPane = .captions
+    static let navigation = SettingsNavigation()
+    static let modals = ModalCenter()
+
+    static var selectedPane: SettingsPane { navigation.selection }
 
     static func openTranscript(_ session: SessionRef) {
         state.openTranscript(session)
-        selectedPane = .transcripts
-        NotificationCenter.default.post(name: .syllivraSelectSettingsPane,
-                                        object: SettingsPane.transcripts.rawValue)
-        show()
+        show(pane: .transcripts)
     }
 
-    /// Open the window on a given page.
+    /// Open the window on a given pane.
     static func show(pane: SettingsPane) {
-        selectedPane = pane
-        NotificationCenter.default.post(name: .syllivraSelectSettingsPane, object: pane.rawValue)
+        navigation.selection = pane
         show()
     }
 
@@ -130,205 +74,206 @@ enum SettingsWindowController {
             Task { await state.refresh() }
             return
         }
-        let w = SettingsChromeWindow(
-            contentRect: NSRect(x: 0, y: 0, width: defaultSize.width, height: defaultSize.height),
-            styleMask: [.titled, .closable, .miniaturizable, .resizable],
-            backing: .buffered, defer: false)
-        w.isReleasedWhenClosed = false
-        // Keep the titlebar and window controls on a stable semantic surface;
-        // only the content cards should carry the visual treatment.
-        w.makeOpaqueSettingsSurface()
-        let host = NSHostingController(
-            rootView: SettingsRootView(state: state,
-                                        initialPane: selectedPane)
-                .frame(minWidth: 760, minHeight: 480)
-                .background(VibrantBackground()))
-        host.view.wantsLayer = true
-        host.view.layer?.backgroundColor = .clear
-        w.contentViewController = host
-        w.identifier = settingsWindowIdentifier
-        let toolbar = NSToolbar(identifier: "Syllivra.SettingsToolbar")
-        toolbar.displayMode = .iconOnly
-        toolbar.delegate = toolbarTarget
-        toolbar.insertItem(withItemIdentifier: SettingsToolbarTarget.sidebarIdentifier, at: 0)
-        w.toolbar = toolbar
-        // Keep the system titlebar opaque so the window controls sit on a
-        // stable surface instead of showing the settings content through it.
-        w.titlebarAppearsTransparent = false
-        w.toolbarStyle = .unified
-        w.titleVisibility = .visible
-        w.setContentSize(defaultSize)
-        w.contentMinSize = NSSize(width: 760, height: 480)
+        let w = makeWindow(root: SettingsRootView(state: state, navigation: navigation, modals: modals))
+        w.onEscape = { modals.handleEscape() }
+        w.onPaneShortcut = { modals.isPresented ? false : navigation.select(position: $0) }
         window = w
-        w.center()
         NSApp.activate(ignoringOtherApps: true)
         w.makeKeyAndOrderFront(nil)
         applyChrome(to: w)
         Task { await state.refresh() }
     }
 
-    /// The title follows the pane on screen.
+    /// The window around `root`: full-size content, transparent title bar,
+    /// saved frame, minimum size.
+    static func makeWindow<Root: View>(root: Root) -> SettingsChromeWindow {
+        let w = SettingsChromeWindow(
+            contentRect: NSRect(origin: .zero, size: defaultSize),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+            backing: .buffered, defer: false)
+        w.isReleasedWhenClosed = false
+        w.identifier = settingsWindowIdentifier
+        w.titlebarAppearsTransparent = true
+        w.titleVisibility = .hidden
+        w.isMovableByWindowBackground = false
+        w.backgroundColor = .kit(\.bgDeep)
+        w.contentMinSize = minimumSize
+        let host = NSHostingController(rootView: root)
+        host.sizingOptions = []
+        w.contentViewController = host
+        w.setContentSize(defaultSize)
+        if !w.setFrameUsingName(frameAutosaveName) { w.center() }
+        w.setFrameAutosaveName(frameAutosaveName)
+        return w
+    }
+
+    /// The title follows the pane on screen (Window menu, Mission Control,
+    /// VoiceOver), though the title bar does not draw it.
     static func applyChrome(to window: NSWindow? = nil) {
         guard let w = window ?? self.window else { return }
-        w.title = selectedPane.windowTitle
+        w.title = selectedPane.title
     }
 
-    static func updateSidebarToolbarLabel(_ sidebarVisible: Bool) {
-        guard let item = window?.toolbar?.items.first(where: {
-            $0.itemIdentifier == SettingsToolbarTarget.sidebarIdentifier
-        }) else { return }
-        let label = sidebarVisible ? String(localized: "Hide sidebar") : String(localized: "Show sidebar")
-        item.label = label
-        item.toolTip = label
-        item.image = NSImage(systemSymbolName: "sidebar.left", accessibilityDescription: label)
-    }
-
-    /// One size for every page. The window used to grow and shrink as pages
-    /// and disclosures changed, so controls moved under the pointer.
-    static let defaultSize = NSSize(width: 880, height: 660)
-
+    static let defaultSize = NSSize(width: 960, height: 680)
+    /// Sidebar plus a transcript list and a readable detail.
+    static let minimumSize = NSSize(width: 820, height: 520)
 }
 
-// MARK: - Views
+// MARK: - Navigation
 
 enum SettingsPane: String, CaseIterable, Hashable, Identifiable {
     // Sidebar order: what is used most first. Raw values are stable names.
-    case captions, transcripts, library, setup
+    case captions, translation, library, transcripts, general
 
     var id: String { rawValue }
-    var title: LocalizedStringKey {
+
+    var title: String {
         switch self {
-        case .setup: "General"
-        case .captions: "Captions"
-        case .library: "Models"
-        case .transcripts: "Transcripts"
-        }
-    }
-    var windowTitle: String {
-        switch self {
-        case .setup: String(localized: "General")
         case .captions: String(localized: "Captions")
+        case .translation: String(localized: "Translation")
         case .library: String(localized: "Models")
         case .transcripts: String(localized: "Transcripts")
+        case .general: String(localized: "General")
         }
     }
+
     var symbol: String {
         switch self {
-        case .setup: "gearshape"
         case .captions: "captions.bubble"
+        case .translation: "character.bubble"
         case .library: "shippingbox"
         case .transcripts: "text.document"
+        case .general: "slider.horizontal.3"
         }
     }
 }
 
-/// The settings window is a work surface, not a collection of unrelated tabs.
-/// Keep navigation visible so a user can see where model, caption, and
-/// transcript decisions live without opening and closing panes repeatedly.
+/// Which pane shows. Arrow keys on a focused sidebar item and ⌘1…⌘5 move
+/// it; the window title follows.
+@MainActor
+@Observable
+final class SettingsNavigation {
+    var selection: SettingsPane = .captions {
+        didSet { if selection != oldValue { SettingsWindowController.applyChrome() } }
+    }
+
+    /// −1 moves down the sidebar, +1 up (a focused item's arrow keys).
+    func step(_ by: Int) {
+        let panes = SettingsPane.allCases
+        guard let index = panes.firstIndex(of: selection) else { return }
+        selection = panes[min(panes.count - 1, max(0, index - by))]
+    }
+
+    /// ⌘1…⌘5. False for a digit with no pane.
+    @discardableResult
+    func select(position: Int) -> Bool {
+        let panes = SettingsPane.allCases
+        guard (1...panes.count).contains(position) else { return false }
+        selection = panes[position - 1]
+        return true
+    }
+}
+
+// MARK: - Root
+
+/// The window's content: sidebar, the pane on its raised panel, and the
+/// dialogs over both.
 struct SettingsRootView: View {
     @Bindable var state: AppState
-    @State private var selection: SettingsPane
-    private var sidebarVisible: Bool {
-        get { state.preferences.settingsSidebarVisible }
-        nonmutating set { state.preferences.settingsSidebarVisible = newValue }
-    }
+    @Bindable var navigation: SettingsNavigation
+    var modals: ModalCenter
 
-    private let sidebarWidth: CGFloat = 200
-
-    /// Whether Captions opens with its advanced sections shown.
-    private let captionsShowsAdvanced: Bool
-
-    init(state: AppState, initialPane: SettingsPane = .captions, captionsShowsAdvanced: Bool = false) {
-        self.state = state
-        self.captionsShowsAdvanced = captionsShowsAdvanced
-        _selection = State(initialValue: initialPane)
-    }
+    @Environment(\.kitTheme) private var theme
 
     var body: some View {
-        HStack(spacing: 0) {
-            if sidebarVisible {
-                VStack(spacing: 0) {
-                    List(selection: $selection) {
-                        ForEach(SettingsPane.allCases) { pane in
-                            navigationRow(pane)
-                        }
+        ModalHost(center: modals, state: state) {
+            WindowShell {
+                ForEach(SettingsPane.allCases) { pane in
+                    SidebarItem(symbol: pane.symbol, title: pane.title, selected: navigation.selection == pane,
+                                step: { navigation.step($0) }) {
+                        navigation.selection = pane
                     }
-                    .listStyle(.sidebar)
-                    .scrollContentBackground(.hidden)
                 }
-                .frame(width: sidebarWidth)
-                .background(.regularMaterial)
+                Spacer(minLength: 0)
+                SidebarFooter()
+            } content: {
+                pane(navigation.selection)
             }
-
-            if sidebarVisible {
-                Divider()
-            }
-
-            detailView(for: selection)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .background(.clear)
-        .onAppear {
-            SettingsWindowController.updateSidebarToolbarLabel(sidebarVisible)
-        }
-        .onChange(of: selection) { _, value in
-            SettingsWindowController.selectedPane = value
-            SettingsWindowController.applyChrome()
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .syllivraToggleSettingsSidebar)) { _ in
-            sidebarVisible.toggle()
-            SettingsWindowController.updateSidebarToolbarLabel(sidebarVisible)
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .syllivraSelectSettingsPane)) { note in
-            guard let raw = note.object as? String,
-                  let pane = SettingsPane(rawValue: raw) else { return }
-            selection = pane
-        }
-    }
-
-    private func navigationRow(_ pane: SettingsPane) -> some View {
-        Label(pane.title, systemImage: pane.symbol)
-        .tag(pane)
+        .ignoresSafeArea()
+        .frame(minWidth: SettingsWindowController.minimumSize.width,
+               minHeight: SettingsWindowController.minimumSize.height)
     }
 
     @ViewBuilder
-    private func detailView(for pane: SettingsPane) -> some View {
+    private func pane(_ pane: SettingsPane) -> some View {
         switch pane {
-        case .setup:
-            SettingsPage(isRefreshing: state.isRefreshing) { GeneralView(state: state) }
-        case .captions:
-            SettingsPage(isRefreshing: state.isRefreshing) { CaptionsView(state: state, showsAdvanced: captionsShowsAdvanced) }
-        case .library:
-            SettingsPage(isRefreshing: state.isRefreshing) { ModelsView(state: state) }
-        case .transcripts:
-            SettingsPage(isRefreshing: state.isRefreshing) {
-                TranscriptsView(state: state)
-                    .task { await state.refreshLibraryAsync() }
-            }
+        case .captions: CaptionsPane(state: state)
+        case .translation: TranslationPane(state: state)
+        case .library: ModelsPane(state: state)
+        case .transcripts: TranscriptsPane(state: state)
+        case .general: GeneralPane(state: state)
         }
     }
 }
 
-struct SettingsPage<Content: View>: View {
-    let isRefreshing: Bool
-    let content: Content
+/// A settings pane: the 52 pt header, then titled sections of cards that
+/// scroll under it.
+struct SettingsPage<Actions: View, Content: View>: View {
+    let title: String
+    @ViewBuilder var actions: Actions
+    @ViewBuilder var content: Content
 
-    init(isRefreshing: Bool = false,
-         @ViewBuilder content: () -> Content) {
-        self.isRefreshing = isRefreshing
+    init(_ title: String, @ViewBuilder actions: () -> Actions, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.actions = actions()
         self.content = content()
     }
 
     var body: some View {
-        content
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .overlay(alignment: .bottomTrailing) {
-                if isRefreshing {
-                    ProgressView()
-                        .controlSize(.small)
-                        .padding(12)
-                        .accessibilityLabel("Refreshing settings")
-                }
+        PaneHeader(title) { actions }
+        KitScrollView {
+            VStack(alignment: .leading, spacing: KitMetrics.sectionGap) { content }
+                .padding(.horizontal, KitMetrics.edge)
+                .padding(.vertical, KitMetrics.sectionGap)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
+extension SettingsPage where Actions == EmptyView {
+    init(_ title: String, @ViewBuilder content: () -> Content) {
+        self.init(title, actions: { EmptyView() }, content: content)
+    }
+}
+
+/// The sidebar's foot: the version, and Quit.
+private struct SidebarFooter: View {
+    @Environment(\.kitTheme) private var theme
+
+    static var version: String {
+        let short = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String
+        guard let short else { return String(localized: "Development build") }
+        return build.map { "\(short) (\($0))" } ?? short
+    }
+
+    var body: some View {
+        HStack {
+            Text(verbatim: Self.version)
+                .kitType(TypeRole.meta.tabularFigures)
+                .foregroundStyle(theme.textFaint)
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .textSelection(.enabled)
+                .accessibilityLabel(Text(verbatim: String(localized: "Version \(Self.version)")))
+            Spacer(minLength: KitSpace.s)
+            KitButton(String(localized: "Quit Syllivra"), kind: .ghost, size: .row) {
+                NSApp.terminate(nil)
             }
+            .fixedSize()
+            .layoutPriority(1)
+        }
+        .padding(.leading, 6)
     }
 }
