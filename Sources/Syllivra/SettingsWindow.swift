@@ -76,7 +76,7 @@ enum SettingsWindowController {
         }
         let w = makeWindow(root: SettingsRootView(state: state, navigation: navigation, modals: modals))
         w.onEscape = { modals.handleEscape() }
-        w.onPaneShortcut = { navigation.select(position: $0) }
+        w.onPaneShortcut = { modals.isPresented ? false : navigation.select(position: $0) }
         window = w
         NSApp.activate(ignoringOtherApps: true)
         w.makeKeyAndOrderFront(nil)

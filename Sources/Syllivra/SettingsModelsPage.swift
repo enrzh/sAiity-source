@@ -68,14 +68,14 @@ struct ModelsPane: View {
             if state.interruptedBytes > 0 {
                 SettingRow(symbol: "arrow.down.circle.dotted", title: String(localized: "Unfinished downloads"),
                            description: ModelRegistry.format(state.interruptedBytes)) {
-                    KitButton(String(localized: "Clear…"), size: .row, action: confirmClearInterrupted)
+                    KitButton(String(localized: "Clear…"), kind: .danger, size: .row, action: confirmClearInterrupted)
                         .disabled(busy)
                 }
             }
             if !state.orphans.isEmpty {
                 SettingRow(symbol: "clock.arrow.circlepath", title: String(localized: "Files from older versions"),
                            description: ModelRegistry.format(orphanBytes)) {
-                    KitButton(String(localized: "Delete…"), size: .row, action: confirmDeleteOrphans)
+                    KitButton(String(localized: "Delete…"), kind: .danger, size: .row, action: confirmDeleteOrphans)
                         .disabled(busy)
                 }
                 .help(state.orphans.map(\.name).joined(separator: "\n"))
@@ -83,7 +83,7 @@ struct ModelsPane: View {
             if state.ownedBytes > 0 {
                 SettingRow(symbol: "trash", title: String(localized: "All models"),
                            description: String(localized: "Anything you use again downloads once more")) {
-                    KitButton(String(localized: "Remove all…"), size: .row, action: confirmRemoveAll)
+                    KitButton(String(localized: "Remove all…"), kind: .danger, size: .row, action: confirmRemoveAll)
                 }
             }
         }

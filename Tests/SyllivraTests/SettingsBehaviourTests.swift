@@ -27,6 +27,10 @@ struct SettingsBehaviourTests {
             #expect(defaults.object(forKey: "announceCaptions") as? Bool == true)
 
             // Captions › Caption bubble and Bubble behavior: one JSON value.
+            // The Style select and Text size slider, as their rows write them.
+            state.style = BubbleStylePreset.solid.applying(to: state.style)
+            state.style = state.style.withTextSize(40)
+            #expect(preferences.captionStyle.preset == .solid)
             styleBinding(state, \.hidden).wrappedValue = true
             styleBinding(state, \.backgroundIsTransparent).wrappedValue = true
             styleBinding(state, \.autoResize).wrappedValue = false
@@ -44,6 +48,7 @@ struct SettingsBehaviourTests {
             #expect(decoded?.maxHeight == 300)
             #expect(decoded?.backgroundOpacity == 0.6)
             #expect(decoded?.showTranslation == false)
+            #expect(decoded?.original.fontSize == 40)
 
             // Translation
             state.translateTo = "de"
@@ -66,7 +71,8 @@ struct SettingsBehaviourTests {
 
             // General › Keyboard shortcuts: one key per action.
             for action in HotKeyCenter.Action.allCases {
-                #expect(Preferences.Key.shortcut(action) == "shortcut.\(action.rawValue)")
+                HotKeyCenter.setShortcut(nil, for: action)
+                #expect(defaults.object(forKey: "shortcut.\(action.rawValue)") != nil, "\(action)")
             }
         }
     }

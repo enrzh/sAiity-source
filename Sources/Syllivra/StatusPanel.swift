@@ -35,7 +35,7 @@ final class StatusPanelModel {
     /// The header: the leading status entry, on one line.
     var status: (title: String, recording: Bool)? {
         guard case let .status(title, recording) = entries.first else { return nil }
-        return (title.replacingOccurrences(of: "\n", with: " "), recording)
+        return (title, recording)
     }
 
     /// The rows of the current page, without the header's status line.
@@ -247,6 +247,7 @@ final class StatusPanelController {
     private var anchor: (() -> (rect: NSRect, screen: NSRect)?)?
     private var monitors: [Any] = []
     private var observers: [NSObjectProtocol] = []
+    private var workspaceObservers: [NSObjectProtocol] = []
     /// Runs an action; the panel is already closed.
     var perform: ((StatusMenuModel.Action) -> Void)?
     var onClose: (() -> Void)?
@@ -272,9 +273,15 @@ final class StatusPanelController {
         panel.onKeyEquivalent = { [weak self] in self?.handleKeyEquivalent($0) ?? false }
     }
 
+    /// When it last closed: a click on the status item that closed it (by
+    /// taking key focus) must not open it again.
+    private var closedAt = Date.distantPast
+
     /// Shows the panel under `anchor`, or closes it if it is open.
     func toggle(anchor: @escaping () -> (rect: NSRect, screen: NSRect)?) {
-        isOpen ? close() : open(anchor: anchor)
+        if isOpen { close(); return }
+        guard Date().timeIntervalSince(closedAt) > 0.3 else { return }
+        open(anchor: anchor)
     }
 
     func open(anchor: @escaping () -> (rect: NSRect, screen: NSRect)?) {
@@ -293,7 +300,10 @@ final class StatusPanelController {
         monitors = []
         observers.forEach(NotificationCenter.default.removeObserver)
         observers = []
+        workspaceObservers.forEach(NSWorkspace.shared.notificationCenter.removeObserver)
+        workspaceObservers = []
         panel.orderOut(nil)
+        closedAt = Date()
         onClose?()
     }
 
@@ -334,6 +344,14 @@ final class StatusPanelController {
                                             queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.close() }
         })
+        // The panel does not activate the app, so another app coming
+        // forward (⌘Tab) is the deactivation that matters.
+        let workspace = NSWorkspace.shared.notificationCenter
+        let activated = workspace.addObserver(forName: NSWorkspace.didActivateApplicationNotification,
+                                              object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.close() }
+        }
+        workspaceObservers.append(activated)
     }
 
     private func choose(_ index: Int) {

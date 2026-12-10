@@ -57,7 +57,7 @@ struct AssetControl: View {
                 }
             }
         } else if status.isInstalled {
-            KitButton(String(localized: "Delete…"), size: .row) { confirmDelete() }
+            KitButton(String(localized: "Delete…"), kind: .danger, size: .row) { confirmDelete() }
         } else if asset.install != nil {
             KitButton(prominent
                       ? String(localized: "Download \(ModelRegistry.format(asset.advertisedBytes ?? 0))")

@@ -116,15 +116,6 @@ struct StatusMenuModelTests {
         #expect(action(StatusMenuModel.entries(input()), .finishSetup) == nil)
     }
 
-    @Test("a long status sentence wraps instead of widening the menu")
-    func statusWraps() {
-        let long = "Syllivra needs permission to hear your Mac. Allow it under Screen & System Audio Recording."
-        let wrapped = StatusMenuModel.wrapped(long)
-        #expect(wrapped.split(separator: "\n").allSatisfy { $0.count <= 44 })
-        #expect(wrapped.replacingOccurrences(of: "\n", with: " ") == long)
-        #expect(StatusMenuModel.wrapped("Listening") == "Listening")
-    }
-
     @Test("a hot key and the open menu's key equivalent toggle once, not twice")
     func onePressOneAction() {
         let center = HotKeyCenter.shared

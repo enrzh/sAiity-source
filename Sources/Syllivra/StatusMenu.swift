@@ -373,7 +373,7 @@ enum StatusMenuModel {
         if let minutes = input.recordingMinutes, input.session == .running {
             out.append(.status(String(localized: "Saving transcript · \(minutes) min"), recording: true))
         } else {
-            out.append(.status(wrapped(input.statusLine), recording: false))
+            out.append(.status(input.statusLine, recording: false))
         }
         out.append(.separator)
 
@@ -447,25 +447,6 @@ enum StatusMenuModel {
             pick(.toggleCaptions),
             .action(.settings, String(localized: "Settings…"), key: nil, enabled: true, checked: false),
         ].compactMap { $0 }
-    }
-
-    /// A status sentence broken into lines, so a long error does not stretch
-    /// the whole menu across the screen. Breaks at spaces only; text without
-    /// spaces (Japanese) is left to the menu.
-    static func wrapped(_ text: String, width: Int = 44) -> String {
-        guard text.count > width else { return text }
-        var lines: [String] = []
-        var line = ""
-        for word in text.split(separator: " ", omittingEmptySubsequences: false) {
-            if !line.isEmpty, line.count + 1 + word.count > width {
-                lines.append(line)
-                line = String(word)
-            } else {
-                line += line.isEmpty ? String(word) : " " + word
-            }
-        }
-        if !line.isEmpty { lines.append(line) }
-        return lines.joined(separator: "\n")
     }
 
     /// A recorded shortcut as a menu key equivalent, shown at the right of
