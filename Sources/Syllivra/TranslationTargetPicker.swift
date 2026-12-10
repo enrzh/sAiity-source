@@ -2,115 +2,78 @@ import AppKit
 import SwiftUI
 
 /// Choose what captions are translated into, from what the translator can
-/// actually do.
-///
-/// The app used to offer two hardcoded lists that disagreed with each other —
-/// 12 languages in the menu bar, 16 in Settings — and no way to reach anything
-/// else. MADLAD alone can reach around 450, including the Asian and African
-/// languages that were simply unreachable before. There is one translator, so
-/// only its languages are listed.
+/// actually do: a search field over every language MADLAD can reach, in a
+/// dialog. There is one translator, so only its languages are listed.
 struct TranslationTargetPicker: View {
-    @Bindable var state: AppState
     @Binding var target: String?
-    let title: LocalizedStringKey
-    @Environment(\.dismiss) private var dismiss
+    let done: () -> Void
 
     @State private var query = ""
-    @State private var supported: Set<String> = []
-    @State private var loading = true
+    @Environment(\.kitTheme) private var theme
 
-    private var matches: [AppLanguage] {
-        LanguageCatalog.all.filter { $0.matches(query) }
+    private var available: [AppLanguage] {
+        let supported = TranslationModel.canonicalCodes
+        return LanguageCatalog.all.filter { supported.contains($0.code) && $0.matches(query) }
     }
-    private var available: [AppLanguage] { matches.filter { supported.contains($0.code) } }
 
-    init(state: AppState,
-         target: Binding<String?>,
-         title: LocalizedStringKey = "Translate captions to") {
-        self.state = state
-        self._target = target
-        self.title = title
-    }
+    static let listHeight: CGFloat = 320
 
     var body: some View {
-        SheetShell(title: title,
-                   subtitle: "Translation runs on this Mac.",
-                   width: 500, height: 560) {
-            // A macOS .searchable installs into a toolbar, which a bare sheet
-            // does not have — so the field is explicit.
-            HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass")
-                    .foregroundStyle(.secondary)
-                TextField("Search \(LanguageCatalog.all.count) languages", text: $query)
-                    .textFieldStyle(.plain)
-                if !query.isEmpty {
-                    Button { query = "" } label: {
-                        Image(systemName: "xmark.circle.fill")
+        let languages = available
+        VStack(alignment: .leading, spacing: KitSpace.s) {
+            KitSearchField(label: String(localized: "Search \(languages.count) languages"), text: $query)
+                .onSubmit { if let first = languages.first { choose(first) } }
+            KitScrollView {
+                LazyVStack(spacing: KitSpace.xxs) {
+                    ForEach(languages) { language in
+                        LanguageRow(title: language.displayName, selected: target == language.code) {
+                            choose(language)
+                        }
                     }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(.secondary)
-                    .accessibilityLabel("Clear search")
+                    if languages.isEmpty {
+                        Text(verbatim: String(localized: "No language matches “\(query)”."))
+                            .kitType(.description)
+                            .foregroundStyle(theme.textMuted)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, KitListItem.textInset)
+                            .padding(.vertical, KitSpace.s)
+                    }
                 }
             }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 8)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .stroke(Color(nsColor: .separatorColor).opacity(0.35), lineWidth: 0.5)
-            }
-            Divider()
-
-            if loading {
-                Spacer()
-                ProgressView().controlSize(.small)
-                Spacer()
-            } else {
-                list
-            }
+            .frame(height: Self.listHeight)
         }
-        // The capability lookup is synchronous static metadata.
-        .task { loadSupported() }
+        .padding(.horizontal, KitMetrics.rowX)
     }
 
-    private var list: some View {
-        List {
-            if !available.isEmpty {
-                ForEach(available) { row($0) }
-            }
-            if available.isEmpty {
-                Text("No language matches “\(query)”.")
-                    .font(.callout).foregroundStyle(.secondary)
-            }
-        }
-        .listStyle(.inset)
+    private func choose(_ language: AppLanguage) {
+        target = language.code
+        done()
     }
+}
 
-    private func row(_ lang: AppLanguage) -> some View {
-        // A real Button, not an onTapGesture on a passive view: gestures are
-        // invisible to the keyboard and to VoiceOver, so the menu bar's "All
-        // languages…" opened a sheet a keyboard user could not operate at all.
-        Button {
-            target = lang.code
-            dismiss()
-        } label: {
-            HStack {
-                Text(lang.displayName)
-                Spacer()
-                if target == lang.code {
-                    Image(systemName: "checkmark").foregroundStyle(.tint)
-                }
-            }
-            .contentShape(Rectangle())
+/// One language: 28 pt, a hover fill, a check on the current one.
+private struct LanguageRow: View {
+    let title: String
+    let selected: Bool
+    let action: () -> Void
+
+    @Environment(\.kitTheme) private var theme
+    @State private var live = ControlState()
+
+    var body: some View {
+        HStack(spacing: KitSpace.s) {
+            Text(verbatim: title).kitType(.rowTitle).foregroundStyle(theme.textBase).lineLimit(1)
+            Spacer(minLength: 0)
+            KitIcon("checkmark", color: theme.iconBase, size: 12).opacity(selected ? 1 : 0)
         }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(target == lang.code ? .isSelected : [])
-        .padding(.vertical, 1)
-    }
-
-    private func loadSupported() {
-        loading = true
-        supported = TranslationModel.canonicalCodes
-        loading = false
+        .padding(.horizontal, KitListItem.textInset)
+        .frame(height: KitMetrics.rowHeightCompact)
+        .background {
+            let shape = RoundedRectangle(cornerRadius: KitRadius.sm, style: .continuous)
+            if live.pressed { shape.fill(theme.pressed) } else if live.hovered { shape.fill(theme.hover) }
+        }
+        .kitFocusRing(live.focused, radius: KitRadius.sm, offset: 0)
+        .controlSurface(ControlBehavior(role: .radioButton, label: title, value: selected ? "1" : "0",
+                                        press: action), state: $live)
     }
 }

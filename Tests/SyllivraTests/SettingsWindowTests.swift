@@ -328,7 +328,7 @@ extension SavedTranscriptOperationTests {
             let lines = [Segment(i: 0, t0: 0, t1: 1, text: "Synthetic original 日本語", loc: "ja", tr: "Synthetic translation", trLoc: "en", words: nil)]
             let session = try TranscriptStore.saveSession(lines, locale: "ja", translateTo: "en", in: root)
             var displayed: [Segment] = []
-            await TranscriptViewerSheet.load(session: session, content: { displayed = $0 })
+            await TranscriptDetail.load(session: session, content: { displayed = $0 })
             #expect(displayed.map(\.text) == lines.map(\.text))
             #expect(displayed.map(\.tr) == lines.map(\.tr))
         }
@@ -342,7 +342,7 @@ extension SavedTranscriptOperationTests {
             for run in 0..<3 {
                 let began = ContinuousClock.now
                 var ready: Duration = .zero
-                await TranscriptViewerSheet.load(session: session, content: { loaded in
+                await TranscriptDetail.load(session: session, content: { loaded in
                     ready = began.duration(to: .now)
                     #expect(loaded.map(\.text) == lines.map(\.text))
                     #expect(loaded.map(\.tr) == lines.map(\.tr))
@@ -415,10 +415,30 @@ extension SavedTranscriptOperationTests {
         }
     }
 
-    @Test("settings keeps the everyday destinations separate")
+    @Test("the sidebar lists five panes, most used first")
     func settingsNavigationIsCompact() {
-        #expect(SettingsPane.allCases == [.captions, .transcripts, .library, .setup])
-        #expect(SettingsPane.setup.windowTitle == "General")
+        #expect(SettingsPane.allCases == [.captions, .translation, .library, .transcripts, .general])
+        #expect(SettingsPane.allCases.map(\.title) == ["Captions", "Translation", "Models", "Transcripts", "General"])
+        #expect(Set(SettingsPane.allCases.map(\.symbol)).count == SettingsPane.allCases.count)
+    }
+
+    @Test("sidebar arrow keys and ⌘1…⌘5 move the selection and stop at the ends")
+    func sidebarKeyboard() {
+        let navigation = SettingsNavigation()
+        #expect(navigation.selection == .captions)
+        navigation.step(+1)  // ↑ at the top stays
+        #expect(navigation.selection == .captions)
+        navigation.step(-1)  // ↓
+        #expect(navigation.selection == .translation)
+        navigation.step(-1); navigation.step(-1); navigation.step(-1); navigation.step(-1)
+        #expect(navigation.selection == .general)
+        navigation.step(+1)
+        #expect(navigation.selection == .transcripts)
+        #expect(navigation.select(position: 3))
+        #expect(navigation.selection == .library)
+        #expect(!navigation.select(position: 0))
+        #expect(!navigation.select(position: 6))
+        #expect(navigation.selection == .library)
     }
 
     @Test("interrupted download cleanup preserves completed models")
@@ -575,19 +595,21 @@ extension SavedTranscriptOperationTests {
             return
         }
 
-        let titles = [SettingsPane.setup, .captions, .library, .transcripts].map(\.windowTitle)
-        #expect(titles.contains(window.title))
-        #expect(SettingsPane.library.windowTitle == "Models")
-        #expect(SettingsPane.transcripts.windowTitle == "Transcripts")
-        #expect(SettingsWindowController.selectedPane == .captions)
-        #expect(window.titlebarAppearsTransparent == false)
-        #expect(window.isOpaque)
-        #expect(window.toolbar != nil)
+        #expect(window.title == SettingsWindowController.selectedPane.title)
+        #expect(window.styleMask.contains(.fullSizeContentView))
+        #expect(window.titlebarAppearsTransparent)
+        #expect(window.titleVisibility == .hidden)
+        #expect(window.toolbar == nil)
+        #expect(window.contentMinSize == SettingsWindowController.minimumSize)
+        #expect(window.frameAutosaveName == SettingsWindowController.frameAutosaveName)
+        // The traffic lights stay, over the sidebar.
+        let close = window.standardWindowButton(.closeButton)
+        #expect(close?.isHidden == false)
+        #expect((close?.frame.maxX ?? .infinity) < KitMetrics.sidebarWidth)
         #expect(window.standardWindowButton(.miniaturizeButton)?.isEnabled == true)
         #expect(window.standardWindowButton(.zoomButton)?.isEnabled == true)
         #expect(window.contentViewController != nil)
-        #expect(window.contentView?.bounds.width ?? 0 >= 760)
-        #expect(abs((window.contentView?.bounds.height ?? 0) - SettingsWindowController.defaultSize.height) < 1)
+        #expect(window.contentView?.bounds.width ?? 0 >= SettingsWindowController.minimumSize.width)
     }
 
     private func settingsWindow() -> NSWindow? {

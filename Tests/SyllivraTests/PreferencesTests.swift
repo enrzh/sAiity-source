@@ -134,9 +134,6 @@ import Testing
 
             preferences.setPermissionAsked(.screenRecording)
             #expect(defaults.bool(forKey: "permissionAsked.screenRecording"))
-            #expect(preferences.settingsSidebarVisible)
-            preferences.settingsSidebarVisible = false
-            #expect(defaults.object(forKey: "syllivra.settings.sidebarVisible") as? Bool == false)
         }
     }
 

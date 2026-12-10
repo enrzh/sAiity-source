@@ -2,9 +2,11 @@ import AppKit
 import SwiftUI
 
 /// Every model this app can put on disk, by what it is for, with one control
-/// each: download, progress, or delete.
-struct ModelsView: View {
+/// each, and the disk it takes.
+struct ModelsPane: View {
     @Bindable var state: AppState
+    @Environment(\.modalCenter) private var modals
+    @Environment(\.kitTheme) private var theme
 
     /// Recommended first, otherwise registry order.
     private func assets(_ family: ModelAsset.Family) -> [AssetStatus] {
@@ -18,102 +20,76 @@ struct ModelsView: View {
             .map(\.element)
     }
 
-    private var interruptedBytes: Int64 { state.interruptedBytes }
-
-    private var orphanBytes: Int64 {
-        state.orphans.reduce(0) { $0 + $1.bytes }
-    }
+    private var orphanBytes: Int64 { state.orphans.reduce(0) { $0 + $1.bytes } }
+    private var busy: Bool { state.isModelsLoading || state.hasActiveDownloads }
 
     var body: some View {
-        Form {
-            Section {
-                LabeledContent {
-                    if state.isModelsLoading {
-                        ProgressView().controlSize(.small)
-                    } else {
-                        Text(verbatim: state.ownedTotal)
-                            .monospacedDigit()
-                            .foregroundStyle(.secondary)
-                    }
-                } label: {
-                    Text("Downloaded models")
-                    Text("Models run on this Mac. Download what you use and delete what you don't.")
-                }
-                if let error = state.modelError {
-                    Text(verbatim: error)
-                        .foregroundStyle(.red)
-                        .textSelection(.enabled)
-                }
+        SettingsPage(String(localized: "Models")) {
+            KitIconButton("arrow.clockwise", label: String(localized: "Check again")) {
+                Task { await state.refreshModelsAsync(force: true) }
             }
-
-            familySection("Speech recognition", family: .recognition)
-            familySection("Translation", family: .translation)
-
-            Section {
-                if interruptedBytes > 0 {
-                    LabeledContent {
-                        Button("Clear…", action: confirmClearInterrupted)
-                            .disabled(state.isModelsLoading || state.hasActiveDownloads)
-                    } label: {
-                        Text("Unfinished downloads")
-                        Text(verbatim: ModelRegistry.format(interruptedBytes))
-                    }
-                }
-                if !state.orphans.isEmpty {
-                    LabeledContent {
-                        Button("Delete…", action: confirmDeleteOrphans)
-                            .disabled(state.isModelsLoading || state.hasActiveDownloads)
-                    } label: {
-                        Text("Files from older versions")
-                        Text(verbatim: ModelRegistry.format(orphanBytes))
-                    }
-                    .help(state.orphans.map(\.name).joined(separator: "\n"))
-                }
-                if state.ownedBytes > 0 {
-                    LabeledContent("All models") {
-                        Button("Remove All…", role: .destructive, action: confirmRemoveAll)
-                    }
-                }
-                LabeledContent("Check again") {
-                    Button("Refresh") {
-                        Task { await state.refreshModelsAsync(force: true) }
-                    }
-                    .disabled(state.isModelsLoading)
-                }
-            }
-            // The same button size as each model's own action above.
-            .controlSize(.small)
+            .disabled(state.isModelsLoading)
+        } content: {
+            family(String(localized: "Speech recognition"), .recognition)
+            family(String(localized: "Translation"), .translation)
+            storage
         }
-        .formStyle(.grouped)
         .task { await state.refreshModelsAsync() }
     }
 
-    @ViewBuilder
-    private func familySection(_ title: LocalizedStringKey, family: ModelAsset.Family) -> some View {
-        Section(title) {
+    private func family(_ title: String, _ family: ModelAsset.Family) -> some View {
+        KitSection(title) {
             if state.assets.isEmpty && state.isModelsLoading {
-                Text("Checking downloaded models…")
-                    .foregroundStyle(.secondary)
+                KitNote(String(localized: "Checking downloaded models…"))
             }
             ForEach(assets(family)) { status in
-                row(status)
+                SettingRow(title: status.asset.title,
+                           description: subtitle(status),
+                           descriptionTone: state.loadFailures[status.asset.id] != nil ? .danger : .neutral) {
+                    AssetControl(state: state, status: status)
+                }
+                .help([status.asset.detail, status.asset.licence].compactMap { $0 }.joined(separator: "\n\n"))
             }
         }
     }
 
-    private func row(_ status: AssetStatus) -> some View {
-        LabeledContent {
-            AssetControl(state: state, status: status)
-        } label: {
-            Text(verbatim: status.asset.title)
-            Text(verbatim: subtitle(status))
+    private var storage: some View {
+        KitSection(String(localized: "Storage")) {
+            SettingRow(symbol: "internaldrive", title: String(localized: "Downloaded models"),
+                       description: String(localized: "Models run on this Mac. Delete what you don't use.")) {
+                Text(verbatim: state.isModelsLoading ? "…" : state.ownedTotal)
+                    .kitType(TypeRole.label.tabularFigures)
+                    .foregroundStyle(theme.textBase)
+            }
+            if let error = state.modelError {
+                KitNote(error, tone: .danger)
+            }
+            if state.interruptedBytes > 0 {
+                SettingRow(symbol: "arrow.down.circle.dotted", title: String(localized: "Unfinished downloads"),
+                           description: ModelRegistry.format(state.interruptedBytes)) {
+                    KitButton(String(localized: "Clear…"), size: .row, action: confirmClearInterrupted)
+                        .disabled(busy)
+                }
+            }
+            if !state.orphans.isEmpty {
+                SettingRow(symbol: "clock.arrow.circlepath", title: String(localized: "Files from older versions"),
+                           description: ModelRegistry.format(orphanBytes)) {
+                    KitButton(String(localized: "Delete…"), size: .row, action: confirmDeleteOrphans)
+                        .disabled(busy)
+                }
+                .help(state.orphans.map(\.name).joined(separator: "\n"))
+            }
+            if state.ownedBytes > 0 {
+                SettingRow(symbol: "trash", title: String(localized: "All models"),
+                           description: String(localized: "Anything you use again downloads once more")) {
+                    KitButton(String(localized: "Remove all…"), size: .row, action: confirmRemoveAll)
+                }
+            }
         }
-        .help(help(status))
     }
 
     private func subtitle(_ status: AssetStatus) -> String {
-        Self.subtitle(status, inUse: status.asset.isInUse(),
-                      damaged: state.loadFailures[status.asset.id] != nil)
+        Self.subtitle(status, inUse: status.asset.isInUse(), damaged: state.loadFailures[status.asset.id] != nil)
     }
 
     /// Always a state word, then a size when one is known: "In use · 634 MB",
@@ -144,43 +120,27 @@ struct ModelsView: View {
         return parts.joined(separator: " · ")
     }
 
-    private func help(_ status: AssetStatus) -> String {
-        [status.asset.detail, status.asset.licence].compactMap { $0 }.joined(separator: "\n\n")
-    }
-
     private func confirmClearInterrupted() {
-        let total = ModelRegistry.format(interruptedBytes)
-        let a = NSAlert()
-        a.messageText = String(localized: "Clear interrupted downloads?")
-        a.informativeText = String(localized: "This frees \(total). Completed models stay installed.")
-        a.alertStyle = .warning
-        a.addButton(withTitle: String(localized: "Clear Interrupted"))
-        a.addButton(withTitle: String(localized: "Cancel"))
-        guard a.runModal() == .alertFirstButtonReturn else { return }
-        Task { _ = await state.clearInterruptedDownloads() }
+        modals?.confirm(Confirmation(
+            title: String(localized: "Clear unfinished downloads?"),
+            line: String(localized: "This frees \(ModelRegistry.format(state.interruptedBytes)). Completed models stay."),
+            action: String(localized: "Clear"),
+            perform: { Task { _ = await state.clearInterruptedDownloads() } }))
     }
 
     private func confirmDeleteOrphans() {
-        let total = ModelRegistry.format(orphanBytes)
-        let a = NSAlert()
-        a.messageText = String(localized: "Delete old model files?")
-        a.informativeText = String(localized: "These belong to engines this version no longer uses. This frees \(total). Current models stay installed.")
-        a.alertStyle = .warning
-        a.addButton(withTitle: String(localized: "Delete"))
-        a.addButton(withTitle: String(localized: "Cancel"))
-        guard a.runModal() == .alertFirstButtonReturn else { return }
-        Task { _ = await state.deleteOrphans() }
+        modals?.confirm(Confirmation(
+            title: String(localized: "Delete old model files?"),
+            line: String(localized: "They belong to engines this version no longer uses. This frees \(ModelRegistry.format(orphanBytes))."),
+            action: String(localized: "Delete"),
+            perform: { Task { _ = await state.deleteOrphans() } }))
     }
 
     private func confirmRemoveAll() {
-        let total = ModelRegistry.format(state.ownedBytes)
-        let a = NSAlert()
-        a.messageText = String(localized: "Remove all downloaded models?")
-        a.informativeText = String(localized: "This frees \(total).\n\nAnything you use again will be downloaded once more.")
-        a.alertStyle = .warning
-        a.addButton(withTitle: String(localized: "Remove All"))
-        a.addButton(withTitle: String(localized: "Cancel"))
-        guard a.runModal() == .alertFirstButtonReturn else { return }
-        Task { _ = await state.removeAllDownloads() }
+        modals?.confirm(Confirmation(
+            title: String(localized: "Remove all downloaded models?"),
+            line: String(localized: "This frees \(ModelRegistry.format(state.ownedBytes)). Anything you use again downloads once more."),
+            action: String(localized: "Remove all"),
+            perform: { Task { _ = await state.removeAllDownloads() } }))
     }
 }

@@ -141,6 +141,8 @@ final class MenuModel {
 struct MenuRow {
     let title: String
     var detail: String?
+    /// A destructive choice: drawn in `danger`, and always the last row.
+    var destructive = false
 }
 
 /// The open menu's surface and rows.
@@ -178,7 +180,8 @@ struct KitMenuList: View {
     private func row(_ index: Int) -> some View {
         let row = rows[index]
         return HStack(spacing: KitSpace.s) {
-            Text(verbatim: row.title).kitType(.rowTitle).foregroundStyle(theme.textBase).lineLimit(1)
+            Text(verbatim: row.title).kitType(.rowTitle)
+                .foregroundStyle(row.destructive ? theme.danger.fg : theme.textBase).lineLimit(1)
             Spacer(minLength: KitSpace.l)
             if let detail = row.detail {
                 Text(verbatim: detail).kitType(.meta).foregroundStyle(theme.textFaint).lineLimit(1)

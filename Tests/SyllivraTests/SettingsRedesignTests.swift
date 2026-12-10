@@ -55,20 +55,20 @@ struct ModelRowSubtitleTests {
     func subtitles() {
         let asset = SpeechModel.asset()
         let installed = AssetStatus(asset: asset, isInstalled: true, isPartial: false, bytesOnDisk: 634_000_000)
-        let inUse = ModelsView.subtitle(installed, inUse: true, damaged: false)
+        let inUse = ModelsPane.subtitle(installed, inUse: true, damaged: false)
         #expect(inUse.hasPrefix(String(localized: "In use")))
         #expect(inUse.contains(ModelRegistry.format(634_000_000)))
-        #expect(ModelsView.subtitle(installed, inUse: false, damaged: false).hasPrefix(String(localized: "Downloaded")))
-        #expect(ModelsView.subtitle(installed, inUse: true, damaged: true).hasPrefix(String(localized: "Needs downloading again")))
+        #expect(ModelsPane.subtitle(installed, inUse: false, damaged: false).hasPrefix(String(localized: "Downloaded")))
+        #expect(ModelsPane.subtitle(installed, inUse: true, damaged: true).hasPrefix(String(localized: "Needs downloading again")))
 
         let missing = AssetStatus(asset: asset, isInstalled: false, isPartial: false, bytesOnDisk: 0)
-        #expect(ModelsView.subtitle(missing, inUse: false, damaged: false).hasPrefix(String(localized: "Not downloaded")))
+        #expect(ModelsPane.subtitle(missing, inUse: false, damaged: false).hasPrefix(String(localized: "Not downloaded")))
         let partial = AssetStatus(asset: asset, isInstalled: false, isPartial: true, bytesOnDisk: 50_000_000)
-        #expect(ModelsView.subtitle(partial, inUse: false, damaged: false).hasPrefix(String(localized: "Download interrupted")))
+        #expect(ModelsPane.subtitle(partial, inUse: false, damaged: false).hasPrefix(String(localized: "Download interrupted")))
 
         for status in [installed, missing, partial] {
             for flags in [(false, false), (true, false), (false, true)] {
-                let text = ModelsView.subtitle(status, inUse: flags.0, damaged: flags.1)
+                let text = ModelsPane.subtitle(status, inUse: flags.0, damaged: flags.1)
                 #expect(!text.isEmpty)
                 #expect(!text.contains("—"))
             }
@@ -77,8 +77,8 @@ struct ModelRowSubtitleTests {
 
     @Test("transcript rows name the language instead of showing its code")
     func languageName() {
-        #expect(TranscriptsView.languageName("en-US") != "en-US")
-        #expect(TranscriptsView.languageName("zz-not-a-language-zz").isEmpty == false)
+        #expect(TranscriptsPane.languageName("en-US") != "en-US")
+        #expect(TranscriptsPane.languageName("zz-not-a-language-zz").isEmpty == false)
     }
 }
 

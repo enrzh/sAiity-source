@@ -1,128 +1,134 @@
 import AppKit
 import SwiftUI
 
-/// Permissions, startup, shortcuts and version: whether the app is set
-/// up correctly, as opposed to what it does.
-struct GeneralView: View {
+/// Whether the app is set up and how it behaves around the Mac: permissions,
+/// startup and updates, shortcuts, what is kept, and help.
+struct GeneralPane: View {
     @Bindable var state: AppState
-    var onDetailVisibilityChanged: (Bool) -> Void = { _ in }
     @State private var permissions = PermissionMonitor()
     @State private var reportCopied = false
-    @State private var showsCredits = false
-
-    private var version: String {
-        let short = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
-        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String
-        guard let short else { return String(localized: "Development build") }
-        return build.map { "\(short) (\($0))" } ?? short
-    }
+    @State private var retentionDays = TranscriptRetention.days
+    @State private var retentionNote: String?
+    @Environment(\.modalCenter) private var modals
 
     var body: some View {
-        Form {
-            Section {
+        SettingsPage(String(localized: "General")) {
+            KitSection(String(localized: "Permissions")) {
                 ForEach(AppPermission.allCases) { permission in
                     PermissionRow(permission: permission, status: permissions.status(permission))
                 }
-            } header: {
-                Text("Permissions")
-            } footer: {
-                Text("Everything runs on this Mac. Audio, text and transcripts never leave it.")
-                    .foregroundStyle(.secondary)
             }
-
-            Section {
-                Toggle("Open at login", isOn: Binding(get: { state.launchAtLogin },
-                                                       set: { state.setLaunchAtLogin($0) }))
-                if !state.launchAtLoginNote.isEmpty {
-                    Text(state.launchAtLoginNote)
-                        .foregroundStyle(.orange)
-                }
-                Toggle(isOn: Bindable(state.preferences).automaticUpdateChecks) {
-                    Text("Check for updates automatically")
-                }
-                LabeledContent("Updates") {
-                    Button("Check Now") {
-                        NotificationCenter.default.post(name: .syllivraCheckForUpdates, object: nil)
-                    }
-                }
-                LabeledContent("Setup") {
-                    Button("Run Setup Again…") {
-                        Onboarding.reset()
-                        OnboardingWindowController.shared.show(state: state)
-                    }
-                }
-            }
-
-            Section {
-                ForEach(HotKeyCenter.Action.allCases, id: \.self) { action in
-                    // An HStack centred on the control, not LabeledContent:
-                    // an NSView has no text baseline SwiftUI can align, so
-                    // the label sat at the top of a tall row.
-                    HStack {
-                        Text(verbatim: action.title)
-                        Spacer()
-                        ShortcutRecorder(action: action, state: state)
-                    }
-                    .accessibilityElement(children: .contain)
-                }
-                if let e = state.shortcutError {
-                    Text(e).foregroundStyle(.orange)
-                }
-            } header: {
-                Text("Keyboard Shortcuts")
-            } footer: {
-                Text("They work in every app. Start and Hide also show in the menu-bar menu.")
-                    .foregroundStyle(.secondary)
-            }
-
-            Section("About") {
-                LabeledContent("Version") {
-                    Text(verbatim: version)
-                        .textSelection(.enabled)
-                }
-                LabeledContent {
-                    Button("Copy Problem Report") { reportCopied = Diagnostics.copyProblemReport() }
-                } label: {
-                    Text("Problem report")
-                    Text(reportCopied
-                         ? "Copied. Paste it into your bug report."
-                         : "Version, Mac, models and the last error, as text. Never your words.")
-                }
-                LabeledContent("Credits") {
-                    Button("Show Credits…") { showsCredits = true }
-                }
-            }
+            startup
+            shortcuts
+            transcripts
+            help
         }
-        .formStyle(.grouped)
         .task { await permissions.watch() }
         .task { await state.refresh() }
-        .sheet(isPresented: $showsCredits) { CreditsSheet() }
     }
 
-}
+    // MARK: Startup and updates
 
-/// The licences and credits for the models and libraries in this build.
-private struct CreditsSheet: View {
-    @State private var credits = ""
-
-    var body: some View {
-        SheetShell(title: "Credits",
-                   subtitle: "Models and libraries used by Syllivra.",
-                   width: 620, height: 520) {
-            ScrollView {
-                Text(verbatim: credits)
-                    .font(.system(.caption, design: .monospaced))
-                    .textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(16)
+    private var startup: some View {
+        KitSection(String(localized: "Startup and updates")) {
+            ToggleRow(symbol: "power", title: String(localized: "Open at login"),
+                      isOn: Binding(get: { state.launchAtLogin }, set: { state.setLaunchAtLogin($0) }))
+            if !state.launchAtLoginNote.isEmpty {
+                KitNote(state.launchAtLoginNote, tone: .warning)
+            }
+            ToggleRow(symbol: "arrow.triangle.2.circlepath", title: String(localized: "Check for updates automatically"),
+                      description: String(localized: "About once a day. Sends no audio, text or identifiers."),
+                      isOn: Bindable(state.preferences).automaticUpdateChecks)
+            SettingRow(symbol: "arrow.down.app", title: String(localized: "Updates")) {
+                KitButton(String(localized: "Check now"), size: .row) {
+                    NotificationCenter.default.post(name: .syllivraCheckForUpdates, object: nil)
+                }
             }
         }
-        .task {
-            if let url = Bundle.main.url(forResource: "Credits", withExtension: "txt"),
-               let text = try? String(contentsOf: url, encoding: .utf8) {
-                credits = text
-            } else {
-                credits = String(localized: "Credits file missing from this build.")
+    }
+
+    // MARK: Shortcuts
+
+    private var shortcuts: some View {
+        KitSection(String(localized: "Keyboard shortcuts")) {
+            ForEach(HotKeyCenter.Action.allCases, id: \.self) { action in
+                SettingRow(title: action.title) {
+                    ShortcutRecorder(action: action, state: state)
+                }
+            }
+            if let error = state.shortcutError {
+                KitNote(error, tone: .warning)
+            }
+        }
+    }
+
+    // MARK: Transcripts
+
+    private var transcripts: some View {
+        KitSection(String(localized: "Transcripts")) {
+            ToggleRow(symbol: "square.and.arrow.down", title: String(localized: "Save transcripts"),
+                      description: String(localized: "Keeps each captioned session on this Mac, with its translation"),
+                      isOn: $state.saveTranscript)
+            SettingRow(symbol: "calendar.badge.clock", title: String(localized: "Keep transcripts")) {
+                KitSelect(label: String(localized: "Keep transcripts"),
+                          options: TranscriptRetention.choices.map { KitOption($0, TranscriptRetention.label($0)) },
+                          selection: retentionSelection)
+            }
+            if let retentionNote {
+                KitNote(retentionNote)
+            }
+        }
+    }
+
+    /// Choosing a shorter period deletes everything already older than it,
+    /// at once, so that choice asks first and goes back on Cancel.
+    private var retentionSelection: Binding<Int> {
+        Binding(
+            get: { retentionDays },
+            set: { new in
+                let old = retentionDays
+                retentionDays = new
+                let doomed = TranscriptStore.sessionsOlderThan(days: new)
+                guard !doomed.isEmpty else {
+                    TranscriptRetention.days = new
+                    return
+                }
+                modals?.confirm(Confirmation(
+                    title: String(localized: "Delete \(doomed.count) transcripts now?"),
+                    line: String(localized: "They are older than \(new) days. Later sessions are deleted once they reach that age."),
+                    action: String(localized: "Delete and keep setting"),
+                    perform: {
+                        TranscriptRetention.days = new
+                        Task {
+                            let result = await TranscriptRetention.sweep()
+                            retentionNote = result.failed == 0
+                                ? String(localized: "Deleted \(result.deleted) transcripts.")
+                                : String(localized: "Deleted \(result.deleted) transcripts; \(result.failed) could not be removed.")
+                            await state.refreshLibraryAsync(force: true)
+                        }
+                    },
+                    cancelled: { retentionDays = old }))
+            })
+    }
+
+    // MARK: Help
+
+    private var help: some View {
+        KitSection(String(localized: "Help")) {
+            SettingRow(symbol: "doc.on.clipboard", title: String(localized: "Problem report"),
+                       description: reportCopied
+                           ? String(localized: "Copied. Paste it into your bug report.")
+                           : String(localized: "Version, Mac, models and the last error. Never your words.")) {
+                KitButton(String(localized: "Copy"), size: .row) { reportCopied = Diagnostics.copyProblemReport() }
+            }
+            SettingRow(symbol: "sparkles", title: String(localized: "Setup")) {
+                KitButton(String(localized: "Run setup again…"), size: .row) {
+                    Onboarding.reset()
+                    OnboardingWindowController.shared.show(state: state)
+                }
+            }
+            SettingRow(symbol: "text.book.closed", title: String(localized: "Credits")) {
+                KitButton(String(localized: "Show credits…"), size: .row) { modals?.present(.credits) }
             }
         }
     }
