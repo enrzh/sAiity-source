@@ -2,11 +2,15 @@ import AppKit
 import Carbon.HIToolbox
 import Sparkle
 
-/// The menu-bar item: its icon, its menu, and the actions the menu offers.
-/// Everything it shows is read from the caption pipeline when the menu is
-/// built; it holds no caption state of its own.
+/// The menu-bar item: its icon, its panel, and the actions the panel offers.
+/// Everything it shows is read from the caption pipeline when the entries
+/// are built; it holds no caption state of its own.
+///
+/// A click (left or right) on the item opens the kit's menu panel under
+/// it; the bubble's context menu stays a native `NSMenu` built from the same
+/// model.
 @MainActor
-final class StatusMenu: NSObject, NSMenuDelegate {
+final class StatusMenu: NSObject {
     private let captions: CaptionPipeline
     private var overlay: OverlayWindow { captions.overlay }
     private var statusItem: NSStatusItem?
@@ -17,10 +21,14 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     private lazy var updater = SPUStandardUpdaterController(startingUpdater: Bundle.main.bundleURL.pathExtension == "app",
                                                             updaterDelegate: nil,
                                                             userDriverDelegate: nil)
-    /// A rebuild was requested and not yet done. Held while the status menu is
-    /// tracking and honoured in `menuDidClose`.
-    private var menuRebuildPending = false
-    private var menuIsTracking = false
+    /// A rebuild was requested and not yet done; coalesced to one per
+    /// runloop turn.
+    private var rebuildPending = false
+    private lazy var panel: StatusPanelController = {
+        let panel = StatusPanelController(entries: StatusMenuModel.entries(menuInput))
+        panel.perform = { [weak self] in self?.perform($0) }
+        return panel
+    }()
 
     init(captions: CaptionPipeline) {
         self.captions = captions
@@ -41,6 +49,25 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         // icon rendering fails, and a stable marker beats a per-locale one.
         if statusItem.button?.image == nil { statusItem.button?.title = "CC" }
         statusItem.button?.toolTip = String(localized: "Syllivra — live subtitles")
+        // Left and right click both open the panel; there is one menu.
+        statusItem.button?.target = self
+        statusItem.button?.action = #selector(statusItemClicked(_:))
+        statusItem.button?.sendAction(on: [.leftMouseDown, .rightMouseDown])
+    }
+
+    @objc private func statusItemClicked(_ sender: NSStatusBarButton) {
+        rebuild()
+        panel.toggle { [weak self] in self?.anchor() }
+        sender.highlight(panel.isOpen)
+        panel.onClose = { [weak sender] in sender?.highlight(false) }
+    }
+
+    /// The status item in screen coordinates, and its screen's visible frame.
+    private func anchor() -> (rect: NSRect, screen: NSRect)? {
+        guard let button = statusItem?.button, let window = button.window else { return nil }
+        let rect = window.convertToScreen(button.convert(button.bounds, to: nil))
+        let screen = window.screen ?? NSScreen.screens.first { $0.frame.intersects(rect) } ?? NSScreen.main
+        return (rect, screen?.visibleFrame ?? rect)
     }
 
     private func performFailureAction(_ failure: CaptionPipeline.StartFailureAction) {
@@ -71,7 +98,8 @@ final class StatusMenu: NSObject, NSMenuDelegate {
             needsSetup: Onboarding.needsRun,
             failureAction: captions.failureAction,
             toggleShortcut: HotKeyCenter.shortcut(for: .toggleCaptions),
-            bubbleShortcut: HotKeyCenter.shortcut(for: .toggleBubble))
+            bubbleShortcut: HotKeyCenter.shortcut(for: .toggleBubble),
+            startedAt: captions.state.isActive ? captions.recorder.sessionStartedAt : nil)
     }
 
     /// The bubble's context menu, built fresh each time it opens.
@@ -81,14 +109,12 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         return menu
     }
 
+    /// Fresh entries for the panel (open or not) and a fresh icon. An open
+    /// panel updates in place and keeps its page and highlight.
     func rebuild() {
-        let menu = Self.fixedMenu()
-        for entry in StatusMenuModel.entries(menuInput) {
-            menu.addItem(makeItem(entry))
-        }
-        menu.delegate = self
-        guard let statusItem else { return }
-        statusItem.menu = menu
+        rebuildPending = false
+        let input = menuInput
+        panel.update(StatusMenuModel.entries(input), startedAt: input.startedAt)
         updateIcon()
     }
 
@@ -118,17 +144,6 @@ final class StatusMenu: NSObject, NSMenuDelegate {
             if let key {
                 item.keyEquivalent = key.character
                 item.keyEquivalentModifierMask = key.modifiers
-            }
-            switch action {
-            case .checkForUpdates:
-                item.target = updater
-                item.action = #selector(SPUStandardUpdaterController.checkForUpdates(_:))
-            case .quit:
-                // terminate(_:) lives on NSApplication, not on this controller.
-                item.target = NSApp
-                item.action = #selector(NSApplication.terminate(_:))
-            default:
-                break
             }
             return item
         }
@@ -169,6 +184,11 @@ final class StatusMenu: NSObject, NSMenuDelegate {
            !HotKeyCenter.shared.claim(hotKey) {
             return
         }
+        perform(action)
+    }
+
+    /// What a row in the panel or the bubble's menu does.
+    private func perform(_ action: StatusMenuModel.Action) {
         switch action {
         case .toggleCaptions:
             captions.toggle()
@@ -179,7 +199,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
             SettingsWindowController.state.translateTo = code
             scheduleRebuild()
         case .otherLanguage:
-            SettingsWindowController.show(pane: .captions)
+            SettingsWindowController.show(pane: .translation)
             SettingsWindowController.state.showTranslationPicker = true
         case let .failure(failure):
             performFailureAction(failure)
@@ -193,47 +213,20 @@ final class StatusMenu: NSObject, NSMenuDelegate {
             Task { @MainActor in _ = await captions.saveSubtitlesTranscript() }
         case .resetPosition:
             overlay.resetPosition()
-        case .checkForUpdates, .quit:
-            break
+        case .checkForUpdates:
+            updater.checkForUpdates(nil)
+        case .quit:
+            NSApp.terminate(nil)
         }
     }
 
-    func menuWillOpen(_ menu: NSMenu) {
-        // A status change rebuilds the whole menu, including the download
-        // progress ticks that fire several times a second. Doing that while
-        // the menu is tracking dismisses it under the cursor, because
-        // `statusItem.menu = …` replaces the very menu NSStatusItem is showing.
-        // So: coalesce the rebuild, and never replace the menu that is open.
-        menuIsTracking = true
-        menuRebuildPending = false
-    }
-
-    /// The rebuild `scheduleRebuild` held back. Doing it here rather than
-    /// waiting for the next status change means the line the user just read was
-    /// not stale, without ever swapping the menu out from under them.
-    func menuDidClose(_ menu: NSMenu) {
-        menuIsTracking = false
-        guard menuRebuildPending else { return }
-        menuRebuildPending = false
-        rebuild()
-    }
-
-    /// A model download reports progress several times a second, and each report
-    /// used to build a fresh `NSMenu` and hand it to the status item. That is a
-    /// full menu construction — every item, every localized title, every
-    /// `DateFormatter` for the recording line — several times a second, on the
-    /// main actor, for a string the user can only see by opening the menu.
-    ///
-    /// Two guards. One rebuild per runloop turn, however many reports land in
-    /// it. And none at all while a menu is tracking, because
-    /// `statusItem.menu = …` replaces the very menu NSStatusItem is showing and
-    /// dismisses it under the cursor; the pending flag is honoured in
-    /// `menuDidClose` instead.
+    /// Status changes (download ticks several times a second among them)
+    /// ask for a rebuild; one runs per runloop turn, however many arrive.
     func scheduleRebuild() {
-        menuRebuildPending = true
-        guard !menuIsTracking else { return }
+        guard !rebuildPending else { return }
+        rebuildPending = true
         DispatchQueue.main.async { [weak self] in
-            guard let self, self.menuRebuildPending, !self.menuIsTracking else { return }
+            guard let self, self.rebuildPending else { return }
             self.rebuild()
         }
     }
@@ -301,6 +294,24 @@ enum StatusMenuModel {
         case transcripts, settings, checkForUpdates, quit
         case saveSession, resetPosition
 
+        /// The row's 16 pt glyph in the menu-bar panel.
+        var symbol: String? {
+            switch self {
+            case .toggleCaptions: "captions.bubble"
+            case .toggleBubble: "eye"
+            case .translate: nil
+            case .otherLanguage: "magnifyingglass"
+            case .failure: "exclamationmark.triangle"
+            case .finishSetup: "sparkles"
+            case .transcripts: "text.document"
+            case .settings: "gearshape"
+            case .checkForUpdates: "arrow.down.app"
+            case .quit: "power"
+            case .saveSession: "square.and.arrow.down"
+            case .resetPosition: "arrow.uturn.backward"
+            }
+        }
+
         /// The global hot key that does the same thing, if any.
         var hotKey: HotKeyCenter.Action? {
             switch self {
@@ -351,6 +362,8 @@ enum StatusMenuModel {
         var failureAction: CaptionPipeline.StartFailureAction?
         var toggleShortcut: Shortcut?
         var bubbleShortcut: Shortcut?
+        /// When this captioning session started, for the panel's clock.
+        var startedAt: Date? = nil
     }
 
     static func entries(_ input: Input) -> [Entry] {
@@ -366,13 +379,13 @@ enum StatusMenuModel {
 
         let toggleTitle = switch input.session {
         case .stopping: String(localized: "Stopping…")
-        case .starting, .running: String(localized: "Stop Captions")
-        default: String(localized: "Start Captions")
+        case .starting, .running: String(localized: "Stop captions")
+        default: String(localized: "Start captions")
         }
         out.append(.action(.toggleCaptions, toggleTitle, key: keyEquivalent(for: input.toggleShortcut),
                            enabled: input.session != .stopping, checked: false))
         out.append(.action(.toggleBubble,
-                           input.bubbleHidden ? String(localized: "Show Captions") : String(localized: "Hide Captions"),
+                           input.bubbleHidden ? String(localized: "Show captions") : String(localized: "Hide captions"),
                            key: keyEquivalent(for: input.bubbleShortcut), enabled: true, checked: false))
 
         var languages: [Entry] = [
@@ -387,9 +400,9 @@ enum StatusMenuModel {
                                      enabled: true, checked: code == input.translateTo))
         }
         languages.append(.separator)
-        languages.append(.action(.otherLanguage, String(localized: "Other Language…"), key: nil,
+        languages.append(.action(.otherLanguage, String(localized: "Other language…"), key: nil,
                                  enabled: true, checked: false))
-        out.append(.submenu(String(localized: "Translate To"), languages))
+        out.append(.submenu(String(localized: "Translate to"), languages))
         out.append(.separator)
 
         // At most one conditional action: the fix for the last failure, or
@@ -397,17 +410,17 @@ enum StatusMenuModel {
         if let failure = input.failureAction {
             let title = switch failure {
             case .openPrivacySettings: String(localized: "Open System Settings")
-            case .openStorageSettings: String(localized: "Open Storage Settings")
-            case .redownloadSpeechModel: String(localized: "Re-download")
+            case .openStorageSettings: String(localized: "Open storage settings")
+            case .redownloadSpeechModel: String(localized: "Download again")
             }
             out.append(.action(.failure(failure), title, key: nil, enabled: true, checked: false))
         } else if input.needsSetup {
-            out.append(.action(.finishSetup, String(localized: "Finish Setup…"), key: nil, enabled: true, checked: false))
+            out.append(.action(.finishSetup, String(localized: "Finish setup…"), key: nil, enabled: true, checked: false))
         }
         out.append(.action(.transcripts, String(localized: "Transcripts…"), key: nil, enabled: true, checked: false))
         out.append(.action(.settings, String(localized: "Settings…"),
                            key: KeyEquivalent(character: ",", modifiers: .command), enabled: true, checked: false))
-        out.append(.action(.checkForUpdates, String(localized: "Check for Updates…"), key: nil,
+        out.append(.action(.checkForUpdates, String(localized: "Check for updates…"), key: nil,
                            enabled: true, checked: false))
         out.append(.separator)
         out.append(.action(.quit, String(localized: "Quit Syllivra"),
@@ -425,11 +438,11 @@ enum StatusMenuModel {
         }
         let translate = all.first { if case .submenu = $0 { true } else { false } }
         return [
-            .action(.saveSession, String(localized: "Save This Session"), key: nil,
+            .action(.saveSession, String(localized: "Save this session"), key: nil,
                     enabled: input.session.isActive, checked: false),
             .separator,
             pick(.toggleBubble), translate,
-            .action(.resetPosition, String(localized: "Reset Position"), key: nil, enabled: true, checked: false),
+            .action(.resetPosition, String(localized: "Reset position"), key: nil, enabled: true, checked: false),
             .separator,
             pick(.toggleCaptions),
             .action(.settings, String(localized: "Settings…"), key: nil, enabled: true, checked: false),

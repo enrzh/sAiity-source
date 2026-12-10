@@ -236,4 +236,40 @@ struct UISnapshotTests {
             }
         }
     }
+
+    // MARK: Menu-bar panel
+
+    @Test("menu-bar panel: idle, running, submenu, failure", arguments: Snapshot.Mode.allCases)
+    func menuPanel(_ mode: Snapshot.Mode) async throws {
+        func input(_ session: CaptionSessionState, status: String, recording: Int? = nil,
+                   failure: CaptionPipeline.StartFailureAction? = nil) -> StatusMenuModel.Input {
+            StatusMenuModel.Input(session: session, statusLine: status, recordingMinutes: recording,
+                                  bubbleHidden: false, translateTo: "de", targets: ["en", "de", "ja"],
+                                  needsSetup: false, failureAction: failure,
+                                  toggleShortcut: HotKeyCenter.Action.toggleCaptions.defaultShortcut,
+                                  bubbleShortcut: HotKeyCenter.Action.toggleBubble.defaultShortcut)
+        }
+        let scenes: [(String, StatusMenuModel.Input, Date?, (StatusPanelModel) -> Void)] = [
+            ("idle", input(.idle, status: "Captions off"), nil, { _ in }),
+            ("running", input(.running, status: "Listening · Zoom"), Date().addingTimeInterval(-754), { m in
+                m.highlighted = 1 }),
+            ("recording", input(.running, status: "Listening", recording: 12), Date().addingTimeInterval(-754), { _ in }),
+            ("submenu", input(.idle, status: "Captions off"), nil, { m in
+                m.highlighted = m.rows.firstIndex { $0.title == String(localized: "Translate to") }
+                _ = m.openSubmenu() }),
+            ("failure", input(.idle, status: "Screen & System Audio Recording is off",
+                              failure: .openPrivacySettings), nil, { _ in }),
+            ("stopping", input(.stopping, status: "Stopping…"), nil, { _ in }),
+        ]
+        for (name, input, started, configure) in scenes {
+            let model = StatusPanelModel(entries: StatusMenuModel.entries(input), startedAt: started)
+            configure(model)
+            let view = StatusPanelView(model: model) { _ in }
+            let host = NSHostingView(rootView: view)
+            let size = host.fittingSize
+            let rep = await render(view, size: size, mode: mode, settle: .milliseconds(50))
+            #expect(Snapshot.contentFraction(of: rep) > 0.02, "blank panel render: \(name)")
+            try Snapshot.write(rep, name: "menu-panel-\(name)-\(mode.rawValue)")
+        }
+    }
 }
