@@ -188,7 +188,11 @@ CREDITS="$APP/Contents/Resources/Credits.txt"
         cat "$lic"
     done
     echo
-    for lic in Vendor/MADLADKit/LICENSE; do
+    # Design tokens (colours, radii, spacing, type scale, elevations) follow
+    # Anomaly's Rune/OpenCode theme and the Hex design system (both MIT); the
+    # bundled fonts are OFL.
+    for lic in Resources/Licenses/anomaly-rune-LICENSE.txt Resources/Licenses/hex-LICENSE.txt \
+               Resources/Fonts/Inter-LICENSE.txt Resources/Fonts/IBMPlexMono-LICENSE.txt Vendor/MADLADKit/LICENSE; do
         [ -f "$lic" ] || { echo "FATAL: missing native runtime license $lic" >&2; exit 1; }
         printf '\n--- %s ---\n' "$lic"
         cat "$lic"

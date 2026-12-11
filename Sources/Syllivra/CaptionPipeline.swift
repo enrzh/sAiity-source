@@ -113,6 +113,8 @@ final class CaptionPipeline {
     let recorder = TranscriptRecorder()
     /// Who said which line. See `CaptionPipeline+Speakers`.
     var speakerAttribution = CaptionSpeakerAttribution()
+    /// Diarizer slot of the open sentence's first clause that had one.
+    var sentenceVoice: Int?
     /// Bubble rows of closed lines still waiting for their speaker.
     var captionSentenceIDs: [Int: Int] = [:]
 

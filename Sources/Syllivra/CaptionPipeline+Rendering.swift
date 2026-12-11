@@ -10,6 +10,7 @@ extension CaptionPipeline {
     /// again while the previous watermark is still draining; the newest gap is
     /// the only boundary worth committing.
     func scheduleSpeechGapCommit(_ range: Range<Int>) {
+        resources.lastSpeechGapEnd = Double(range.upperBound) / SystemAudioCapture.streamSampleRate
         resources.gapTask?.cancel()
         let generation = sessionGeneration
         resources.gapTask = Task { @MainActor [weak self] in
@@ -107,7 +108,7 @@ extension CaptionPipeline {
 
         // The user cleared this sentence off the screen. Keep tracking it —
         // the transcript still gets it — but do not paint it back.
-        let suppressed = state == .stopping || displayLifecycle.isCleared(displayLifecycle.sentenceID)
+        var suppressed = state == .stopping || displayLifecycle.isCleared(displayLifecycle.sentenceID)
 
         guard chunk.isFinal else {
             // Still being revised: show it after the part of the sentence that
@@ -128,6 +129,15 @@ extension CaptionPipeline {
         // to a translator it comes back as "Mac plays." Assembling them here is
         // what puts a whole thought on screen and gives the translator a whole
         // thought to work with.
+        // A different voice starts a new line: one caption line is one person.
+        let voice = speakerAttribution.voice(start: chunk.start, end: chunk.end)
+        if let voice, let current = sentenceVoice, voice != current, !sentence.isEmpty {
+            closeSentence()
+            advanceToNextSentenceIfNeeded()
+            suppressed = state == .stopping || displayLifecycle.isCleared(displayLifecycle.sentenceID)
+        }
+        if sentence.isEmpty { sentenceVoice = nil }
+        if sentenceVoice == nil { sentenceVoice = voice }
         sentence.appendFinal(text, chunk: chunk)
         if !suppressed {
             overlay.show(text: sentence.displayText, isFinal: true,

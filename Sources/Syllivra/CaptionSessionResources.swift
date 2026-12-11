@@ -15,6 +15,10 @@ final class CaptionSessionResources {
     var backend: (any TranscriptionBackend)?
     var startTask: Task<Void, Never>?
     var gapTask: Task<Void, Never>?
+    /// Line breaks at speaker turns, chained so they commit in order.
+    var turnTask: Task<Void, Never>?
+    /// Session seconds where the last reported pause ended.
+    var lastSpeechGapEnd: Double?
 
     /// Called once capture has been stopped and released.
     var onCaptureStopped: (() -> Void)?
@@ -27,6 +31,8 @@ final class CaptionSessionResources {
     func stopCapture() async {
         gapTask?.cancel()
         gapTask = nil
+        turnTask?.cancel()
+        turnTask = nil
         await capture.stop()
         onCaptureStopped?()
     }

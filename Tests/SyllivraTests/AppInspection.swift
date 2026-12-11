@@ -119,6 +119,7 @@ extension OverlayWindow {
 extension CaptionPipeline {
     func detectLanguageForTests(_ code: String?) { detectedLanguage = code; setListeningStatus() }
     func setCaptionStateForTests(_ value: CaptionSessionState) { state = value }
+    func attachBackendForTests(_ backend: (any TranscriptionBackend)?) { resources.backend = backend }
     /// Seed a partial sentence the way a real chunk does.
     func openSentenceForTests(_ parts: [String], words: [TimedWord] = []) {
         sentence.seedForTests(parts, words: words)

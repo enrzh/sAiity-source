@@ -193,7 +193,54 @@ struct CaptionSpeakerAttribution: Sendable {
     mutating func append(_ frames: [CaptionSpeakerTimeline.Frame]) -> [CaptionSpeakerDecision] {
         guard case .running = engine else { return [] }
         timeline.append(frames)
+        trackTurns(frames)
         return settle()
+    }
+
+    // MARK: Turns
+
+    /// Single-voice speech a new voice must hold before it counts as a turn.
+    static let turnSeconds = 0.6
+    private var turnVoice: Int?
+    private var turnCandidate: (slot: Int, start: Double, seconds: Double)?
+    private var turnBoundaries: [TurnBoundary] = []
+    /// End of the last frame the current voice spoke alone.
+    private var turnVoiceEnd = 0.0
+    /// Off only for measurement.
+    var breaksAtTurns = true
+
+    /// Where a different voice took over, in session seconds, since the last
+    /// call. The pipeline ends the caption line there, as it does at a pause:
+    /// the recogniser commits in multi-second blocks and real conversation
+    /// rarely pauses between people, so without this one line holds several
+    /// voices and none of them can be named.
+    struct TurnBoundary: Equatable, Sendable {
+        /// Where the new voice started.
+        let at: Double
+        /// Where the previous voice last spoke alone. A pause after this
+        /// point already ended the line.
+        let previousVoiceEnd: Double
+    }
+
+    mutating func takeTurnBoundaries() -> [TurnBoundary] {
+        defer { turnBoundaries.removeAll() }
+        return turnBoundaries
+    }
+
+    private mutating func trackTurns(_ frames: [CaptionSpeakerTimeline.Frame]) {
+        for frame in frames where frame.speakers.count == 1 {
+            let slot = frame.speakers[0]
+            if slot == turnVoice { turnCandidate = nil; turnVoiceEnd = frame.end; continue }
+            if turnCandidate?.slot == slot { turnCandidate!.seconds += frame.end - frame.start }
+            else { turnCandidate = (slot, frame.start, frame.end - frame.start) }
+            guard let candidate = turnCandidate, candidate.seconds >= Self.turnSeconds - CaptionSpeakerTimeline.tolerance else { continue }
+            if turnVoice != nil, breaksAtTurns {
+                turnBoundaries.append(.init(at: candidate.start, previousVoiceEnd: turnVoiceEnd))
+            }
+            turnVoice = slot
+            turnVoiceEnd = frame.end
+            turnCandidate = nil
+        }
     }
 
     /// The diarizer stopped after delivering everything (session end).
@@ -206,6 +253,20 @@ struct CaptionSpeakerAttribution: Sendable {
     mutating func engineOff() -> [CaptionSpeakerDecision] {
         engine = .off
         return settle()
+    }
+
+    /// The diarizer slot that clearly carries a just-committed clause, when
+    /// its frames are already in. Used to end a sentence where the voice
+    /// changes, so one caption line is one person: without it, speech with no
+    /// punctuation and no long pause runs several people into one line that
+    /// no single voice dominates, and nobody is ever named.
+    func voice(start: Double, end: Double) -> Int? {
+        guard case .running(let since) = engine else { return nil }
+        let from = max(since, start - lagSeconds), to = end - lagSeconds
+        guard to > from + CaptionSpeakerTimeline.tolerance,
+              timeline.confirmedThrough + CaptionSpeakerTimeline.tolerance >= to,
+              case .voice(let slot)? = timeline.evidence(start: from, end: to) else { return nil }
+        return slot
     }
 
     private mutating func settle() -> [CaptionSpeakerDecision] {
@@ -296,24 +357,39 @@ final class CaptionSpeakerTracker: @unchecked Sendable {
     /// Loads the installed model. Never downloads.
     static func installedEngine() throws -> Engine {
         guard isInstalled else { throw TranslationEngineError.notAvailable(String(localized: "Download Speaker identification from Models first.")) }
-        let model = try LSEENDModel(modelURL: modelURL)
+        return try lseendEngine(LSEENDModel(modelURL: modelURL))
+    }
+
+    /// Probability at which a diarizer slot counts as speaking in a frame.
+    static let activeProbability: Float = 0.65
+
+    static func lseendEngine(_ model: LSEENDModel, threshold: Float = activeProbability) throws -> Engine {
         let config = DiarizerTimelineConfig(numSpeakers: model.metadata.maxSpeakers,
             frameDurationSeconds: model.metadata.frameDurationSeconds,
             maxStoredFrames: 1, storeSegments: false)
         let diarizer = try LSEENDDiarizer(model: model, timelineConfig: config)
+        return engine(process: { try diarizer.process(samples: $0, sourceSampleRate: 16_000) },
+                      finish: { try diarizer.finalizeSession() }, stop: { diarizer.cleanup() },
+                      speakers: model.metadata.maxSpeakers,
+                      frameSeconds: Double(model.metadata.frameDurationSeconds), threshold: threshold)
+    }
+
+    /// Any FluidAudio streaming diarizer, as confirmed frames.
+    static func engine(process: @escaping ([Float]) throws -> DiarizerTimelineUpdate?,
+                       finish: @escaping () throws -> DiarizerTimelineUpdate?,
+                       stop: @escaping () -> Void,
+                       speakers count: Int, frameSeconds duration: Double,
+                       threshold: Float) -> Engine {
         func frames(_ update: DiarizerTimelineUpdate?) -> [CaptionSpeakerTimeline.Frame] {
             guard let update else { return [] }
             let result = update.chunkResult
-            let count = model.metadata.maxSpeakers
-            let duration = Double(model.metadata.frameDurationSeconds)
             return (0..<result.finalizedFrameCount).map { frame in
                 .init(start: Double(result.startFrame + frame) * duration,
                       end: Double(result.startFrame + frame + 1) * duration,
-                      speakers: (0..<count).filter { result.probability(speaker: $0, frame: frame, numSpeakers: count) >= 0.65 })
+                      speakers: (0..<count).filter { result.probability(speaker: $0, frame: frame, numSpeakers: count) >= threshold })
             }
         }
-        return Engine(process: { frames(try diarizer.process(samples: $0, sourceSampleRate: 16_000)) },
-                      finish: { frames(try diarizer.finalizeSession()) }, stop: { diarizer.cleanup() })
+        return Engine(process: { frames(try process($0)) }, finish: { frames(try finish()) }, stop: stop)
     }
 
     static let sampleRate = 16_000

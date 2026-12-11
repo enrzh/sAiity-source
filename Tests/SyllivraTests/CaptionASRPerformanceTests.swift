@@ -1059,3 +1059,242 @@ extension CaptionASRPerformanceTests {
         #expect(attribution.timeline.frames.count <= 1_201)
     }
 }
+
+// MARK: - Speaker labels end to end on recordings with a reference
+
+/// Opt in with SYLLIVRA_SPEAKER_E2E_DIR=/absolute/dir of `name.wav` (16 kHz
+/// mono) + `name.rttm` pairs. Optional SYLLIVRA_SPEAKER_E2E_SECONDS (window
+/// length, default 300, starting 1 s before the first reference turn) and
+/// SYLLIVRA_SPEAKER_E2E_ONLY (one name).
+///
+/// SYLLIVRA_SPEAKER_E2E_ENGINE picks the diarizer (see `speakerEngineFactory`),
+/// SYLLIVRA_SPEAKER_E2E_SPEED the feed rate (default 8× real time) and
+/// SYLLIVRA_SPEAKER_E2E_TURNS=0 turns line breaks at speaker turns off.
+///
+/// Unlike `installedSpeakerQuality`, this runs the app's own caption path: the
+/// real recogniser and diarizer worker attached to a real `CaptionPipeline`,
+/// fed the same buffers, with pauses from the capture's gap gate. It scores
+/// what the transcript and the bubble end up with.
+extension CaptionASRPerformanceTests {
+    struct ReferenceSpan { let start: Double; let end: Double; let speaker: String }
+
+    static func rttm(_ url: URL) throws -> [ReferenceSpan] {
+        try String(contentsOf: url, encoding: .utf8).split(separator: "\n").compactMap { line in
+            let f = line.split(separator: " ", omittingEmptySubsequences: true)
+            guard f.count >= 8, f[0] == "SPEAKER", let s = Double(f[3]), let d = Double(f[4]) else { return nil }
+            return ReferenceSpan(start: s, end: s + d, speaker: String(f[7]))
+        }
+    }
+
+    /// The reference voice carrying `start..<end`, with its share of the speech there.
+    static func referenceVoice(_ spans: [ReferenceSpan], start: Double, end: Double) -> (speaker: String, share: Double)? {
+        var seconds: [String: Double] = [:]
+        for span in spans where span.end > start && span.start < end {
+            seconds[span.speaker, default: 0] += min(span.end, end) - max(span.start, start)
+        }
+        let total = seconds.values.reduce(0, +)
+        guard total > 0.2, let best = seconds.max(by: { $0.value < $1.value }) else { return nil }
+        return (best.key, best.value / total)
+    }
+
+    final class FramesRecorder: @unchecked Sendable {
+        private let lock = NSLock()
+        private var frames: [CaptionSpeakerTimeline.Frame] = []
+        func add(_ new: [CaptionSpeakerTimeline.Frame]) { lock.withLock { frames += new } }
+        var all: [CaptionSpeakerTimeline.Frame] { lock.withLock { frames } }
+    }
+
+    /// `installed`, `lseend-<ami|callhome|dihard2|dihard3>` or
+    /// `sortformer-<fast|balanced|efficient|high>`, optionally `@threshold`.
+    /// Anything but `installed` downloads (anonymously) into `cache`.
+    static func speakerEngineFactory(_ spec: String, cache: URL) async throws -> () throws -> CaptionSpeakerTracker.Engine {
+        let parts = spec.split(separator: "@")
+        let threshold = parts.count > 1 ? Float(parts[1]) ?? CaptionSpeakerTracker.activeProbability : CaptionSpeakerTracker.activeProbability
+        let kind = String(parts[0])
+        if kind == "installed" {
+            let model = try LSEENDModel(modelURL: CaptionSpeakerTracker.modelURL)
+            return { try CaptionSpeakerTracker.lseendEngine(model, threshold: threshold) }
+        }
+        if kind.hasPrefix("lseend-") {
+            let variant: LSEENDVariant = switch kind.dropFirst(7) {
+            case "ami": .ami
+            case "callhome": .callhome
+            case "dihard2": .dihard2
+            default: .dihard3
+            }
+            let model = try await LSEENDModel.loadFromHuggingFace(variant: variant, cacheDirectory: cache)
+            return { try CaptionSpeakerTracker.lseendEngine(model, threshold: threshold) }
+        }
+        let config: SortformerConfig = switch kind.dropFirst("sortformer-".count) {
+        case "balanced": .balancedV2_1
+        case "efficient": .efficientV2_1
+        case "high": .highContextV2_1
+        default: .fastV2_1
+        }
+        let models = try await SortformerModels.loadFromHuggingFace(config: config, cacheDirectory: cache)
+        return {
+            let diarizer = SortformerDiarizer(config: config, timelineConfig: DiarizerTimelineConfig(
+                numSpeakers: config.numSpeakers, frameDurationSeconds: 0.08, maxStoredFrames: 1, storeSegments: false))
+            diarizer.initialize(models: models)
+            return CaptionSpeakerTracker.engine(
+                process: { try diarizer.process(samples: $0, sourceSampleRate: 16_000) },
+                finish: { try diarizer.finalizeSession() }, stop: { diarizer.cleanup() },
+                speakers: config.numSpeakers, frameSeconds: 0.08, threshold: threshold)
+        }
+    }
+
+    @Test("Speaker labels end to end through the caption path on referenced recordings",
+          .enabled(if: !(ProcessInfo.processInfo.environment["SYLLIVRA_SPEAKER_E2E_DIR"] ?? "").isEmpty))
+    func speakerLabelsEndToEnd() async throws {
+        let env = ProcessInfo.processInfo.environment
+        let root = URL(fileURLWithPath: try #require(env["SYLLIVRA_SPEAKER_E2E_DIR"]))
+        try #require(CaptionSpeakerTracker.isInstalled, "Install Speaker identification first; downloads disabled")
+        let window = env["SYLLIVRA_SPEAKER_E2E_SECONDS"].flatMap(Double.init) ?? 300
+        let names = try FileManager.default.contentsOfDirectory(atPath: root.path)
+            .filter { $0.hasSuffix(".wav") }.map { String($0.dropLast(4)) }.sorted()
+            .filter { env["SYLLIVRA_SPEAKER_E2E_ONLY"] == nil || $0.hasPrefix(env["SYLLIVRA_SPEAKER_E2E_ONLY"]!) }
+        let makeEngine = try await Self.speakerEngineFactory(env["SYLLIVRA_SPEAKER_E2E_ENGINE"] ?? "installed",
+            cache: URL(fileURLWithPath: env["SYLLIVRA_SPEAKER_E2E_CACHE"] ?? root.appendingPathComponent("models").path))
+        let backend = StreamingASRBackend(name: "speaker e2e", engine: InstalledNemotron(directory: SpeechModel.directory()))
+        try await backend.prepare { _ in }
+        defer { Task { await backend.release() } }
+
+        for name in names {
+            let reference = root.appendingPathComponent(name + ".rttm")
+            guard FileManager.default.fileExists(atPath: reference.path) else { continue }
+            let all = try Self.load(root.appendingPathComponent(name + ".wav"))
+            let fullSpans = try Self.rttm(reference)
+            let offset = max(0, (fullSpans.map(\.start).min() ?? 0) - 1)
+            let first = Int(offset * 16_000)
+            let samples = Array(all[first..<min(all.count, first + Int(window * 16_000))])
+            let seconds = Double(samples.count) / 16_000
+            let spans = fullSpans.compactMap { s -> ReferenceSpan? in
+                let a = s.start - offset, b = min(s.end - offset, seconds)
+                return b > max(0, a) ? ReferenceSpan(start: max(0, a), end: b, speaker: s.speaker) : nil
+            }
+            let speed = env["SYLLIVRA_SPEAKER_E2E_SPEED"].flatMap(Double.init) ?? 8
+            let recorded = FramesRecorder()
+            let base = try makeEngine()
+            let engine = CaptionSpeakerTracker.Engine(
+                process: { let f = try base.process($0); recorded.add(f); return f },
+                finish: { let f = try base.finish(); recorded.add(f); return f }, stop: base.stop)
+            var finals: [TranscriptChunk] = []
+            var gapCount = 0
+
+            // The live path: the real recogniser and diarizer worker fed the
+            // same buffers, pauses from the capture's gate, all into one app.
+            let result = try await withIsolatedPreferences { _ in
+                try await TranscriptTestLibrary.withTemporaryDirectory { _ -> ([Segment], [CaptionHistoryEntry]) in
+                    var style = CaptionStyle.current
+                    style.hidden = true
+                    CaptionStyle.current = style
+                    let app = CaptionPipeline()
+                    CaptionSession.shared.attach(app)
+                    defer { app.setCaptionStateForTests(.idle) }
+                    app.setCaptionStateForTests(.running)
+                    app.resetCaptionSpeakers()
+                    app.speakerAttribution.breaksAtTurns = env["SYLLIVRA_SPEAKER_E2E_TURNS"] != "0"
+                    app.attachBackendForTests(backend)
+                    let chunks = LinesBox()
+                    try await backend.start { chunk in
+                        if chunk.isFinal { chunks.add(chunk) }
+                        Task { @MainActor in app.render(chunk) }
+                    }
+                    app.attachCaptionSpeakers(engine, generation: app.sessionGeneration)
+                    let gate = SpeechGapGate(holdFrames: SpeechGap.holdFrames(at: SystemAudioCapture.streamSampleRate))
+                    var fed = 0
+                    while fed < samples.count {
+                        let end = min(fed + 3_200, samples.count)
+                        let buffer = Self.audioBuffer(samples[fed..<end])
+                        backend.feed(buffer)
+                        app.resources.speakerSink.feed(buffer)
+                        for start in stride(from: fed, to: end, by: 320) {
+                            let frame = samples[start..<min(end, start + 320)]
+                            let rms = sqrt(frame.reduce(0) { $0 + $1 * $1 } / Float(frame.count))
+                            if let gap = gate.consume(rms: rms, frames: frame.count * 3, sampleRate: 48_000).gap {
+                                gapCount += 1
+                                app.scheduleSpeechGapCommit(gap)
+                            }
+                        }
+                        fed = end
+                        try await Task.sleep(nanoseconds: UInt64(200_000_000 / speed))
+                        while backend.pendingLock.withLock({ backend.pending.count }) > 36_000 {
+                            try await Task.sleep(nanoseconds: 2_000_000)
+                        }
+                    }
+                    while backend.pendingLock.withLock({ backend.pending.count }) > 0 {
+                        try await Task.sleep(nanoseconds: 5_000_000)
+                    }
+                    let finished = await app.resources.stopSpeakers()
+                    try await Task.sleep(nanoseconds: 50_000_000)
+                    await app.resources.turnTask?.value
+                    await app.resources.gapTask?.value
+                    await backend.stop()
+                    try await Task.sleep(nanoseconds: 100_000_000)
+                    app.closeSentence()
+                    app.finishCaptionSpeakers(finished: finished)
+                    app.attachBackendForTests(nil)
+                    finals = chunks.all
+                    return (app.recorder.lines, app.overlay.historyEntriesForTests)
+                }
+            }
+            let allFrames = recorded.all
+            let chunkSeconds = finals.map { $0.end - $0.start }.sorted()
+            let (lines, rows) = result
+
+            // Frames against the reference.
+            var framePairs: [(Int, String)] = []
+            var singleFrames = 0
+            for frame in allFrames {
+                let mid = (frame.start + frame.end) / 2
+                let active = Set(spans.filter { $0.start <= mid && mid < $0.end }.map(\.speaker))
+                guard active.count == 1 else { continue }
+                singleFrames += 1
+                if frame.speakers.count == 1 { framePairs.append((frame.speakers[0], active.first!)) }
+            }
+            let frameMap = Self.mappedAgreement(framePairs)
+
+            // Lines against the reference, on the words' own window.
+            let lag = CaptionSpeakerAttribution.recognitionLagSeconds
+            var pairs: [(Int, String)] = []
+            var mixed = 0, labelled = 0, unlabelled = 0, overlapped = 0, scored = 0
+            var detail: [String] = []
+            for line in lines {
+                guard let ref = Self.referenceVoice(spans, start: line.t0 - lag, end: line.t1 - lag) else { continue }
+                scored += 1
+                if ref.share < 0.7 { mixed += 1 }
+                if line.overlappingSpeech == true { overlapped += 1 }
+                else if let speaker = line.speaker { labelled += 1; pairs.append((speaker.number, ref.speaker)) }
+                else { unlabelled += 1 }
+                if detail.count < 40 {
+                    detail.append("\(ref.speaker)(\(Int(ref.share * 100))%)→\(line.speaker.map { "S\($0.number)" } ?? (line.overlappingSpeech == true ? "ovl" : "none")) \(String(format: "%.1f", line.t1 - line.t0))s")
+                }
+            }
+            let lineMap = Self.mappedAgreement(pairs)
+            let fields: [String: Any] = [
+                "name": name, "seconds": seconds, "engine": env["SYLLIVRA_SPEAKER_E2E_ENGINE"] ?? "installed",
+                "referenceSpeakers": Set(spans.map(\.speaker)).count,
+                "frameSingle": singleFrames, "frameLabelled": framePairs.count,
+                "frameAccuracy": singleFrames == 0 ? 0 : Double(frameMap.agree) / Double(singleFrames),
+                "frameVoices": Set(framePairs.map(\.0)).count,
+                "lines": lines.count, "linesScored": scored, "linesMixedReference": mixed,
+                "medianLineSeconds": lines.map { $0.t1 - $0.t0 }.sorted()[safe: lines.count / 2] ?? 0,
+                "linesLabelled": labelled, "linesCorrect": lineMap.agree,
+                "linesUnlabelled": unlabelled, "linesOverlap": overlapped,
+                "finalChunks": finals.count, "medianChunkSeconds": chunkSeconds[safe: chunkSeconds.count / 2] ?? 0,
+                "p90ChunkSeconds": chunkSeconds[safe: chunkSeconds.count * 9 / 10] ?? 0,
+                "chunkSample": finals.prefix(12).map { String(format: "%.1f-%.1f ", $0.start, $0.end) + $0.text.prefix(40) },
+                "gaps": gapCount,
+                "speakersNamed": Set(lines.compactMap(\.speaker?.number)).count,
+                "bubbleRowsWithLabel": rows.filter { $0.speaker != nil }.count,
+                "detail": detail,
+            ]
+            let data = try JSONSerialization.data(withJSONObject: fields, options: [.sortedKeys])
+            print("SYLLIVRA_SPEAKER_E2E " + String(decoding: data, as: UTF8.self))
+        }
+    }
+}
+
+private extension Array {
+    subscript(safe index: Int) -> Element? { indices.contains(index) ? self[index] : nil }
+}

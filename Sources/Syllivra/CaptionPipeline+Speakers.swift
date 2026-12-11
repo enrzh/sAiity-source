@@ -34,6 +34,8 @@ extension CaptionPipeline {
     /// Session start, before capture: a fresh clock and a fresh attribution.
     func resetCaptionSpeakers() {
         speakerAttribution = CaptionSpeakerAttribution()
+        sentenceVoice = nil
+        resources.lastSpeechGapEnd = nil
         captionSentenceIDs.removeAll()
         resources.speakerSink.reset()
         _ = resources.speakerInbox.take()
@@ -73,7 +75,7 @@ extension CaptionPipeline {
         }
     }
 
-    private func attachCaptionSpeakers(_ engine: CaptionSpeakerTracker.Engine, generation: Int) {
+    func attachCaptionSpeakers(_ engine: CaptionSpeakerTracker.Engine, generation: Int) {
         let inbox = resources.speakerInbox
         let tracker = resources.speakerSink.attach { offset in
             CaptionSpeakerTracker(engine: engine, offset: offset, onFrames: { [weak self] frames in
@@ -91,6 +93,7 @@ extension CaptionPipeline {
         }
         resources.speakerTracker = tracker
         resources.speakerPreparation = nil
+        NSLog("Syllivra speakers: listening from \(String(format: "%.1f", tracker.offset)) s")
         applySpeakerDecisions(speakerAttribution.engineStarted(at: tracker.offset))
     }
 
@@ -104,7 +107,38 @@ extension CaptionPipeline {
     func drainSpeakerInbox() {
         let frames = resources.speakerInbox.take()
         guard !frames.isEmpty else { return }
+        receiveSpeakerFrames(frames)
+    }
+
+    func receiveSpeakerFrames(_ frames: [CaptionSpeakerTimeline.Frame]) {
         applySpeakerDecisions(speakerAttribution.append(frames))
+        for turn in speakerAttribution.takeTurnBoundaries() { scheduleSpeakerTurnCommit(turn) }
+    }
+
+    /// A different voice took over at `seconds` of session audio: commit what
+    /// the recogniser has heard up to there and end the line, as at a pause.
+    func scheduleSpeakerTurnCommit(_ turn: CaptionSpeakerAttribution.TurnBoundary) {
+        let generation = sessionGeneration
+        let previous = resources.turnTask
+        resources.turnTask = Task { @MainActor [weak self] in
+            await previous?.value
+            await self?.commitAtSpeakerTurn(turn, generation: generation)
+        }
+    }
+
+    func commitAtSpeakerTurn(_ turn: CaptionSpeakerAttribution.TurnBoundary, generation: Int) async {
+        guard !Task.isCancelled, state == .running, generation == sessionGeneration,
+              let backend = resources.backend else { return }
+        // The people took turns across a pause, which already ended the line;
+        // breaking again would cut the new speaker's first words off alone.
+        if let pause = resources.lastSpeechGapEnd, pause >= turn.previousVoiceEnd - 0.1 { return }
+        let seconds = turn.at
+        let rate = await backend.inputFormat?.sampleRate ?? 16_000
+        await backend.drain(toAudioSample: Int(seconds * rate))
+        guard !Task.isCancelled, state == .running, generation == sessionGeneration else { return }
+        await backend.flushPending()
+        guard !Task.isCancelled, state == .running, generation == sessionGeneration else { return }
+        closeSentence()
     }
 
     /// A line closed: queue it for its speaker.
@@ -117,6 +151,9 @@ extension CaptionPipeline {
     /// line still waiting settles now.
     func finishCaptionSpeakers(finished: Bool) {
         drainSpeakerInbox()
+        if speakerAttribution.engine != .waiting {
+            NSLog("Syllivra speakers: session end — \(speakerAttribution.speakerCount) voices named, frames through \(String(format: "%.1f", speakerAttribution.timeline.confirmedThrough)) s, finished=\(finished)")
+        }
         applySpeakerDecisions(finished ? speakerAttribution.engineFinished() : speakerAttribution.engineOff())
         applySpeakerDecisions(speakerAttribution.engineOff())
     }
