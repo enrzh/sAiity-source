@@ -1284,7 +1284,7 @@ extension CaptionASRPerformanceTests {
                 "finalChunks": finals.count, "medianChunkSeconds": chunkSeconds[safe: chunkSeconds.count / 2] ?? 0,
                 "p90ChunkSeconds": chunkSeconds[safe: chunkSeconds.count * 9 / 10] ?? 0,
                 "chunkSample": finals.prefix(12).map { String(format: "%.1f-%.1f ", $0.start, $0.end) + $0.text.prefix(40) },
-                "gaps": gapCount,
+                "gaps": gapCount, "lastFailure": await MainActor.run { Diagnostics.lastError } ?? "",
                 "speakersNamed": Set(lines.compactMap(\.speaker?.number)).count,
                 "bubbleRowsWithLabel": rows.filter { $0.speaker != nil }.count,
                 "detail": detail,
