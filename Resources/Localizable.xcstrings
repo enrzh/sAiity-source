@@ -1,6 +1,105 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Connecting to Hex…": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Verbinde mit Hex …" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Connexion à Hex…" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Conectando con Hex…" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "Hex に接続中…" } }
+      }
+    },
+    "Hex (local, when running) or NVIDIA Nemotron": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Hex (lokal, wenn gestartet) oder NVIDIA Nemotron" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Hex (local, s’il est lancé) ou NVIDIA Nemotron" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Hex (local, si está abierto) o NVIDIA Nemotron" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "Hex（ローカル、起動中のとき）または NVIDIA Nemotron" } }
+      }
+    },
+    "Hex ended the transcription (%@).": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Hex hat die Transkription beendet (%@)." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Hex a arrêté la transcription (%@)." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Hex terminó la transcripción (%@)." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "Hex が文字起こしを終了しました（%@）。" } }
+      }
+    },
+    "Hex has no speech model loaded.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "In Hex ist kein Sprachmodell geladen." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Aucun modèle vocal n’est chargé dans Hex." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Hex no tiene ningún modelo de voz cargado." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "Hex に音声モデルが読み込まれていません。" } }
+      }
+    },
+    "Hex is already transcribing for another app.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Hex transkribiert bereits für eine andere App." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Hex transcrit déjà pour une autre app." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Hex ya está transcribiendo para otra app." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "Hex はすでに別のアプリのために文字起こし中です。" } }
+      }
+    },
+    "Hex is not installed.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Hex ist nicht installiert." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Hex n’est pas installé." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Hex no está instalado." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "Hex がインストールされていません。" } }
+      }
+    },
+    "Hex is not running.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Hex läuft nicht." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Hex n’est pas lancé." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Hex no se está ejecutando." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "Hex が起動していません。" } }
+      }
+    },
+    "Hex's model %@ only writes after a pause, which is too slow for live captions.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Hex' Modell %@ schreibt erst nach einer Pause – zu langsam für Live-Untertitel." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Le modèle %@ de Hex n’écrit qu’après une pause, trop lent pour des sous-titres en direct." } },
+        "es": { "stringUnit": { "state": "translated", "value": "El modelo %@ de Hex solo escribe tras una pausa, demasiado lento para subtítulos en directo." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "Hex のモデル %@ は間が空いてから書き出すため、ライブ字幕には遅すぎます。" } }
+      }
+    },
+    "This version of Hex cannot transcribe for other apps.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Diese Hex-Version kann nicht für andere Apps transkribieren." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Cette version de Hex ne peut pas transcrire pour d’autres apps." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Esta versión de Hex no puede transcribir para otras apps." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "このバージョンの Hex は他のアプリのために文字起こしできません。" } }
+      }
+    },
+    "Use Hex for speech recognition": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Hex für die Spracherkennung nutzen" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Utiliser Hex pour la reconnaissance vocale" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Usar Hex para el reconocimiento de voz" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "音声認識に Hex を使う" } }
+      }
+    },
+    "When Hex is running with a model that writes while you talk, captions use it instead of the built-in model": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Läuft Hex mit einem Modell, das schon beim Sprechen schreibt, nutzen die Untertitel dieses statt des eingebauten Modells" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Quand Hex tourne avec un modèle qui écrit pendant que vous parlez, les sous-titres l’utilisent à la place du modèle intégré" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Si Hex está abierto con un modelo que escribe mientras hablas, los subtítulos lo usan en lugar del modelo integrado" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "話しながら書き出すモデルで Hex が動いていれば、字幕は内蔵モデルの代わりにそれを使います" } }
+      }
+    },
     "Light": {
       "extractionState": "manual",
       "localizations": {

@@ -48,6 +48,13 @@ struct CaptionsPane: View {
             ForEach(permissions.missingForCaptions()) { permission in
                 PermissionRow(permission: permission, status: permissions.status(permission))
             }
+            if HexLocalAPI.isInstalled() {
+                // Read when the recogniser loads: a change applies once the
+                // warm model is released (next session after a few minutes).
+                ToggleRow(symbol: "waveform", title: String(localized: "Use Hex for speech recognition"),
+                          description: String(localized: "When Hex is running with a model that writes while you talk, captions use it instead of the built-in model"),
+                          isOn: stored.useHexRecognition)
+            }
             RequiredModelRow(state: state, asset: SpeechModel.asset())
             // Read when a session starts, so a change applies to the next one.
             ToggleRow(symbol: "person.2", title: String(localized: "Identify speakers"),

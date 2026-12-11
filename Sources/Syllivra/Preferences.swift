@@ -45,6 +45,7 @@ final class Preferences: @unchecked Sendable {
         /// that name (and `speakerLabelsEnabled`) once, from the build that
         /// had no speaker labels.
         static let speakerSeparation = "speakerSeparation"
+        static let useHexRecognition = "useHexRecognition"
         static let captionStyle = "captionStyle"
         /// Read until the first save of `captionPlacements`, then removed.
         static let captionFrame = "captionFrame"
@@ -101,6 +102,14 @@ final class Preferences: @unchecked Sendable {
     var speakerSeparation: Bool {
         get { read(\.speakerSeparation) { $0.object(forKey: Key.speakerSeparation) as? Bool ?? true } }
         set { write(\.speakerSeparation) { $0.set(newValue, forKey: Key.speakerSeparation) } }
+    }
+
+    /// Recognise speech with the Hex app's loaded model when Hex is running
+    /// with a model that writes while you talk. Defaults ON; without Hex,
+    /// or with a model that only writes at pauses, the built-in model runs.
+    var useHexRecognition: Bool {
+        get { read(\.useHexRecognition) { $0.object(forKey: Key.useHexRecognition) as? Bool ?? true } }
+        set { write(\.useHexRecognition) { $0.set(newValue, forKey: Key.useHexRecognition) } }
     }
 
     /// The caption bubble's look. JSON-encoded `CaptionStyle`; anything that

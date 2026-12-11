@@ -218,10 +218,21 @@ enum SpeechModel {
 
     /// The recogniser a caption session runs. Dropped audio is reported as
     /// the last error for the problem report.
+    static var usesHex: Bool { Preferences.shared.useHexRecognition && HexLocalAPI.isInstalled() }
+
+    static var backendName: String {
+        usesHex
+            ? String(localized: "Hex (local, when running) or NVIDIA Nemotron")
+            : String(localized: "NVIDIA Nemotron (streaming, on-device)")
+    }
+
     static func makeBackend() -> TranscriptionBackend {
-        StreamingASRBackend(
-            name: String(localized: "NVIDIA Nemotron (streaming, on-device)"),
-            engine: NemotronEngine(),
+        let usesHex = usesHex
+        return StreamingASRBackend(
+            name: backendName,
+            engine: usesHex
+                ? PreferredEngine(primary: HexStreamEngine(), fallback: NemotronEngine())
+                : NemotronEngine(),
             onMetrics: { metrics in
                 Task { @MainActor in
                     if metrics.droppedAudioSeconds > 0 {

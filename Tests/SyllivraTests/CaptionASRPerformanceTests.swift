@@ -1155,7 +1155,12 @@ extension CaptionASRPerformanceTests {
             .filter { env["SYLLIVRA_SPEAKER_E2E_ONLY"] == nil || $0.hasPrefix(env["SYLLIVRA_SPEAKER_E2E_ONLY"]!) }
         let makeEngine = try await Self.speakerEngineFactory(env["SYLLIVRA_SPEAKER_E2E_ENGINE"] ?? "installed",
             cache: URL(fileURLWithPath: env["SYLLIVRA_SPEAKER_E2E_CACHE"] ?? root.appendingPathComponent("models").path))
-        let backend = StreamingASRBackend(name: "speaker e2e", engine: InstalledNemotron(directory: SpeechModel.directory()))
+        // SYLLIVRA_SPEAKER_E2E_HEX=<local-api.json>: recognise through Hex's
+        // /streams instead of the installed Nemotron.
+        let asr: any FluidStreamingEngine = env["SYLLIVRA_SPEAKER_E2E_HEX"].map {
+            HexStreamEngine(discoveryFile: URL(fileURLWithPath: $0), requiresLivePartials: false)
+        } ?? InstalledNemotron(directory: SpeechModel.directory())
+        let backend = StreamingASRBackend(name: "speaker e2e", engine: asr)
         try await backend.prepare { _ in }
         defer { Task { await backend.release() } }
 

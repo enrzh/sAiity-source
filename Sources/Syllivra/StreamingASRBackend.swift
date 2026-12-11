@@ -626,4 +626,9 @@ final class StreamingASRBackend: TranscriptionBackend, @unchecked Sendable {
     }
 
     func detectedLanguage() async -> String? { await engine.detectedLanguage() }
+
+    /// See `ReloadableEngine`. False for engines that never change their mind.
+    func wantsReload() async -> Bool {
+        await (engine as? ReloadableEngine)?.wantsReload() ?? false
+    }
 }
