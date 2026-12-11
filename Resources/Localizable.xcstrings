@@ -82,6 +82,69 @@
         "ja": { "stringUnit": { "state": "translated", "value": "このバージョンの Hex は他のアプリのために文字起こしできません。" } }
       }
     },
+    "Leave out filler words": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Füllwörter weglassen" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Omettre les mots de remplissage" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Omitir muletillas" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "フィラーを省く" } }
+      }
+    },
+    "Hides hesitations like “uh”, “ähm” or “嗯” in captions, translations and transcripts": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Blendet Zögerlaute wie „uh“, „ähm“ oder „嗯“ in Untertiteln, Übersetzungen und Transkripten aus" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Masque les hésitations comme « uh », « ähm » ou « 嗯 » dans les sous-titres, traductions et transcriptions" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Oculta titubeos como «uh», «ähm» o «嗯» en subtítulos, traducciones y transcripciones" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "「uh」「ähm」「嗯」などの言いよどみを字幕・翻訳・文字起こしから省きます" } }
+      }
+    },
+    "Corrections": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Korrekturen" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Corrections" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Correcciones" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "修正" } }
+      }
+    },
+    "None": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Keine" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Aucune" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Ninguna" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "なし" } }
+      }
+    },
+    "%lld active": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "%lld aktiv" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Actives : %lld" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Activas: %lld" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "%lld 件" } }
+      }
+    },
+    "Save": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Sichern" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Enregistrer" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Guardar" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "保存" } }
+      }
+    },
+    "One rule per line: what the recognizer writes → what captions should show. For example “cloud code → Claude Code”. Also applies before translation.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Eine Regel pro Zeile: was die Erkennung schreibt → was die Untertitel zeigen sollen. Zum Beispiel „cloud code → Claude Code“. Gilt auch vor der Übersetzung." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Une règle par ligne : ce que la reconnaissance écrit → ce que les sous-titres doivent afficher. Par exemple « cloud code → Claude Code ». S’applique aussi avant la traduction." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Una regla por línea: lo que escribe el reconocimiento → lo que deben mostrar los subtítulos. Por ejemplo «cloud code → Claude Code». También se aplica antes de traducir." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "1 行に 1 つのルール：認識結果 → 字幕に表示する語。例：「cloud code → Claude Code」。翻訳の前にも適用されます。" } }
+      }
+    },
     "Use Hex for speech recognition": {
       "extractionState": "manual",
       "localizations": {

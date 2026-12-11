@@ -17,6 +17,7 @@ final class ModalCenter {
         case translationPicker
         case rename(RenameDraft)
         case credits
+        case corrections(CorrectionsDraft)
     }
 
     private(set) var current: Modal?
@@ -54,6 +55,15 @@ struct Confirmation {
     var perform: () -> Void
     /// The choice was put back (a select that changed before asking).
     var cancelled: (() -> Void)?
+}
+
+/// The caption corrections while their dialog is up.
+@MainActor
+@Observable
+final class CorrectionsDraft {
+    var text: String
+
+    init(text: String) { self.text = text }
 }
 
 /// A transcript's new name while the rename dialog is up.
@@ -119,6 +129,7 @@ struct ModalHost<Content: View>: View {
         case .translationPicker: String(localized: "Translate captions to")
         case .rename: String(localized: "Rename transcript")
         case .credits: String(localized: "Credits")
+        case .corrections: String(localized: "Corrections")
         case nil: ""
         }
     }
@@ -126,7 +137,7 @@ struct ModalHost<Content: View>: View {
     private var width: KitModal.Width {
         switch center.current {
         case .credits: .wide
-        case .translationPicker: .medium
+        case .translationPicker, .corrections: .medium
         default: .narrow
         }
     }
@@ -142,6 +153,8 @@ struct ModalHost<Content: View>: View {
             RenameFields(draft: draft)
         case .credits:
             CreditsText()
+        case let .corrections(draft):
+            CorrectionsFields(draft: draft)
         case nil:
             EmptyView()
         }
@@ -160,6 +173,12 @@ struct ModalHost<Content: View>: View {
             KitButton(String(localized: "Cancel")) { center.dismiss() }
             KitButton(String(localized: "Save name"), kind: .primary) { rename(draft) }
                 .disabled(draft.busy || !draft.isValid)
+        case let .corrections(draft):
+            KitButton(String(localized: "Cancel")) { center.dismiss() }
+            KitButton(String(localized: "Save"), kind: .primary) {
+                state.preferences.captionCorrections = draft.text
+                center.finish()
+            }
         case .translationPicker, .credits:
             KitButton(String(localized: "Done")) { center.dismiss() }
         case nil:
@@ -210,6 +229,29 @@ private struct RenameFields: View {
             Text(verbatim: draft.failure ?? String(localized: "Up to 80 characters. Leave it empty to show the date."))
                 .kitType(.description)
                 .foregroundStyle(draft.failure == nil ? theme.textMuted : theme.danger.fg)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.horizontal, KitMetrics.rowX)
+    }
+}
+
+/// "heard → shown", one rule per line.
+private struct CorrectionsFields: View {
+    @Bindable var draft: CorrectionsDraft
+    @Environment(\.kitTheme) private var theme
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: KitSpace.s) {
+            TextEditor(text: $draft.text)
+                .font(.system(.body, design: .monospaced))
+                .scrollContentBackground(.hidden)
+                .padding(KitSpace.s)
+                .frame(height: 220)
+                .background(RoundedRectangle(cornerRadius: KitRadius.lg, style: .continuous).fill(theme.layer01))
+                .accessibilityLabel(String(localized: "Corrections"))
+            Text(verbatim: String(localized: "One rule per line: what the recognizer writes → what captions should show. For example “cloud code → Claude Code”. Also applies before translation."))
+                .kitType(.description)
+                .foregroundStyle(theme.textMuted)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.horizontal, KitMetrics.rowX)

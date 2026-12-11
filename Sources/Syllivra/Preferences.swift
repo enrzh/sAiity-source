@@ -46,6 +46,8 @@ final class Preferences: @unchecked Sendable {
         /// had no speaker labels.
         static let speakerSeparation = "speakerSeparation"
         static let useHexRecognition = "useHexRecognition"
+        static let captionRemoveFillers = "captionRemoveFillers"
+        static let captionCorrections = "captionCorrections"
         static let captionStyle = "captionStyle"
         /// Read until the first save of `captionPlacements`, then removed.
         static let captionFrame = "captionFrame"
@@ -110,6 +112,18 @@ final class Preferences: @unchecked Sendable {
     var useHexRecognition: Bool {
         get { read(\.useHexRecognition) { $0.object(forKey: Key.useHexRecognition) as? Bool ?? true } }
         set { write(\.useHexRecognition) { $0.set(newValue, forKey: Key.useHexRecognition) } }
+    }
+
+    /// Hesitations ("uh", "ähm", "嗯") are left out of captions.
+    var captionRemoveFillers: Bool {
+        get { read(\.captionRemoveFillers) { $0.object(forKey: Key.captionRemoveFillers) as? Bool ?? true } }
+        set { write(\.captionRemoveFillers) { $0.set(newValue, forKey: Key.captionRemoveFillers) } }
+    }
+
+    /// "heard → shown" rules, one per line, as the user typed them.
+    var captionCorrections: String {
+        get { read(\.captionCorrections) { $0.string(forKey: Key.captionCorrections) ?? "" } }
+        set { write(\.captionCorrections) { $0.set(newValue, forKey: Key.captionCorrections) } }
     }
 
     /// The caption bubble's look. JSON-encoded `CaptionStyle`; anything that

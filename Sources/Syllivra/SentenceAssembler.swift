@@ -42,9 +42,11 @@ struct SentenceAssembler {
 
     /// Joins clauses the way the script writes them. Chinese, Japanese and Thai
     /// run on without spaces, and inserting one produces text a native reader
-    /// sees as broken — and a translator sees as two words.
+    /// sees as broken — and a translator sees as two words. Fillers and the
+    /// user's corrections are applied to the joined text, so a rule can span
+    /// two clauses.
     static func joinClauses(_ parts: [String]) -> String {
-        CaptionTextMerger.join(parts)
+        CaptionCleanup.apply(CaptionTextMerger.join(parts))
     }
 
     static func trimmedForDisplay(_ parts: [String]) -> String {
@@ -152,6 +154,13 @@ struct SentenceAssembler {
     mutating func close() -> (text: String, chunk: TranscriptChunk)? {
         guard !parts.isEmpty else { return nil }
         let text = Self.joinClauses(parts)
+        // Nothing but hesitations: nothing to show, translate or record.
+        guard !text.isEmpty else {
+            parts.removeAll()
+            words.removeAll()
+            lastVolatileText = ""
+            return nil
+        }
         // Correct the assembled raw sentence once, including phrases across
         // ASR chunks. Changed text cannot use the recognizer's original words
         // for export; existing span interpolation supplies its cue timings.

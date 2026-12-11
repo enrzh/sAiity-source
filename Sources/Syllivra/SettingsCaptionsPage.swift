@@ -7,6 +7,7 @@ struct CaptionsPane: View {
     @Bindable var state: AppState
     @State private var permissions = PermissionMonitor()
     @Environment(\.kitTheme) private var theme
+    @Environment(\.modalCenter) private var modals
 
     private var stored: Bindable<Preferences> { Bindable(state.preferences) }
     private var systemKeepsBackground: Bool {
@@ -56,6 +57,13 @@ struct CaptionsPane: View {
                           isOn: stored.useHexRecognition)
             }
             RequiredModelRow(state: state, asset: SpeechModel.asset())
+            ToggleRow(symbol: "text.badge.minus", title: String(localized: "Leave out filler words"),
+                      description: String(localized: "Hides hesitations like “uh”, “ähm” or “嗯” in captions, translations and transcripts"),
+                      isOn: stored.captionRemoveFillers)
+            LinkRow(symbol: "character.cursor.ibeam", title: String(localized: "Corrections"),
+                    value: correctionsSummary) {
+                modals?.present(.corrections(CorrectionsDraft(text: state.preferences.captionCorrections)))
+            }
             // Read when a session starts, so a change applies to the next one.
             ToggleRow(symbol: "person.2", title: String(localized: "Identify speakers"),
                       description: String(localized: "Labels who is talking, from the next session on"),
@@ -64,6 +72,11 @@ struct CaptionsPane: View {
                 RequiredModelRow(state: state, asset: CaptionSpeakerTracker.asset)
             }
         }
+    }
+
+    private var correctionsSummary: String {
+        let count = CaptionCleanup.parse(state.preferences.captionCorrections).count
+        return count == 0 ? String(localized: "None") : String(localized: "\(count) active")
     }
 
     // MARK: Bubble

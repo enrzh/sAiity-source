@@ -7,7 +7,7 @@ extension CaptionPipeline {
     @discardableResult
     func copyCurrentLine() -> Bool {
         let line = sentence.lastFinalText.isEmpty
-            ? sentence.lastVolatileText : sentence.lastFinalText
+            ? CaptionCleanup.apply(sentence.lastVolatileText) : sentence.lastFinalText
         guard !line.isEmpty else { return false }
         Clipboard.copy(line)
         setStatus("Line copied")
