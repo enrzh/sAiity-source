@@ -72,11 +72,40 @@ struct SentenceAssembler {
     /// What the bubble shows with `volatile` after the settled part.
     func displayText(volatile: String) -> String { Self.trimmedForDisplay(parts + [volatile]) }
 
+    /// A committed clause ends the sentence once it holds this much text...
+    ///
+    /// Real speech rarely gets punctuation from the multilingual recogniser,
+    /// and the 750 ms pause that otherwise ends a sentence rarely comes in a
+    /// meeting or a video: measured on recorded meetings, "sentences" ran a
+    /// median 7.7–16.4 s and single ones 40–56 s. The translation is only
+    /// requested when a sentence closes, so the translation row lagged the
+    /// words by that much. A clause boundary past this length is a whole
+    /// thought for the translator and a readable row for the viewer.
+    ///
+    /// Measured (TranslationLatencyBenchmarkTests, two AMI meetings plus the
+    /// pyannote sample, first 150 s, MADLAD → de on an M-series Mac mini),
+    /// delay from a committed clause to its translation, median/p90/max:
+    /// off 5.5/16.3/25.6 s on the worst meeting; 90 chars/5 s 0.5/5.2/10.7;
+    /// 60/3.5 0.4/5.0/5.9; 60/5 0.35/5.0/6.0; 40/2.5 0.6/4.6/7.5 with shorter,
+    /// retried fragments. 60/5 over 60/3.5: same delay on real speech, and a
+    /// punctuated sentence of clean speech is no longer cut a word before its
+    /// full stop.
+    var softCloseChars = 60
+    /// ...or spans this much audio, so slow speech is not held either.
+    var softCloseSeconds = 5.0
+    /// Below this a clause is too short to translate on its own, whatever
+    /// the time says ("Mac abspielt" comes back as "Mac plays.").
+    static let softCloseMinimumChars = 30
+
     /// Finished, or run on for so long that waiting costs more than an
     /// awkward break.
     var shouldClose: Bool {
         let ended = lastFinalText.last.map(Self.sentenceTerminators.contains) ?? false
-        return ended || lastFinalText.count >= Self.maxSentenceChars
+        if ended || lastFinalText.count >= Self.maxSentenceChars { return true }
+        // Mid-clause punctuation says the thought continues: wait for the next one.
+        if endsMidClause { return false }
+        if lastFinalText.count >= softCloseChars { return true }
+        return lastFinalText.count >= Self.softCloseMinimumChars && end - start >= softCloseSeconds
     }
 
     /// Punctuation is the ASR endpoint. A pause after a comma or colon is

@@ -435,7 +435,7 @@ final class TranslationCoordinator {
     ///
     /// Nonisolated: span analysis costs ~20 ms a sentence and must not run on
     /// the main thread, which is drawing the captions.
-    nonisolated private static func translateCaptionText(_ text: String,
+    nonisolated static func translateCaptionText(_ text: String,
                                                          fallbackSource: String,
                                                          target: String,
                                                          engine: any Translating) async throws -> String? {
