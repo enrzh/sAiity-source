@@ -44,7 +44,7 @@ struct ModelsPane: View {
     }
 
     private func checkHex() async {
-        guard HexLocalAPI.isInstalled(), state.preferences.useHexRecognition, !state.isCaptioning else {
+        guard HexLocalAPI.isAppInstalled(), state.preferences.useHexRecognition, !state.isCaptioning else {
             hex = nil
             return
         }
@@ -55,7 +55,7 @@ struct ModelsPane: View {
     /// this the built-in model below looks required even when Hex serves.
     @ViewBuilder
     private var hexRow: some View {
-        if HexLocalAPI.isInstalled() {
+        if HexLocalAPI.isAppInstalled() {
             if !state.preferences.useHexRecognition {
                 SettingRow(symbol: "waveform.badge.minus", title: String(localized: "Hex"),
                            description: String(localized: "Turned off in Captions settings. Captions use the built-in model below.")) {

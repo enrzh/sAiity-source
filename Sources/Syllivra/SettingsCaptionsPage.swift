@@ -49,7 +49,7 @@ struct CaptionsPane: View {
             ForEach(permissions.missingForCaptions()) { permission in
                 PermissionRow(permission: permission, status: permissions.status(permission))
             }
-            if HexLocalAPI.isInstalled() {
+            if HexLocalAPI.isAppInstalled() {
                 // Read when the recogniser loads: a change applies once the
                 // warm model is released (next session after a few minutes).
                 ToggleRow(symbol: "waveform", title: String(localized: "Use Hex for speech recognition"),

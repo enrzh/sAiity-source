@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 
 /// Hex's authenticated local API, found through the discovery file the
@@ -18,6 +19,16 @@ struct HexLocalAPI: Sendable {
     /// this Mac. Says nothing about whether it is running now.
     static func isInstalled(discoveryFile: URL = discoveryFile) -> Bool {
         FileManager.default.isReadableFile(atPath: discoveryFile.path)
+    }
+
+    static let bundleIdentifier = "anomaly.hex"
+
+    /// Whether the Hex app is on this Mac, running or not. Hex removes its
+    /// discovery file when it quits, so the file alone hides a quit Hex.
+    @MainActor
+    static func isAppInstalled(discoveryFile: URL = discoveryFile) -> Bool {
+        isInstalled(discoveryFile: discoveryFile)
+            || NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleIdentifier) != nil
     }
 
     static func discover(discoveryFile: URL = discoveryFile) throws -> HexLocalAPI {
@@ -530,7 +541,7 @@ enum HexAvailability: Equatable, Sendable {
     /// at once. Don't call while captions are running through Hex — Hex
     /// allows one stream and would answer busy.
     static func probe(discoveryFile: URL = HexLocalAPI.discoveryFile) async -> HexAvailability {
-        guard HexLocalAPI.isInstalled(discoveryFile: discoveryFile) else { return .notInstalled }
+        guard HexLocalAPI.isInstalled(discoveryFile: discoveryFile) else { return .notRunning }
         let engine = HexStreamEngine(discoveryFile: discoveryFile)
         defer { Task { await engine.teardown() } }
         do {
