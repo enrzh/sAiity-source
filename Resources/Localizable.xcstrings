@@ -145,6 +145,69 @@
         "ja": { "stringUnit": { "state": "translated", "value": "1 行に 1 つのルール：認識結果 → 字幕に表示する語。例：「cloud code → Claude Code」。翻訳の前にも適用されます。" } }
       }
     },
+    "Hex": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Hex" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Hex" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Hex" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "Hex" } }
+      }
+    },
+    "Turned off in Captions settings. Captions use the built-in model below.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "In den Untertitel-Einstellungen ausgeschaltet. Die Untertitel nutzen das eingebaute Modell unten." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Désactivé dans les réglages des sous-titres. Les sous-titres utilisent le modèle intégré ci-dessous." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Desactivado en los ajustes de subtítulos. Los subtítulos usan el modelo integrado de abajo." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "字幕の設定でオフになっています。字幕は下の内蔵モデルを使います。" } }
+      }
+    },
+    "Captions use Hex with %@. The built-in model below is only needed when Hex isn't running.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Die Untertitel nutzen Hex mit %@. Das eingebaute Modell unten wird nur gebraucht, wenn Hex nicht läuft." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Les sous-titres utilisent Hex avec %@. Le modèle intégré ci-dessous ne sert que si Hex n’est pas ouvert." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Los subtítulos usan Hex con %@. El modelo integrado de abajo solo se necesita si Hex no está abierto." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "字幕は Hex（%@）を使っています。下の内蔵モデルは Hex が動いていないときだけ使います。" } }
+      }
+    },
+    "Hex is running, but %@ only writes after a pause, too late for live captions. Captions use the built-in model below. Choose a streaming model in Hex to use Hex instead.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Hex läuft, aber %@ schreibt erst nach einer Pause, zu spät für Live-Untertitel. Die Untertitel nutzen das eingebaute Modell unten. Wähle in Hex ein Streaming-Modell, damit Hex genutzt wird." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Hex est ouvert, mais %@ n’écrit qu’après une pause, trop tard pour des sous-titres en direct. Les sous-titres utilisent le modèle intégré ci-dessous. Choisissez un modèle en streaming dans Hex pour utiliser Hex." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Hex está abierto, pero %@ solo escribe tras una pausa, demasiado tarde para subtítulos en directo. Los subtítulos usan el modelo integrado de abajo. Elige un modelo en streaming en Hex para usar Hex." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "Hex は動いていますが、%@ は間が空いてから書き出すため、ライブ字幕には遅すぎます。字幕は下の内蔵モデルを使います。Hex を使うには Hex でストリーミング対応モデルを選んでください。" } }
+      }
+    },
+    "Hex isn't running. Captions use the built-in model below until you open Hex.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Hex läuft nicht. Bis du Hex öffnest, nutzen die Untertitel das eingebaute Modell unten." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Hex n’est pas ouvert. Les sous-titres utilisent le modèle intégré ci-dessous jusqu’à ce que vous ouvriez Hex." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Hex no está abierto. Los subtítulos usan el modelo integrado de abajo hasta que abras Hex." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "Hex が動いていません。Hex を開くまで、字幕は下の内蔵モデルを使います。" } }
+      }
+    },
+    "Captions use the built-in model below.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Die Untertitel nutzen das eingebaute Modell unten." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Les sous-titres utilisent le modèle intégré ci-dessous." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Los subtítulos usan el modelo integrado de abajo." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "字幕は下の内蔵モデルを使います。" } }
+      }
+    },
+    "Hex can't be used right now: %@ Captions use the built-in model below.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Hex ist gerade nicht nutzbar: %@ Die Untertitel nutzen das eingebaute Modell unten." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Hex n’est pas utilisable pour l’instant : %@ Les sous-titres utilisent le modèle intégré ci-dessous." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Ahora no se puede usar Hex: %@ Los subtítulos usan el modelo integrado de abajo." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "今は Hex を使えません：%@ 字幕は下の内蔵モデルを使います。" } }
+      }
+    },
     "Use Hex for speech recognition": {
       "extractionState": "manual",
       "localizations": {

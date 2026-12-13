@@ -513,3 +513,38 @@ final class PreferredEngine: FluidStreamingEngine, ReloadableEngine, @unchecked 
 protocol ReloadableEngine {
     func wantsReload() async -> Bool
 }
+
+/// What Hex can do for captions right now, for the settings to explain which
+/// recognizer captions use and why.
+enum HexAvailability: Equatable, Sendable {
+    case notInstalled
+    case notRunning
+    /// Hex serves live captions with this model.
+    case ready(model: String)
+    /// Hex runs, but its model only writes after a pause.
+    case noLiveText(model: String)
+    /// Hex runs but can't take a stream now (busy, no model, old version).
+    case unavailable(String)
+
+    /// Asks Hex the way a caption session does: opens a stream and cancels it
+    /// at once. Don't call while captions are running through Hex — Hex
+    /// allows one stream and would answer busy.
+    static func probe(discoveryFile: URL = HexLocalAPI.discoveryFile) async -> HexAvailability {
+        guard HexLocalAPI.isInstalled(discoveryFile: discoveryFile) else { return .notInstalled }
+        let engine = HexStreamEngine(discoveryFile: discoveryFile)
+        defer { Task { await engine.teardown() } }
+        do {
+            try await engine.load { _ in }
+            return .ready(model: engine.modelName ?? "?")
+        } catch let error as HexEngineError {
+            switch error {
+            case .notInstalled: return .notInstalled
+            case .notRunning: return .notRunning
+            case .noLivePartials(let model): return .noLiveText(model: model)
+            default: return .unavailable(error.localizedDescription)
+            }
+        } catch {
+            return .unavailable(DiagnosticsRedactor.redact(error.localizedDescription))
+        }
+    }
+}

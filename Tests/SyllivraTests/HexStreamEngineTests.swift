@@ -193,3 +193,18 @@ private final class RecordingEngine: FluidStreamingEngine, @unchecked Sendable {
     func finishSession() async -> String? { nil }
     func teardown() async {}
 }
+
+@Suite("Hex status on the Models page")
+struct HexModelsRowTests {
+    @Test func onlyReadyCountsAsUsingHex() {
+        #expect(ModelsPane.hexUsed(.ready(model: "parakeet")))
+        for other: HexAvailability in [.notInstalled, .notRunning, .noLiveText(model: "cohere"), .unavailable("busy")] {
+            #expect(!ModelsPane.hexUsed(other))
+        }
+    }
+
+    @Test func descriptionNamesTheModelAndTheFallback() {
+        #expect(ModelsPane.hexDescription(.noLiveText(model: "cohere-nano")).contains("cohere-nano"))
+        #expect(ModelsPane.hexDescription(.ready(model: "parakeet")).contains("parakeet"))
+    }
+}

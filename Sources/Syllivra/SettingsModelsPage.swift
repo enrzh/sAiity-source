@@ -7,6 +7,8 @@ struct ModelsPane: View {
     @Bindable var state: AppState
     @Environment(\.modalCenter) private var modals
     @Environment(\.kitTheme) private var theme
+    /// Nil until asked, and while captions run (Hex allows one stream).
+    @State private var hex: HexAvailability?
 
     /// Recommended first, otherwise registry order.
     private func assets(_ family: ModelAsset.Family) -> [AssetStatus] {
@@ -26,7 +28,10 @@ struct ModelsPane: View {
     var body: some View {
         SettingsPage(String(localized: "Models")) {
             KitIconButton("arrow.clockwise", label: String(localized: "Check again")) {
-                Task { await state.refreshModelsAsync(force: true) }
+                Task {
+                    await checkHex()
+                    await state.refreshModelsAsync(force: true)
+                }
             }
             .disabled(state.isModelsLoading)
         } content: {
@@ -35,10 +40,64 @@ struct ModelsPane: View {
             storage
         }
         .task { await state.refreshModelsAsync() }
+        .task { await checkHex() }
+    }
+
+    private func checkHex() async {
+        guard HexLocalAPI.isInstalled(), state.preferences.useHexRecognition, !state.isCaptioning else {
+            hex = nil
+            return
+        }
+        hex = await HexAvailability.probe()
+    }
+
+    /// Which recognizer captions use, when Hex is in the picture: without
+    /// this the built-in model below looks required even when Hex serves.
+    @ViewBuilder
+    private var hexRow: some View {
+        if HexLocalAPI.isInstalled() {
+            if !state.preferences.useHexRecognition {
+                SettingRow(symbol: "waveform.badge.minus", title: String(localized: "Hex"),
+                           description: String(localized: "Turned off in Captions settings. Captions use the built-in model below.")) {
+                    EmptyView()
+                }
+            } else if let hex {
+                SettingRow(symbol: Self.hexSymbol(hex), title: String(localized: "Hex"),
+                           description: Self.hexDescription(hex),
+                           descriptionTone: Self.hexUsed(hex) ? .neutral : .warning) {
+                    StatusDot(color: Self.hexUsed(hex) ? theme.success.fg : theme.iconFaint, pulsing: false)
+                }
+            }
+        }
+    }
+
+    static func hexUsed(_ hex: HexAvailability) -> Bool {
+        if case .ready = hex { return true }
+        return false
+    }
+
+    static func hexSymbol(_ hex: HexAvailability) -> String {
+        hexUsed(hex) ? "waveform.badge.checkmark" : "waveform.badge.exclamationmark"
+    }
+
+    static func hexDescription(_ hex: HexAvailability) -> String {
+        switch hex {
+        case .ready(let model):
+            String(localized: "Captions use Hex with \(model). The built-in model below is only needed when Hex isn't running.")
+        case .noLiveText(let model):
+            String(localized: "Hex is running, but \(model) only writes after a pause, too late for live captions. Captions use the built-in model below. Choose a streaming model in Hex to use Hex instead.")
+        case .notRunning:
+            String(localized: "Hex isn't running. Captions use the built-in model below until you open Hex.")
+        case .notInstalled:
+            String(localized: "Captions use the built-in model below.")
+        case .unavailable(let reason):
+            String(localized: "Hex can't be used right now: \(reason) Captions use the built-in model below.")
+        }
     }
 
     private func family(_ title: String, _ family: ModelAsset.Family) -> some View {
         KitSection(title) {
+            if family == .recognition { hexRow }
             if state.assets.isEmpty && state.isModelsLoading {
                 KitNote(String(localized: "Checking downloaded models…"))
             }
