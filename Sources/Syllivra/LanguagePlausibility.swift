@@ -48,6 +48,10 @@ struct LanguagePlausibility: Sendable {
         guard let session = sessionScript else { return text }
         let runs = Self.runs(in: text)
         guard runs.contains(where: { $0.script != nil && $0.script != session }) else { return text }
+        // A whole line in another script is someone speaking another
+        // language, and shows from its first sentence. The nonsense comes
+        // glued to the session's own language, at the start of a line.
+        guard runs.contains(where: { $0.script == session }) else { return text }
         var kept = ""
         for run in runs {
             if let script = run.script, script != session, !believes(run, script: script, at: time) { continue }
@@ -61,9 +65,11 @@ struct LanguagePlausibility: Sendable {
     /// so that the next one within `confirmWindow` confirms it.
     mutating func record(_ text: String, at time: Double) {
         guard let session = sessionScript else { return }
-        for run in Self.runs(in: text) {
+        let runs = Self.runs(in: text)
+        let wholeLine = !runs.contains(where: { $0.script == session })
+        for run in runs {
             guard let script = run.script, script != session, !confirmed.contains(script) else { continue }
-            if run.weight >= Self.longRun {
+            if run.weight >= Self.longRun || (wholeLine && run.weight >= Self.minimumJudged) {
                 confirmed.insert(script)
             } else if let last = lastDoubtful[script], time - last <= Self.confirmWindow {
                 confirmed.insert(script)

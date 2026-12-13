@@ -29,20 +29,27 @@ struct LanguagePlausibilityTests {
         #expect(guardrail.screen(russian, at: 1) == russian)
     }
 
-    @Test func aSecondRunSoonAfterConfirmsTheSwitch() {
+    @Test func theFirstWholeLineInANewLanguageShows() {
         var guardrail = japanese()
         let first = "Мы начинаем встречу"
-        #expect(guardrail.screen(first, at: 5).isEmpty)
+        #expect(guardrail.screen(first, at: 5) == first)
         guardrail.record(first, at: 5)
-        #expect(guardrail.screen("Хорошо, давайте", at: 20) == "Хорошо, давайте")
-        guardrail.record("Хорошо, давайте", at: 20)
-        #expect(guardrail.screen("Да, конечно", at: 200) == "Да, конечно")
+        // Now heard: Russian in a Japanese line shows too, much later.
+        #expect(guardrail.screen("Да, конечно 会議を始めます", at: 200) == "Да, конечно 会議を始めます")
     }
 
-    @Test func aLoneRunLongAgoDoesNotConfirm() {
+    @Test func aSecondGluedRunSoonAfterConfirms() {
         var guardrail = japanese()
-        guardrail.record("Мы начинаем встречу", at: 5)
-        #expect(guardrail.screen("Хорошо, давайте", at: 100).isEmpty)
+        let first = "Мы начинаем встречу 会議"
+        #expect(guardrail.screen(first, at: 5) == "会議")
+        guardrail.record(first, at: 5)
+        #expect(guardrail.screen("Хорошо, давайте 会議", at: 20) == "Хорошо, давайте 会議")
+    }
+
+    @Test func aLoneGluedRunLongAgoDoesNotConfirm() {
+        var guardrail = japanese()
+        guardrail.record("Мы начинаем встречу 会議", at: 5)
+        #expect(guardrail.screen("Хорошо, давайте 会議", at: 100) == "会議")
     }
 
     @Test func nothingIsJudgedBeforeTheSessionSettles() {
