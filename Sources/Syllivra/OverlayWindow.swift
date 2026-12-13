@@ -139,6 +139,7 @@ final class OverlayWindow: NSPanel {
         header.onHide = { [weak self] in self?.toggleHidden() }
         header.onStop = { [weak self] in self?.onStop?() }
         header.onSettings = { [weak self] in self?.onSettings?() }
+        header.onClear = { [weak self] in self?.onClear?() }
         header.onCopy = { [weak self] in
             guard let self, self.onCopy?() == true else { return }
             self.showBanner(.init(text: String(localized: "Copied"), tone: .success), dismissAfter: 1.5)

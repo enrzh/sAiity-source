@@ -191,6 +191,8 @@ final class StatusMenu: NSObject {
     private func perform(_ action: StatusMenuModel.Action) {
         switch action {
         case .toggleCaptions:
+            // Starting from the menu means wanting to see them.
+            if !captions.state.isActive, CaptionStyle.current.hidden { overlay.toggleHidden() }
             captions.toggle()
         case .toggleBubble:
             overlay.toggleHidden()
@@ -377,16 +379,22 @@ enum StatusMenuModel {
         }
         out.append(.separator)
 
-        let toggleTitle = switch input.session {
-        case .stopping: String(localized: "Stopping…")
-        case .starting, .running: String(localized: "Stop captions")
-        default: String(localized: "Start captions")
+        // One row for the captions: Start shows the bubble too, and while
+        // they run it is Stop — or Show, if the bubble was hidden, since
+        // hidden captions are the one thing the bubble can't fix itself.
+        // Hiding is the bubble's own button.
+        if input.session.isActive, input.session != .stopping, input.bubbleHidden {
+            out.append(.action(.toggleBubble, String(localized: "Show captions"),
+                               key: keyEquivalent(for: input.bubbleShortcut), enabled: true, checked: false))
+        } else {
+            let toggleTitle = switch input.session {
+            case .stopping: String(localized: "Stopping…")
+            case .starting, .running: String(localized: "Stop captions")
+            default: String(localized: "Start captions")
+            }
+            out.append(.action(.toggleCaptions, toggleTitle, key: keyEquivalent(for: input.toggleShortcut),
+                               enabled: input.session != .stopping, checked: false))
         }
-        out.append(.action(.toggleCaptions, toggleTitle, key: keyEquivalent(for: input.toggleShortcut),
-                           enabled: input.session != .stopping, checked: false))
-        out.append(.action(.toggleBubble,
-                           input.bubbleHidden ? String(localized: "Show captions") : String(localized: "Hide captions"),
-                           key: keyEquivalent(for: input.bubbleShortcut), enabled: true, checked: false))
 
         var languages: [Entry] = [
             .action(.translate(nil), String(localized: "Off"), key: nil, enabled: true,
@@ -441,7 +449,9 @@ enum StatusMenuModel {
             .action(.saveSession, String(localized: "Save this session"), key: nil,
                     enabled: input.session.isActive, checked: false),
             .separator,
-            pick(.toggleBubble), translate,
+            .action(.toggleBubble, String(localized: "Hide captions"),
+                    key: keyEquivalent(for: input.bubbleShortcut), enabled: true, checked: false),
+            translate,
             .action(.resetPosition, String(localized: "Reset position"), key: nil, enabled: true, checked: false),
             .separator,
             pick(.toggleCaptions),

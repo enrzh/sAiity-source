@@ -39,6 +39,7 @@ final class BubbleHeaderModel {
 
     @ObservationIgnored var onStop: (() -> Void)?
     @ObservationIgnored var onCopy: (() -> Void)?
+    @ObservationIgnored var onClear: (() -> Void)?
     @ObservationIgnored var onJump: (() -> Void)?
     @ObservationIgnored var onSettings: (() -> Void)?
     @ObservationIgnored var onHide: (() -> Void)?
@@ -75,6 +76,7 @@ struct BubbleHeader: View {
         static let jump = "arrow.down.to.line"
         static let stop = "stop.fill"
         static let copy = "doc.on.doc"
+        static let clear = "eraser"
         static let settings = "gearshape"
         static let hide = "xmark"
     }
@@ -104,6 +106,8 @@ struct BubbleHeader: View {
                         }
                         KitIconButton(Symbol.copy, label: String(localized: "Copy this caption"),
                                       kind: .ghostMuted) { model.onCopy?() }
+                        KitIconButton(Symbol.clear, label: String(localized: "Clear the caption"),
+                                      kind: .ghostMuted) { model.onClear?() }
                         KitIconButton(Symbol.settings, label: String(localized: "Caption settings"),
                                       kind: .ghostMuted) { model.onSettings?() }
                         KitIconButton(Symbol.hide, label: String(localized: "Hide captions"),

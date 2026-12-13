@@ -43,7 +43,7 @@ struct StatusPanelTests {
         #expect(highlightedTitle(m) == String(localized: "Quit Syllivra"))
         m.move(+1)
         #expect(highlightedTitle(m) == String(localized: "Start captions"))
-        m.move(+1); m.move(+1)
+        m.move(+1)
         #expect(highlightedTitle(m) == String(localized: "Translate to"))
         m.moveToEnd(last: true)
         #expect(highlightedTitle(m) == String(localized: "Quit Syllivra"))

@@ -480,7 +480,7 @@ struct StatusPanelView: View {
         case let .action(action, title, key, enabled, checked):
             PanelRow(model: model, index: index, title: title,
                      symbol: model.pushed == nil ? action.symbol : nil,
-                     lead: action == .toggleCaptions, enabled: enabled, checked: model.pushed != nil ? checked : nil,
+                     lead: action == .toggleCaptions || action == .toggleBubble, enabled: enabled, checked: model.pushed != nil ? checked : nil,
                      trailing: nil, keys: key.map(Self.keycaps) ?? [], submenu: false) { choose(index) }
         case let .submenu(title, children):
             let current = children.first { if case let .action(_, _, _, _, checked) = $0 { checked } else { false } }

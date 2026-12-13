@@ -69,3 +69,28 @@ struct LanguagePlausibilityTests {
         }
     }
 }
+
+@Suite("Sentence closing across scripts")
+struct SentenceClosingScriptTests {
+    @Test func spokenLengthWeighsDenseScripts() {
+        #expect(SentenceAssembler.spokenLength("hello") == 5)
+        #expect(SentenceAssembler.spokenLength("会議を始めます") == 21)
+        #expect(SentenceAssembler.spokenLength("회의를") == 6)
+    }
+
+    @Test func japaneseClosesAtAboutTheSameSpeechAsEnglish() {
+        let prefs = Preferences(defaults: UserDefaults(suiteName: "SentenceClosingScriptTests.\(UUID())")!)
+        Preferences.$scoped.withValue(prefs) {
+            var sentence = SentenceAssembler()
+            // 20 characters: about 60 Latin letters of speech, no punctuation.
+            sentence.appendFinal("今日は東京で大きな会議があり参加者は全員熱心", chunk: TranscriptChunk(text: "x", isFinal: true, start: 0, end: 4))
+            #expect(sentence.shouldClose)
+        }
+    }
+
+    @Test func arabicAndDevanagariFullStopsEndTheSentence() {
+        #expect(SentenceAssembler.sentenceTerminators.contains("؟"))
+        #expect(SentenceAssembler.sentenceTerminators.contains("।"))
+        #expect(SentenceAssembler.clauseContinuations.contains("،"))
+    }
+}

@@ -221,7 +221,7 @@ import Testing
         content.headerView.layoutSubtreeIfNeeded()
         let controls = content.headerView.controls
         let labels = Set(controls.map(\.behavior.label))
-        for label in ["Stop captions", "Copy this caption", "Caption settings", "Hide captions"] {
+        for label in ["Stop captions", "Copy this caption", "Clear the caption", "Caption settings", "Hide captions"] {
             #expect(labels.contains(String(localized: String.LocalizationValue(label))), "\(label) missing")
         }
         #expect(controls.allSatisfy { $0.toolTip == $0.behavior.label && !$0.behavior.label.isEmpty })

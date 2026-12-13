@@ -36,7 +36,7 @@ struct StatusMenuModelTests {
         let entries = StatusMenuModel.entries(input())
         #expect(titles(entries) == [
             "Captions off", "—",
-            String(localized: "Start captions"), String(localized: "Hide captions"),
+            String(localized: "Start captions"),
             String(localized: "Translate to"), "—",
             String(localized: "Transcripts…"), String(localized: "Settings…"),
             String(localized: "Check for updates…"), "—", String(localized: "Quit Syllivra"),
@@ -52,7 +52,6 @@ struct StatusMenuModelTests {
         let start = action(entries, .toggleCaptions)
         #expect(start?.title == String(localized: "Start captions"))
         #expect(start?.key == .init(character: "c", modifiers: [.option, .command]))
-        #expect(action(entries, .toggleBubble)?.key == .init(character: "b", modifiers: [.option, .command]))
         #expect(action(entries, .settings)?.key == .init(character: ",", modifiers: .command))
         for title in titles(entries) { #expect(!title.contains("⌘"), "\(title) carries a shortcut") }
         // A shortcut the user cleared, or one a menu cannot show, shows nothing.
@@ -80,11 +79,19 @@ struct StatusMenuModelTests {
         #expect(stopping?.enabled == false)
     }
 
-    @Test("a hidden bubble offers Show Captions")
+    @Test("one captions row: Start, Stop, or Show while running hidden")
     func hiddenBubble() {
         var hidden = input()
         hidden.bubbleHidden = true
+        // Off and hidden: Start (which shows the bubble), no separate Show.
+        #expect(action(StatusMenuModel.entries(hidden), .toggleCaptions)?.title == String(localized: "Start captions"))
+        #expect(action(StatusMenuModel.entries(hidden), .toggleBubble) == nil)
+        hidden.session = .running
         #expect(action(StatusMenuModel.entries(hidden), .toggleBubble)?.title == String(localized: "Show captions"))
+        #expect(action(StatusMenuModel.entries(hidden), .toggleCaptions) == nil)
+        hidden.bubbleHidden = false
+        #expect(action(StatusMenuModel.entries(hidden), .toggleCaptions)?.title == String(localized: "Stop captions"))
+        #expect(action(StatusMenuModel.entries(hidden), .toggleBubble) == nil)
     }
 
     @Test("Translate To: Off, the recent languages with the current one checked, Other Language…")

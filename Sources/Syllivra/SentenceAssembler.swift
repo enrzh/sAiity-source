@@ -35,10 +35,13 @@ struct SentenceAssembler {
     /// That is a deliberate lag trade and belongs to whoever ships it, not to a
     /// constant.
     static let maxSentenceChars = 220
-    static let sentenceTerminators: Set<Character> = [".", "!", "?", "…", "。", "！", "？"]
+    static let sentenceTerminators: Set<Character> = [
+        ".", "!", "?", "…", "。", "！", "？",
+        "؟", "۔", "।", "॥", "։", "።", "။",
+    ]
     /// Punctuation that says the speaker is mid-thought, so a pause after it is
     /// a breath rather than a full stop.
-    static let clauseContinuations: Set<Character> = [",", "、", "，", ";", "；", ":", "：", "-", "–"]
+    static let clauseContinuations: Set<Character> = [",", "、", "，", ";", "；", ":", "：", "-", "–", "،", "؛", "፣", "၊"]
 
     /// Joins clauses the way the script writes them. Chinese, Japanese and Thai
     /// run on without spaces, and inserting one produces text a native reader
@@ -111,11 +114,33 @@ struct SentenceAssembler {
     /// awkward break.
     var shouldClose: Bool {
         let ended = lastFinalText.last.map(Self.sentenceTerminators.contains) ?? false
-        if ended || lastFinalText.count >= Self.maxSentenceChars { return true }
+        let length = Self.spokenLength(lastFinalText)
+        if ended || length >= Self.maxSentenceChars { return true }
         // Mid-clause punctuation says the thought continues: wait for the next one.
         if endsMidClause { return false }
-        if lastFinalText.count >= softCloseChars { return true }
-        return lastFinalText.count >= Self.softCloseMinimumChars && end - start >= softCloseSeconds
+        if length >= softCloseChars { return true }
+        return length >= Self.softCloseMinimumChars && end - start >= softCloseSeconds
+    }
+
+    /// Length in Latin-letter terms, so the limits above mean about as much
+    /// speech in every script. A Han or kana character carries about what
+    /// three Latin letters do, a Hangul syllable two: counted plainly, a
+    /// Japanese or Chinese line ran three times as long before it closed,
+    /// and a long line is more likely to hold two people (one speaker label
+    /// per line).
+    static func spokenLength(_ text: String) -> Int {
+        var length = 0
+        for scalar in text.unicodeScalars {
+            switch scalar.value {
+            case 0x3040...0x30FF, 0x3400...0x4DBF, 0x4E00...0x9FFF, 0xF900...0xFAFF, 0x20000...0x323AF:
+                length += 3
+            case 0xAC00...0xD7AF:
+                length += 2
+            default:
+                length += 1
+            }
+        }
+        return length
     }
 
     /// Punctuation is the ASR endpoint. A pause after a comma or colon is
