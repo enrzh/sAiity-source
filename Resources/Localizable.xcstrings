@@ -1,6 +1,51 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Languages you understand": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Sprachen, die du verstehst" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Langues que vous comprenez" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Idiomas que entiendes" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "理解できる言語" } }
+      }
+    },
+    "Left untranslated. In a conversation between two languages, only the one you don't read is translated; short replies follow the language their speaker uses": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Bleiben unübersetzt. In einem Gespräch in zwei Sprachen wird nur die übersetzt, die du nicht liest; kurze Antworten folgen der Sprache ihres Sprechers" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Laissées telles quelles. Dans une conversation à deux langues, seule celle que vous ne lisez pas est traduite ; les réponses courtes suivent la langue de leur locuteur" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Se dejan sin traducir. En una conversación entre dos idiomas solo se traduce el que no lees; las respuestas cortas siguen el idioma de quien las dice" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "翻訳しません。2 つの言語の会話では、読めない方だけを翻訳します。短い返事は話者の言語に従います" } }
+      }
+    },
+    "Name speakers": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Sprecher benennen" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Nommer les intervenants" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Nombrar a los hablantes" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "話者に名前を付ける" } }
+      }
+    },
+    "Name %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "%@ benennen" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Nommer %@" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Nombrar a %@" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "%@ に名前を付ける" } }
+      }
+    },
+    "Shown in the captions, the transcript and exports. Leave empty for %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Erscheint in den Untertiteln, im Transkript und in Exporten. Leer lassen für „%@“." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Affiché dans les sous-titres, la transcription et les exports. Laissez vide pour « %@ »." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Aparece en los subtítulos, la transcripción y las exportaciones. Déjalo vacío para «%@»." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "字幕、文字起こし、書き出しに表示されます。空欄にすると「%@」になります。" } }
+      }
+    },
     "Connecting to Hex…": {
       "extractionState": "manual",
       "localizations": {

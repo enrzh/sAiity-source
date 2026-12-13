@@ -425,6 +425,13 @@ final class TranslationCoordinator {
         return TranslationProcedure.isAlreadyInTarget(text, target: target)
     }
 
+    nonisolated static func isUnderstood(_ source: String, text: String, sure: Bool, understood: [String]) -> Bool {
+        let base = TranslationLanguage.baseCode(source)
+        guard !understood.isEmpty, base != "auto", base != "und" else { return false }
+        guard sure || SentenceAssembler.spokenLength(text) >= 12 else { return false }
+        return understood.contains(base)
+    }
+
     static func captionSourceLanguage(for text: String) -> String {
         LanguageDetector.sourceLanguage(in: text) ?? "auto"
     }
@@ -461,6 +468,7 @@ final class TranslationCoordinator {
     /// `deliver` runs on success, still inside the session that asked, with
     /// the translation and its target.
     func translateSentence(_ text: String, source srcCode: String, index idx: Int,
+                           sureOfSource: Bool = false,
                            deliver: @escaping @MainActor (String, String) -> Void)
         -> (task: Task<String?, Never>?, target: String?) {
         // Skip TRANSLATION when the line is already in the target language —
@@ -470,6 +478,13 @@ final class TranslationCoordinator {
         // in the target language recorded nothing at all.
         var wantsTranslation = translateTo != nil
         if wantsTranslation, alreadyInTargetLanguage(text) {
+            wantsTranslation = false
+        }
+        // A language the viewer reads stays as spoken. Only when the source
+        // is sure: the line is long enough to tell, or its speaker's language
+        // is known.
+        if wantsTranslation, Self.isUnderstood(srcCode, text: text, sure: sureOfSource,
+                                               understood: preferences.understoodLanguages) {
             wantsTranslation = false
         }
         let generation = sessionGeneration

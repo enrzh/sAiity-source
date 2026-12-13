@@ -37,6 +37,7 @@ extension CaptionPipeline {
         sentenceVoice = nil
         resources.lastSpeechGapEnd = nil
         captionSentenceIDs.removeAll()
+        speakerLanguages.removeAll()
         resources.speakerSink.reset()
         _ = resources.speakerInbox.take()
         overlay.resetSpeakers()
@@ -158,9 +159,38 @@ extension CaptionPipeline {
         applySpeakerDecisions(speakerAttribution.engineOff())
     }
 
+    /// A line long enough to tell its language teaches its speaker's.
+    private func learnSpeakerLanguage(_ decision: CaptionSpeakerDecision) {
+        guard let speaker = decision.speaker, recorder.lines.indices.contains(decision.line) else { return }
+        let line = recorder.lines[decision.line]
+        let base = TranslationLanguage.baseCode(line.loc)
+        guard base != "auto", base != "und", SentenceAssembler.spokenLength(line.text) >= 24 else { return }
+        speakerLanguages[speaker.number] = base
+    }
+
+    /// The language of whoever is speaking now, if the session knows it.
+    /// Short lines ("はい", "Okay") can't tell their own language; the
+    /// person saying them can.
+    var currentSpeakerLanguage: String? {
+        speakerAttribution.currentSpeaker.flatMap { speakerLanguages[$0.number] }
+    }
+
+    /// The user named a speaker: the bubble, the transcript and the saved
+    /// session all follow.
+    func nameSpeaker(_ speaker: SpeakerID, _ name: String) {
+        recorder.nameSpeaker(speaker, name)
+        overlay.speakerNames = recorder.speakerNames
+    }
+
+    /// Speakers named in this session so far, in order.
+    var heardSpeakers: [SpeakerID] {
+        Set(recorder.lines.compactMap(\.speaker)).sorted()
+    }
+
     func applySpeakerDecisions(_ decisions: [CaptionSpeakerDecision]) {
         for decision in decisions {
             recorder.setSpeaker(decision)
+            learnSpeakerLanguage(decision)
             guard let sentenceID = captionSentenceIDs.removeValue(forKey: decision.line) else { continue }
             overlay.showSpeaker(decision.speaker, overlapping: decision.overlapping, forSentenceID: sentenceID)
         }

@@ -70,6 +70,24 @@ final class StatusMenu: NSObject {
         return (rect, screen?.visibleFrame ?? rect)
     }
 
+    /// A small sheet-less prompt: the menu-bar app has no window to hang
+    /// a sheet on. Empty restores "Speaker N".
+    private func askName(for speaker: SpeakerID) {
+        let alert = NSAlert()
+        alert.messageText = String(localized: "Name \(speaker.label)")
+        alert.informativeText = String(localized: "Shown in the captions, the transcript and exports. Leave empty for \(speaker.label).")
+        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
+        field.stringValue = captions.recorder.speakerNames[speaker.number] ?? ""
+        field.placeholderString = speaker.label
+        alert.accessoryView = field
+        alert.addButton(withTitle: String(localized: "Save"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
+        alert.window.initialFirstResponder = field
+        NSApp.activate(ignoringOtherApps: true)
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        captions.nameSpeaker(speaker, field.stringValue)
+    }
+
     private func performFailureAction(_ failure: CaptionPipeline.StartFailureAction) {
         switch failure {
         case .openPrivacySettings:
@@ -105,7 +123,9 @@ final class StatusMenu: NSObject {
     /// The bubble's context menu, built fresh each time it opens.
     func bubbleMenu() -> NSMenu {
         let menu = Self.fixedMenu()
-        for entry in StatusMenuModel.bubbleEntries(menuInput) { menu.addItem(makeItem(entry)) }
+        var input = menuInput
+        input.speakers = captions.heardSpeakers.map { ($0.number, $0.label(named: captions.recorder.speakerNames[$0.number])) }
+        for entry in StatusMenuModel.bubbleEntries(input) { menu.addItem(makeItem(entry)) }
         return menu
     }
 
@@ -215,6 +235,8 @@ final class StatusMenu: NSObject {
             Task { @MainActor in _ = await captions.saveSubtitlesTranscript() }
         case .resetPosition:
             overlay.resetPosition()
+        case let .nameSpeaker(number):
+            if let speaker = SpeakerID(number: number) { askName(for: speaker) }
         case .checkForUpdates:
             updater.checkForUpdates(nil)
         case .quit:
@@ -295,6 +317,7 @@ enum StatusMenuModel {
         case failure(CaptionPipeline.StartFailureAction), finishSetup
         case transcripts, settings, checkForUpdates, quit
         case saveSession, resetPosition
+        case nameSpeaker(Int)
 
         /// The row's 16 pt glyph in the menu-bar panel.
         var symbol: String? {
@@ -311,6 +334,7 @@ enum StatusMenuModel {
             case .quit: "power"
             case .saveSession: "square.and.arrow.down"
             case .resetPosition: "arrow.uturn.backward"
+            case .nameSpeaker: "person"
             }
         }
 
@@ -366,6 +390,8 @@ enum StatusMenuModel {
         var bubbleShortcut: Shortcut?
         /// When this captioning session started, for the panel's clock.
         var startedAt: Date? = nil
+        /// The session's speakers so far, with their current labels.
+        var speakers: [(number: Int, label: String)] = []
     }
 
     static func entries(_ input: Input) -> [Entry] {
@@ -453,6 +479,9 @@ enum StatusMenuModel {
                     key: keyEquivalent(for: input.bubbleShortcut), enabled: true, checked: false),
             translate,
             .action(.resetPosition, String(localized: "Reset position"), key: nil, enabled: true, checked: false),
+            input.speakers.isEmpty ? nil : .submenu(String(localized: "Name speakers"), input.speakers.map {
+                .action(.nameSpeaker($0.number), $0.label + "…", key: nil, enabled: true, checked: false)
+            }),
             .separator,
             pick(.toggleCaptions),
             .action(.settings, String(localized: "Settings…"), key: nil, enabled: true, checked: false),

@@ -1086,7 +1086,7 @@ extension CaptionASRPerformanceTests {
     struct ReferenceSpan { let start: Double; let end: Double; let speaker: String }
 
     static func rttm(_ url: URL) throws -> [ReferenceSpan] {
-        try String(contentsOf: url, encoding: .utf8).split(separator: "\n").compactMap { line in
+        try String(contentsOf: url, encoding: .utf8).split(whereSeparator: \.isNewline).compactMap { line in
             let f = line.split(separator: " ", omittingEmptySubsequences: true)
             guard f.count >= 8, f[0] == "SPEAKER", let s = Double(f[3]), let d = Double(f[4]) else { return nil }
             return ReferenceSpan(start: s, end: s + d, speaker: String(f[7]))
@@ -1157,6 +1157,8 @@ extension CaptionASRPerformanceTests {
         let root = URL(fileURLWithPath: try #require(env["SYLLIVRA_SPEAKER_E2E_DIR"]))
         try #require(CaptionSpeakerTracker.isInstalled, "Install Speaker identification first; downloads disabled")
         let window = env["SYLLIVRA_SPEAKER_E2E_SECONDS"].flatMap(Double.init) ?? 300
+        if let share = env["SYLLIVRA_SPEAKER_E2E_DOMINANT"].flatMap(Double.init) { CaptionSpeakerTimeline.dominantShare = share }
+        if let share = env["SYLLIVRA_SPEAKER_E2E_OVERLAP"].flatMap(Double.init) { CaptionSpeakerTimeline.overlapShare = share }
         let names = try FileManager.default.contentsOfDirectory(atPath: root.path)
             .filter { $0.hasSuffix(".wav") }.map { String($0.dropLast(4)) }.sorted()
             .filter { env["SYLLIVRA_SPEAKER_E2E_ONLY"] == nil || $0.hasPrefix(env["SYLLIVRA_SPEAKER_E2E_ONLY"]!) }

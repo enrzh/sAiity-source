@@ -93,9 +93,12 @@ struct Segment: Codable, Sendable {
     var speaker: SpeakerID? = nil
     /// Two or more voices at once; `speaker` is then nil.
     var overlappingSpeech: Bool? = nil
+    /// The name the user gave `speaker` ("Anna"), for every line of that
+    /// speaker in the session. Nil: "Speaker 2".
+    var speakerName: String? = nil
 
     private enum CodingKeys: String, CodingKey {
-        case i, t0, t1, text, loc, tr, trLoc, words, turn, speaker, overlappingSpeech
+        case i, t0, t1, text, loc, tr, trLoc, words, turn, speaker, overlappingSpeech, speakerName
     }
 
     init(i: Int, t0: Double, t1: Double, text: String, loc: String,
@@ -115,11 +118,16 @@ struct Segment: Codable, Sendable {
     }
 
     /// "Speaker 2" or "Overlapping voices"; nil when nobody was named.
-    var speakerLabel: String? { Self.speakerLabel(speaker, overlapping: overlappingSpeech == true) }
+    var speakerLabel: String? {
+        Self.speakerLabel(speaker, overlapping: overlappingSpeech == true, name: speakerName)
+    }
 
-    static func speakerLabel(_ speaker: SpeakerID?, overlapping: Bool, localized: Bool = true) -> String? {
+    static func speakerLabel(_ speaker: SpeakerID?, overlapping: Bool, localized: Bool = true,
+                             name: String? = nil) -> String? {
         if overlapping { return localized ? String(localized: "Overlapping voices") : "Overlapping voices" }
-        return localized ? speaker?.label : speaker?.exportLabel
+        guard let speaker else { return nil }
+        if let name = SpeakerID.cleanName(name) { return name }
+        return localized ? speaker.label : speaker.exportLabel
     }
 
     /// A late translation. An empty one leaves no language behind.
@@ -146,6 +154,7 @@ extension Segment {
                   speaker: (try? c.decodeIfPresent(String.self, forKey: .speaker))
                       .flatMap(SpeakerID.init(storageValue:)),
                   overlappingSpeech: (try? c.decodeIfPresent(Bool.self, forKey: .overlappingSpeech)) ?? nil)
+        speakerName = (try? c.decodeIfPresent(String.self, forKey: .speakerName)) ?? nil
     }
 
     func encode(to encoder: Encoder) throws {
@@ -161,6 +170,7 @@ extension Segment {
         try c.encodeIfPresent(turn, forKey: .turn)
         try c.encodeIfPresent(speaker?.storageValue, forKey: .speaker)
         try c.encodeIfPresent(overlappingSpeech, forKey: .overlappingSpeech)
+        try c.encodeIfPresent(speakerName, forKey: .speakerName)
     }
 }
 
@@ -231,6 +241,12 @@ actor TranscriptStore {
         let speakerFor: Int
         let speaker: String?
         let overlappingSpeech: Bool
+    }
+    /// The user named a speaker: every line of `nameFor` (a speaker
+    /// number), before and after. The last one wins; empty clears it.
+    private struct SpeakerNameUpdate: Codable {
+        let nameFor: Int
+        let speakerName: String
     }
     static let shared = TranscriptStore()
     private static let listCache = TranscriptListCache()
@@ -364,6 +380,10 @@ actor TranscriptStore {
     func appendSpeaker(_ decision: CaptionSpeakerDecision, to recorded: RecordedSegment) throws {
         try appendUpdate(SpeakerUpdate(speakerFor: recorded.index, speaker: decision.speaker?.storageValue,
                                        overlappingSpeech: decision.overlapping), to: recorded)
+    }
+
+    func appendSpeakerName(_ name: String, for speaker: SpeakerID, to recorded: RecordedSegment) throws {
+        try appendUpdate(SpeakerNameUpdate(nameFor: speaker.number, speakerName: name), to: recorded)
     }
 
     private func appendUpdate<T: Encodable>(_ update: T, to recorded: RecordedSegment) throws {
@@ -594,6 +614,7 @@ actor TranscriptStore {
         let dec = JSONDecoder()
         var segs: [Segment] = []
         var positions: [Int: Int] = [:]
+        var names: [Int: String] = [:]
         let lineObserver = checkingCancellation ? decodedLineObserver : nil
         var lineCount = 0
         for line in data.split(separator: 0x0A) {
@@ -609,6 +630,8 @@ actor TranscriptStore {
                       let position = positions[update.speakerFor] {
                 segs[position].speaker = update.speaker.flatMap(SpeakerID.init(storageValue:))
                 segs[position].overlappingSpeech = update.overlappingSpeech ? true : nil
+            } else if let update = try? dec.decode(SpeakerNameUpdate.self, from: data) {
+                names[update.nameFor] = update.speakerName
             }
             if let lineObserver {
                 lineCount += 1
@@ -616,6 +639,12 @@ actor TranscriptStore {
             }
         }
         if checkingCancellation, Task.isCancelled { return [] }
+        if !names.isEmpty {
+            for index in segs.indices {
+                guard let number = segs[index].speaker?.number, let name = names[number] else { continue }
+                segs[index].speakerName = SpeakerID.cleanName(name)
+            }
+        }
         return segs
     }
 

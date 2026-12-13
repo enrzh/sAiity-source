@@ -117,6 +117,9 @@ final class CaptionPipeline {
     var sentenceVoice: Int?
     /// Bubble rows of closed lines still waiting for their speaker.
     var captionSentenceIDs: [Int: Int] = [:]
+    /// The language each speaker has spoken so far (base code, by speaker
+    /// number), learned from their lines that were long enough to tell.
+    var speakerLanguages: [Int: String] = [:]
 
     /// Quiesce runtime-backed models before Settings removes an incomplete
     /// selected asset. The caller has already established that no transfer is
@@ -349,6 +352,7 @@ final class CaptionPipeline {
         overlay.reservesTranslationRow =
             translation.translateTo != nil && preferences.captionStyle.showTranslation
         recorder.startSession()
+        overlay.speakerNames = [:]
         shownTranslationID = nil
         displayLifecycle = CaptionDisplayLifecycle()
         // A recap flash from the previous session has nothing to restore into

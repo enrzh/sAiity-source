@@ -18,6 +18,16 @@ struct SpeakerID: Hashable, Comparable, Sendable {
 
     /// "Speaker 2", for the bubble and the transcript viewer.
     var label: String { String(localized: "Speaker \(number)") }
+    /// The given name, or "Speaker 2".
+    func label(named name: String?) -> String { Self.cleanName(name) ?? label }
+    /// A name as typed: trimmed, one line, at most 40 characters; nil when
+    /// nothing is left.
+    static func cleanName(_ name: String?) -> String? {
+        guard let name else { return nil }
+        let line = name.components(separatedBy: .newlines).joined(separator: " ")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return line.isEmpty ? nil : String(line.prefix(40))
+    }
     /// Exports are not localised: a file outlives the app's language.
     var exportLabel: String { "Speaker \(number)" }
     /// How many distinct hues a renderer cycles through; the same speaker
@@ -76,7 +86,17 @@ struct CaptionSpeakerTimeline: Sendable {
     /// voice for it to be named (or of overlap for "overlapping voices").
     static let evidenceSeconds = 0.2
     /// A voice must carry this share of the window's speech to name the line.
-    static let dominantShare = 0.7
+    ///
+    /// Measured end to end (CALLHOME Japanese phone calls, AMI English
+    /// meetings, two German recordings; 240 s each): conversation with many
+    /// back-channels (うん, そう) laid over the speaker left most Japanese
+    /// lines unnamed at 0.7 / 0.15 overlap. At 0.6 / 0.35, Japanese named
+    /// 79 of 120 lines right (was 65), 7 wrong (was 4); English and German
+    /// unchanged (82 vs 81 right, 12 vs 11 wrong). 0.55 / 0.5 named more but
+    /// doubled the wrong ones. Variables only so the benchmark can sweep them.
+    nonisolated(unsafe) static var dominantShare = 0.6
+    /// Two voices over this share of a window's speech make it "overlapping".
+    nonisolated(unsafe) static var overlapShare = 0.35
     /// Floating-point slack on every time comparison: far below the
     /// diarizer's 100 ms frames, far above summation rounding.
     static let tolerance = 0.000001
@@ -109,7 +129,7 @@ struct CaptionSpeakerTimeline: Sendable {
         }
         let evidence = Self.evidenceSeconds - Self.tolerance
         guard speech >= evidence else { return .nobody }
-        if overlap >= max(evidence, speech * 0.15 - Self.tolerance) { return .overlap }
+        if overlap >= max(evidence, speech * Self.overlapShare - Self.tolerance) { return .overlap }
         // ASR without word timestamps cannot place a voice boundary inside a
         // sentence: a line is named only when one voice clearly carries it.
         guard let (slot, seconds) = durations.max(by: { $0.value < $1.value || ($0.value == $1.value && $0.key > $1.key) }),
@@ -221,6 +241,9 @@ struct CaptionSpeakerAttribution: Sendable {
         /// point already ended the line.
         let previousVoiceEnd: Double
     }
+
+    /// Who holds the turn in the latest frames, once a decided line named them.
+    var currentSpeaker: SpeakerID? { turnVoice.flatMap { speakers[$0] } }
 
     mutating func takeTurnBoundaries() -> [TurnBoundary] {
         defer { turnBoundaries.removeAll() }

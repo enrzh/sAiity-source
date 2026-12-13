@@ -593,6 +593,11 @@ final class OverlayWindow: NSPanel {
 
     // MARK: - Rows
 
+    /// Names the user gave this session's speakers, by number.
+    var speakerNames: [Int: String] = [:] {
+        didSet { if speakerNames != oldValue { renderHistory(immediate: true) } }
+    }
+
     /// Speaker labels appear once the session has heard a second voice.
     private var labelsShown: Bool {
         let numbered = history.entries.compactMap(\.speaker?.number).max() ?? 0
@@ -608,7 +613,8 @@ final class OverlayWindow: NSPanel {
             return (entry.sentenceID, BubbleRowContent(
                 entry: entry, labelsShown: labels, showTranslation: st.showTranslation,
                 reserveTranslation: reservesTranslationRow && isLast,
-                isVolatile: entry.sentenceID == volatileSentenceID, isLatest: isLast))
+                isVolatile: entry.sentenceID == volatileSentenceID, isLatest: isLast,
+                speakerNames: speakerNames))
         }
     }
 

@@ -45,6 +45,10 @@ final class TranscriptRecorder {
     /// of them whose speaker already settled. Both empty out as writes land.
     private var awaitingStore: Set<Int> = []
     private var settledSpeakers: Set<Int> = []
+    /// Names the user gave this session's speakers, by number.
+    private(set) var speakerNames: [Int: String] = [:]
+    /// Any recorded line of this session: where a name is written.
+    private var anyRecorded: TranscriptStore.RecordedSegment?
     private var recordingGeneration = 0
     /// Links in that chain whose append has not happened yet. The chain itself
     /// is only cleared on teardown, so it cannot answer "is anything still
@@ -61,6 +65,8 @@ final class TranscriptRecorder {
         recordedSegments.removeAll()
         settledSpeakers.removeAll()
         awaitingStore.removeAll()
+        speakerNames.removeAll()
+        anyRecorded = nil
         generation += 1
         sessionStartedAt = Date()
         writeChain = nil
@@ -101,6 +107,7 @@ final class TranscriptRecorder {
               decision.speaker != nil || decision.overlapping else { return false }
         lines[index].speaker = decision.speaker
         lines[index].overlappingSpeech = decision.overlapping ? true : nil
+        lines[index].speakerName = decision.speaker.flatMap { speakerNames[$0.number] }
         if let recorded { recordSpeaker(decision, to: recorded) }
         return true
     }
@@ -119,6 +126,23 @@ final class TranscriptRecorder {
             defer { self.pendingWrites -= 1 }
             do { try await TranscriptStore.shared.appendSpeaker(decision, to: recorded) }
             catch { Diagnostics.recordFailure(operation: "transcript.speaker", reason: DiagnosticsRedactor.redact(error.localizedDescription)) }
+        }
+    }
+
+    /// Name `speaker` for the whole session: the lines so far, the ones to
+    /// come, and the saved transcript. An empty name goes back to "Speaker N".
+    func nameSpeaker(_ speaker: SpeakerID, _ name: String) {
+        let clean = SpeakerID.cleanName(name)
+        speakerNames[speaker.number] = clean
+        for index in lines.indices where lines[index].speaker == speaker {
+            lines[index].speakerName = clean
+        }
+        guard let recorded = anyRecorded else { return }
+        pendingWrites += 1
+        Task { @MainActor in
+            defer { self.pendingWrites -= 1 }
+            do { try await TranscriptStore.shared.appendSpeakerName(clean ?? "", for: speaker, to: recorded) }
+            catch { Diagnostics.recordFailure(operation: "transcript.speakerName", reason: DiagnosticsRedactor.redact(error.localizedDescription)) }
         }
     }
 
@@ -149,6 +173,13 @@ final class TranscriptRecorder {
                     // written now, behind the line it patches.
                     let settled = self.storeWriteLanded(index, generation: generation)
                     if let recorded, self.generation == generation {
+                        if self.anyRecorded == nil {
+                            self.anyRecorded = recorded
+                            // Names given before the first line reached the store.
+                            for (number, name) in self.speakerNames {
+                                if let speaker = SpeakerID(number: number) { self.nameSpeaker(speaker, name) }
+                            }
+                        }
                         if !settled {
                             self.recordedSegments[index] = recorded
                         } else if self.lines.indices.contains(index) {

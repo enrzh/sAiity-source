@@ -73,6 +73,8 @@ struct BubbleRowContent: Equatable {
     /// A label line above the text: who starts speaking here, or the overlap
     /// marker. Nil: the row continues the turn above.
     var lead: Lead?
+    /// The name the user gave the lead's speaker.
+    var speakerName: String?
     var isVolatile = false
     var isLatest = true
 
@@ -82,7 +84,7 @@ struct BubbleRowContent: Equatable {
     /// a single voice needs no names. A row whose speaker has not settled yet
     /// reads as continuing the turn above.
     init(entry: CaptionHistoryEntry, labelsShown: Bool, showTranslation: Bool, reserveTranslation: Bool,
-         isVolatile: Bool, isLatest: Bool) {
+         isVolatile: Bool, isLatest: Bool, speakerNames: [Int: String] = [:]) {
         original = entry.original
         let text = entry.translation ?? ""
         if showTranslation, !text.isEmpty {
@@ -96,6 +98,7 @@ struct BubbleRowContent: Equatable {
             lead = .overlap
         } else if labelsShown, entry.startsTurn, let speaker = entry.speaker {
             lead = .speaker(speaker)
+            speakerName = speakerNames[speaker.number]
         }
         self.isVolatile = isVolatile
         self.isLatest = isLatest
@@ -208,7 +211,7 @@ final class BubbleRowView: NSView {
         let translationChanged = new.translation != content.translation
             || new.translationStale != content.translationStale || new.translationPending != content.translationPending
             || newInk != ink
-        let leadChanged = new.lead != content.lead || newInk != ink
+        let leadChanged = new.lead != content.lead || new.speakerName != content.speakerName || newInk != ink
         content = new
         ink = newInk
         if textChanged {
@@ -228,7 +231,7 @@ final class BubbleRowView: NSView {
         if leadChanged {
             label = new.lead.map { lead in
                 let (text, color): (String, NSColor) = switch lead {
-                case .speaker(let id): (id.label, newInk.speakerColor(id))
+                case .speaker(let id): (id.label(named: new.speakerName), newInk.speakerColor(id))
                 case .overlap: (Segment.speakerLabel(nil, overlapping: true) ?? "", newInk.overlapColor)
                 }
                 return NSAttributedString(string: text, attributes: [
@@ -352,7 +355,7 @@ final class BubbleRowView: NSView {
 
     private func updateAccessibility() {
         let speaker: String? = switch content.lead {
-        case .speaker(let id): id.label
+        case .speaker(let id): id.label(named: content.speakerName)
         case .overlap: Segment.speakerLabel(nil, overlapping: true)
         case nil: nil
         }

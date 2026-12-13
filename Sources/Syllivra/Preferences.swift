@@ -49,6 +49,7 @@ final class Preferences: @unchecked Sendable {
         static let useHexRecognition = "useHexRecognition"
         static let recognitionEngine = "recognitionEngine"
         static let spokenLanguage = "spokenLanguage"
+        static let understoodLanguages = "understoodLanguages"
         static let captionRemoveFillers = "captionRemoveFillers"
         static let captionCorrections = "captionCorrections"
         static let captionStyle = "captionStyle"
@@ -231,6 +232,14 @@ final class Preferences: @unchecked Sendable {
     var translateTo: String? {
         get { read(\.translateTo) { $0.string(forKey: Key.translateTo) } }
         set { write(\.translateTo) { $0.set(newValue, forKey: Key.translateTo) } }
+    }
+
+    /// Base codes of languages the viewer reads (besides the target): lines
+    /// in them are left untranslated, so in a conversation between two
+    /// languages only the one they don't read is translated.
+    var understoodLanguages: [String] {
+        get { read(\.understoodLanguages) { $0.stringArray(forKey: Key.understoodLanguages) ?? [] } }
+        set { write(\.understoodLanguages) { $0.set(newValue, forKey: Key.understoodLanguages) } }
     }
 
     // MARK: - Transcripts

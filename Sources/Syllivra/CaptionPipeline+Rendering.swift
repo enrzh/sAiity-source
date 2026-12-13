@@ -221,13 +221,22 @@ extension CaptionPipeline {
         // every line of a session whose translator failed to load claims a
         // translation that was never attempted. Session-level intent already
         // has a home in SessionMeta.translateTo.
-        let srcCode = TranslationCoordinator.captionSourceLanguage(for: text)
+        var srcCode = TranslationCoordinator.captionSourceLanguage(for: text)
+        // A short line takes its speaker's language: "Okay" from the person
+        // who speaks English is English, "はい" from the one who speaks
+        // Japanese Japanese. Long lines tell their own.
+        var sureOfSource = false
+        if SentenceAssembler.spokenLength(text) < 24, let spoken = currentSpeakerLanguage {
+            srcCode = LanguageDetector.sourceLanguage(in: text, hint: spoken) ?? spoken
+            sureOfSource = TranslationLanguage.baseCode(srcCode) == spoken
+        }
 
         // Translate concurrently; the result is patched in by index. The target
         // is frozen here and handed to the write chain below, so a target
         // changed mid-flight cannot translate a line into one language and
         // record another.
-        let (translationTask, target) = translation.translateSentence(text, source: srcCode, index: idx) { out, target in
+        let (translationTask, target) = translation.translateSentence(text, source: srcCode, index: idx,
+                                                                      sureOfSource: sureOfSource) { out, target in
             self.recorder.patchTranslation(out, target: target, at: idx)
             // Patch every retained row; cleared and evicted rows stay absent.
             if !self.displayLifecycle.isCleared(sentenceID) {

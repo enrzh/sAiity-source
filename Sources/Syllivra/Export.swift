@@ -454,7 +454,7 @@ enum Export {
     /// `[Speaker 2] text`. Exports are not localised.
     private static func labelled(_ text: String, for segment: Segment) -> String {
         guard let label = Segment.speakerLabel(segment.speaker, overlapping: segment.overlappingSpeech == true,
-                                               localized: false) else { return text }
+                                               localized: false, name: segment.speakerName) else { return text }
         return "[\(label)] \(text)"
     }
 
