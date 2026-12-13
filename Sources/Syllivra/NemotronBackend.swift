@@ -26,6 +26,11 @@ final class NemotronEngine: FluidStreamingEngine, @unchecked Sendable {
     private let manager = StreamingNemotronMultilingualAsrManager()
 
     let sampleRate: Double = 16_000
+    /// The language prompt (`BuiltInLanguages.prompt`); nil lets the model
+    /// identify the language itself.
+    let language: String?
+
+    init(language: String? = nil) { self.language = language }
 
     // MARK: - FluidStreamingEngine
 
@@ -40,17 +45,22 @@ final class NemotronEngine: FluidStreamingEngine, @unchecked Sendable {
 
         progress(String(localized: "Preparing captions…"))
         try await LocalGeneration.loadModel { try await manager.loadModels(from: dir) }
-        // nil = let the model identify the language itself, rather than forcing
-        // one. Forcing is available via setLanguage if we ever want it.
-        await manager.setLanguage(nil)
+        // nil = let the model identify the language itself. A pinned language
+        // is strict: measured on FLEURS en+ja and en+zh dialogues, pinning
+        // ja or zh dropped the English almost entirely (CER 0.33 → 0.86),
+        // while single-language ja/zh/ko/ar/hi read the same either way.
+        await manager.setLanguage(language)
     }
 
     func setPartial(_ callback: @escaping @Sendable (String) -> Void) async {
         await manager.setPartialCallback(callback)
     }
 
+    /// Back to the configured language: a hint from the last session must not
+    /// carry over to the next one, which may be another video.
     func reset() async {
         await manager.reset()
+        await manager.setLanguage(language)
     }
 
     func process(_ samples: [Float]) async throws {

@@ -323,10 +323,9 @@ final class CaptionPipeline {
         // There is one speech engine. Missing bytes before setup is done mean
         // setup explains the download first; after setup, Start downloads
         // them and says so.
-        // Hex running a live model needs no download of our own; if it turns
-        // out not to serve, the backend falls back and downloads then.
-        let needsDownload = !SpeechModel.isInstalled()
-            && !(preferences.useHexRecognition && HexLocalAPI.isInstalled())
+        // Hex needs no download of our own. Auto with Hex running: if Hex
+        // turns out not to serve, the backend falls back and downloads then.
+        let needsDownload = !SpeechModel.isInstalled() && SpeechModel.needsBuiltInModel
         if needsDownload, Onboarding.needsRun {
             OnboardingWindowController.shared.show(state: SettingsWindowController.state)
             return

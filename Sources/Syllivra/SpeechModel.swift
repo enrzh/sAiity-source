@@ -218,21 +218,42 @@ enum SpeechModel {
 
     /// The recogniser a caption session runs. Dropped audio is reported as
     /// the last error for the problem report.
-    static var usesHex: Bool { Preferences.shared.useHexRecognition && HexLocalAPI.isInstalled() }
-
-    static var backendName: String {
-        usesHex
-            ? String(localized: "Hex (local, when running) or NVIDIA Nemotron")
-            : String(localized: "NVIDIA Nemotron (streaming, on-device)")
+    static var engine: RecognitionEngine {
+        let chosen = Preferences.shared.recognitionEngine
+        // Without Hex on this Mac, auto is the built-in model.
+        return chosen == .auto && !HexLocalAPI.isInstalled() ? .builtIn : chosen
     }
 
+    static var usesHex: Bool { engine != .builtIn }
+
+    /// The built-in model's language prompt; nil is auto.
+    static var pinnedLanguage: String? { BuiltInLanguages.prompt(for: Preferences.shared.spokenLanguage) }
+
+    /// Distinct per engine and pinned language, so the warm backend is
+    /// replaced when either changes.
+    static var backendName: String {
+        let language = pinnedLanguage.map { " [\($0)]" } ?? ""
+        switch engine {
+        case .auto: return String(localized: "Hex (local, when running) or NVIDIA Nemotron") + language
+        case .builtIn: return String(localized: "NVIDIA Nemotron (streaming, on-device)") + language
+        case .hex: return String(localized: "Hex (local)")
+        }
+    }
+
+    /// The built-in model must be on disk before a session can start.
+    static var needsBuiltInModel: Bool { engine == .builtIn }
+
     static func makeBackend() -> TranscriptionBackend {
-        let usesHex = usesHex
+        let language = pinnedLanguage
+        let engine: any FluidStreamingEngine
+        switch self.engine {
+        case .auto: engine = PreferredEngine(primary: HexStreamEngine(), fallback: NemotronEngine(language: language))
+        case .builtIn: engine = NemotronEngine(language: language)
+        case .hex: engine = HexStreamEngine(requiresLivePartials: false)
+        }
         return StreamingASRBackend(
             name: backendName,
-            engine: usesHex
-                ? PreferredEngine(primary: HexStreamEngine(), fallback: NemotronEngine())
-                : NemotronEngine(),
+            engine: engine,
             onMetrics: { metrics in
                 Task { @MainActor in
                     if metrics.droppedAudioSeconds > 0 {

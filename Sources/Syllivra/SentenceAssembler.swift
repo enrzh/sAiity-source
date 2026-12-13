@@ -68,11 +68,19 @@ struct SentenceAssembler {
 
     var isEmpty: Bool { parts.isEmpty }
 
+    /// Leaves out runs in a script the session hasn't heard; see
+    /// `LanguagePlausibility`. The pipeline sets its session language.
+    var plausibility = LanguagePlausibility()
+
     /// What the bubble shows for the settled part of the sentence.
-    var displayText: String { Self.trimmedForDisplay(parts) }
+    var displayText: String { screened(parts) }
 
     /// What the bubble shows with `volatile` after the settled part.
-    func displayText(volatile: String) -> String { Self.trimmedForDisplay(parts + [volatile]) }
+    func displayText(volatile: String) -> String { screened(parts + [volatile]) }
+
+    private func screened(_ parts: [String]) -> String {
+        String(plausibility.screen(Self.joinClauses(parts), at: end).suffix(Self.maxSentenceChars))
+    }
 
     /// A committed clause ends the sentence once it holds this much text...
     ///
@@ -118,6 +126,7 @@ struct SentenceAssembler {
 
     /// A new session: nothing carried over.
     mutating func reset() {
+        plausibility.reset()
         lastFinalText = ""
         lastVolatileText = ""
         parts.removeAll()
@@ -153,8 +162,11 @@ struct SentenceAssembler {
     /// there is nothing to close.
     mutating func close() -> (text: String, chunk: TranscriptChunk)? {
         guard !parts.isEmpty else { return nil }
-        let text = Self.joinClauses(parts)
-        // Nothing but hesitations: nothing to show, translate or record.
+        let heard = Self.joinClauses(parts)
+        let text = plausibility.screen(heard, at: end)
+        plausibility.record(heard, at: end)
+        // Nothing but hesitations or implausible runs: nothing to show,
+        // translate or record.
         guard !text.isEmpty else {
             parts.removeAll()
             words.removeAll()

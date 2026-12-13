@@ -84,7 +84,7 @@ struct LanguageDetector {
         var count = 0
         for l in lines.reversed() {
             window.append(l)
-            count += l.count
+            count += Self.weight(of: l)
             if count >= minCharacters { break }
         }
         guard count >= minCharacters else { return nil }
@@ -103,6 +103,19 @@ struct LanguageDetector {
         guard agreements >= stability, code != detected else { return nil }
         detected = code
         return code
+    }
+
+    /// Length in Latin-letter terms: a Han, kana or Hangul character carries
+    /// about a word, so 60 of them would be two sentences of waiting.
+    static func weight(of text: String) -> Int {
+        text.unicodeScalars.reduce(0) { total, scalar in
+            switch scalar.value {
+            case 0x3040...0x30FF, 0x3400...0x4DBF, 0x4E00...0x9FFF, 0xF900...0xFAFF, 0x20000...0x323AF:
+                return total + 3
+            default:
+                return total + 1
+            }
+        }
     }
 
     mutating func reset() {

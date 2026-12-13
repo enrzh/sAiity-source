@@ -267,10 +267,17 @@ struct CaptionASRPerformanceTests {
 
         func load(progress: @escaping @Sendable (String) -> Void) async throws {
             try await manager.loadModels(from: directory)
-            await manager.setLanguage(nil)
+            // SYLLIVRA_CAPTION_BENCHMARK_LANGUAGE pins the model's language
+            // prompt (e.g. ja-JP); unset is the app's auto.
+            let env = ProcessInfo.processInfo.environment
+            await manager.setLanguage(env["SYLLIVRA_CAPTION_BENCHMARK_LANGUAGE"])
+            if env["SYLLIVRA_CAPTION_BENCHMARK_FORCED_PREFIX"] == "1" { await manager.setForcedPrefix(true) }
         }
 
-        func reset() async { await manager.reset() }
+        func reset() async {
+            await manager.reset()
+            await manager.setLanguage(ProcessInfo.processInfo.environment["SYLLIVRA_CAPTION_BENCHMARK_LANGUAGE"])
+        }
 
         func setPartial(_ callback: @escaping @Sendable (String) -> Void) async {
             await manager.setPartialCallback(callback)
@@ -1293,6 +1300,7 @@ extension CaptionASRPerformanceTests {
                 "speakersNamed": Set(lines.compactMap(\.speaker?.number)).count,
                 "bubbleRowsWithLabel": rows.filter { $0.speaker != nil }.count,
                 "detail": detail,
+                "lineTexts": lines.prefix(40).map { "\($0.speaker.map { "S\($0.number)" } ?? "-") [\($0.loc)] \($0.text)" },
             ]
             let data = try JSONSerialization.data(withJSONObject: fields, options: [.sortedKeys])
             print("SYLLIVRA_SPEAKER_E2E " + String(decoding: data, as: UTF8.self))

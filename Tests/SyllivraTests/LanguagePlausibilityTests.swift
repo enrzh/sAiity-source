@@ -1,0 +1,71 @@
+import Foundation
+import Testing
+@testable import Syllivra
+
+@Suite("Language plausibility")
+struct LanguagePlausibilityTests {
+    private func japanese() -> LanguagePlausibility {
+        var guardrail = LanguagePlausibility()
+        guardrail.sessionLanguage = "ja"
+        return guardrail
+    }
+
+    @Test func dropsAShortRunInANewScript() {
+        let guardrail = japanese()
+        #expect(guardrail.screen("Мы начинаем встречу 実際に大学に進学しやすくなります", at: 10) == "実際に大学に進学しやすくなります")
+        #expect(guardrail.screen("Kai kaiken takia puijaa kos に入学することで", at: 10) == "に入学することで")
+    }
+
+    @Test func keepsNamesLoanwordsAndEnglish() {
+        let guardrail = japanese()
+        #expect(guardrail.screen("新しいiPhoneとZoomを使います", at: 1) == "新しいiPhoneとZoomを使います")
+        #expect(guardrail.screen("so we start the meeting now 会議を始めます", at: 1)
+            == "so we start the meeting now 会議を始めます")
+    }
+
+    @Test func aLongRunIsARealSwitch() {
+        let guardrail = japanese()
+        let russian = "Сегодня мы обсудим новый проект и сроки его запуска"
+        #expect(guardrail.screen(russian, at: 1) == russian)
+    }
+
+    @Test func aSecondRunSoonAfterConfirmsTheSwitch() {
+        var guardrail = japanese()
+        let first = "Мы начинаем встречу"
+        #expect(guardrail.screen(first, at: 5).isEmpty)
+        guardrail.record(first, at: 5)
+        #expect(guardrail.screen("Хорошо, давайте", at: 20) == "Хорошо, давайте")
+        guardrail.record("Хорошо, давайте", at: 20)
+        #expect(guardrail.screen("Да, конечно", at: 200) == "Да, конечно")
+    }
+
+    @Test func aLoneRunLongAgoDoesNotConfirm() {
+        var guardrail = japanese()
+        guardrail.record("Мы начинаем встречу", at: 5)
+        #expect(guardrail.screen("Хорошо, давайте", at: 100).isEmpty)
+    }
+
+    @Test func nothingIsJudgedBeforeTheSessionSettles() {
+        let guardrail = LanguagePlausibility()
+        #expect(guardrail.screen("Мы начинаем встречу 会議", at: 1) == "Мы начинаем встречу 会議")
+    }
+
+    @Test func sameScriptIsLeftToTheAudio() {
+        var guardrail = LanguagePlausibility()
+        guardrail.sessionLanguage = "de"
+        #expect(guardrail.screen("Hyvää huomenta kaikille, wir fangen an", at: 1) == "Hyvää huomenta kaikille, wir fangen an")
+    }
+
+    @Test func assemblerScreensDisplayAndClosedSentence() {
+        let prefs = Preferences(defaults: UserDefaults(suiteName: "LanguagePlausibilityTests.\(UUID())")!)
+        Preferences.$scoped.withValue(prefs) {
+            var sentence = SentenceAssembler()
+            sentence.plausibility.sessionLanguage = "ja"
+            sentence.appendFinal("Мы начинаем встречу", chunk: TranscriptChunk(text: "x", isFinal: true, start: 0, end: 2))
+            sentence.appendFinal("会議を始めます", chunk: TranscriptChunk(text: "x", isFinal: true, start: 2, end: 4))
+            #expect(sentence.displayText == "会議を始めます")
+            let closed = sentence.close()
+            #expect(closed?.text == "会議を始めます")
+        }
+    }
+}

@@ -45,7 +45,10 @@ final class Preferences: @unchecked Sendable {
         /// that name (and `speakerLabelsEnabled`) once, from the build that
         /// had no speaker labels.
         static let speakerSeparation = "speakerSeparation"
+        /// Read only to carry an explicit "off" over to `recognitionEngine`.
         static let useHexRecognition = "useHexRecognition"
+        static let recognitionEngine = "recognitionEngine"
+        static let spokenLanguage = "spokenLanguage"
         static let captionRemoveFillers = "captionRemoveFillers"
         static let captionCorrections = "captionCorrections"
         static let captionStyle = "captionStyle"
@@ -106,12 +109,27 @@ final class Preferences: @unchecked Sendable {
         set { write(\.speakerSeparation) { $0.set(newValue, forKey: Key.speakerSeparation) } }
     }
 
-    /// Recognise speech with the Hex app's loaded model when Hex is running
-    /// with a model that writes while you talk. Defaults ON; without Hex,
-    /// or with a model that only writes at pauses, the built-in model runs.
-    var useHexRecognition: Bool {
-        get { read(\.useHexRecognition) { $0.object(forKey: Key.useHexRecognition) as? Bool ?? true } }
-        set { write(\.useHexRecognition) { $0.set(newValue, forKey: Key.useHexRecognition) } }
+    /// Which recognizer captions use. Until chosen, an explicit "off" of the
+    /// earlier Hex switch reads as the built-in model, anything else as auto.
+    var recognitionEngine: RecognitionEngine {
+        get {
+            read(\.recognitionEngine) { defaults in
+                if let raw = defaults.string(forKey: Key.recognitionEngine),
+                   let engine = RecognitionEngine(rawValue: raw) { return engine }
+                return defaults.object(forKey: Key.useHexRecognition) as? Bool == false ? .builtIn : .auto
+            }
+        }
+        set { write(\.recognitionEngine) { $0.set(newValue.rawValue, forKey: Key.recognitionEngine) } }
+    }
+
+    /// Whether Hex may recognize: auto or Hex itself.
+    var useHexRecognition: Bool { recognitionEngine != .builtIn }
+
+    /// The language spoken in what the Mac plays, as a base code ("ja"); nil
+    /// means the built-in model works it out itself.
+    var spokenLanguage: String? {
+        get { read(\.spokenLanguage) { $0.string(forKey: Key.spokenLanguage) } }
+        set { write(\.spokenLanguage) { $0.set(newValue, forKey: Key.spokenLanguage) } }
     }
 
     /// Hesitations ("uh", "ähm", "嗯") are left out of captions.

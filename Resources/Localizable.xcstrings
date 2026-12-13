@@ -208,6 +208,171 @@
         "ja": { "stringUnit": { "state": "translated", "value": "今は Hex を使えません：%@ 字幕は下の内蔵モデルを使います。" } }
       }
     },
+    "Spoken language": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Gesprochene Sprache" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Langue parlée" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Idioma hablado" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "話されている言語" } }
+      }
+    },
+    "Detect automatically": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Automatisch erkennen" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Détecter automatiquement" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Detectar automáticamente" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "自動で判別" } }
+      }
+    },
+    "Only for talks in one language: then captions can't slip into another one": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Nur für Gespräche in einer Sprache: Dann rutschen die Untertitel nicht in eine andere" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Seulement pour une seule langue : les sous-titres ne glissent alors plus vers une autre" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Solo para conversaciones en un idioma: así los subtítulos no se pasan a otro" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "1 つの言語だけの会話向け。字幕がほかの言語にずれなくなります" } }
+      }
+    },
+
+    "The built-in model doesn't know %@. In Hex, choose %@ and set Speech recognition to Hex": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Das eingebaute Modell kennt %1$@ nicht. Wähle in Hex %2$@ und stelle die Spracherkennung auf Hex" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Le modèle intégré ne connaît pas %1$@. Dans Hex, choisissez %2$@ et réglez la reconnaissance vocale sur Hex" } },
+        "es": { "stringUnit": { "state": "translated", "value": "El modelo integrado no conoce %1$@. En Hex, elige %2$@ y pon el reconocimiento de voz en Hex" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "内蔵モデルは%1$@に対応していません。Hex で %2$@ を選び、音声認識を Hex にしてください" } }
+      }
+    },
+    "The built-in model writes only %@. Speech in other languages gets lost, so leave it on automatic for mixed conversations": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Das eingebaute Modell schreibt nur noch %@. Andere Sprachen gehen verloren, also bei gemischten Gesprächen auf automatisch lassen" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Le modèle intégré n’écrit plus que le %@. Les autres langues se perdent : laissez sur automatique pour les conversations mixtes" } },
+        "es": { "stringUnit": { "state": "translated", "value": "El modelo integrado solo escribe %@. Lo dicho en otros idiomas se pierde, así que déjalo en automático en conversaciones mixtas" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "内蔵モデルは%@だけを書き出します。ほかの言語は失われるため、複数の言語が混ざる会話では自動のままにしてください" } }
+      }
+    },
+
+    "The built-in model writes only %@; other languages get lost. Hex uses the language set in Hex; for %@ choose %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Das eingebaute Modell schreibt nur noch %1$@; andere Sprachen gehen verloren. Hex nutzt die in Hex eingestellte Sprache; für %2$@ wähle %3$@" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Le modèle intégré n’écrit plus que le %1$@ ; les autres langues se perdent. Hex utilise la langue réglée dans Hex ; pour le %2$@, choisissez %3$@" } },
+        "es": { "stringUnit": { "state": "translated", "value": "El modelo integrado solo escribe %1$@; otros idiomas se pierden. Hex usa el idioma configurado en Hex; para %2$@ elige %3$@" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "内蔵モデルは%1$@だけを書き出し、ほかの言語は失われます。Hex は Hex で設定した言語を使います。%2$@には %3$@ を選んでください" } }
+      }
+    },
+
+    "Automatic": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Automatisch" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Automatique" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Automático" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "自動" } }
+      }
+    },
+    "Built-in model": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Eingebautes Modell" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Modèle intégré" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Modelo integrado" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "内蔵モデル" } }
+      }
+    },
+    "Hex when it runs a model that writes while you talk, otherwise the built-in model": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Hex, wenn es ein Modell nutzt, das beim Sprechen schreibt, sonst das eingebaute Modell" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Hex quand il utilise un modèle qui écrit pendant que l’on parle, sinon le modèle intégré" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Hex cuando usa un modelo que escribe mientras se habla; si no, el modelo integrado" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "話しながら書き出すモデルを Hex が使っていれば Hex、そうでなければ内蔵モデル" } }
+      }
+    },
+    "NVIDIA Nemotron on this Mac, 27 languages, writes while you talk": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "NVIDIA Nemotron auf diesem Mac, 27 Sprachen, schreibt beim Sprechen" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "NVIDIA Nemotron sur ce Mac, 27 langues, écrit pendant que l’on parle" } },
+        "es": { "stringUnit": { "state": "translated", "value": "NVIDIA Nemotron en este Mac, 27 idiomas, escribe mientras se habla" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "この Mac 上の NVIDIA Nemotron。27 言語、話しながら書き出します" } }
+      }
+    },
+    "Whatever model Hex has loaded. Models that write after a pause show captions later, and speaker labels are less exact": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Das Modell, das Hex geladen hat. Modelle, die erst nach einer Pause schreiben, zeigen Untertitel später, und die Sprecherzuordnung ist ungenauer" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Le modèle chargé dans Hex. Ceux qui écrivent après une pause affichent les sous-titres plus tard, et l’attribution des voix est moins précise" } },
+        "es": { "stringUnit": { "state": "translated", "value": "El modelo que tenga cargado Hex. Los que escriben tras una pausa muestran los subtítulos más tarde y las etiquetas de hablante son menos exactas" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "Hex が読み込んでいるモデル。間が空いてから書き出すモデルでは字幕が遅れ、話者の判別も不正確になります" } }
+      }
+    },
+    "Captions use Hex with %@. It writes after each pause, so captions come later.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Die Untertitel nutzen Hex mit %@. Es schreibt nach jeder Pause, daher kommen die Untertitel später." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Les sous-titres utilisent Hex avec %@. Il écrit après chaque pause, les sous-titres arrivent donc plus tard." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Los subtítulos usan Hex con %@. Escribe tras cada pausa, así que los subtítulos llegan más tarde." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "字幕は Hex（%@）を使っています。間が空くごとに書き出すため、字幕は遅れて表示されます。" } }
+      }
+    },
+    "Hex is running, but %@ only writes after a pause, too late for live captions. Captions use the built-in model below. To use it anyway, set Speech recognition to Hex.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Hex läuft, aber %@ schreibt erst nach einer Pause, zu spät für Live-Untertitel. Die Untertitel nutzen das eingebaute Modell unten. Um es trotzdem zu nutzen, stelle die Spracherkennung auf Hex." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Hex est ouvert, mais %@ n’écrit qu’après une pause, trop tard pour des sous-titres en direct. Les sous-titres utilisent le modèle intégré ci-dessous. Pour l’utiliser quand même, réglez la reconnaissance vocale sur Hex." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Hex está abierto, pero %@ solo escribe tras una pausa, demasiado tarde para subtítulos en directo. Los subtítulos usan el modelo integrado de abajo. Para usarlo igualmente, pon el reconocimiento de voz en Hex." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "Hex は動いていますが、%@ は間が空いてから書き出すため、ライブ字幕には遅すぎます。字幕は下の内蔵モデルを使います。それでも使うには音声認識を Hex にしてください。" } }
+      }
+    },
+    "Hex is running, but %@ only writes after a pause, too late for live captions. Captions use the built-in model below. Choose %@ in Hex to use Hex instead.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Hex läuft, aber %1$@ schreibt erst nach einer Pause, zu spät für Live-Untertitel. Die Untertitel nutzen das eingebaute Modell unten. Wähle in Hex %2$@, damit Hex genutzt wird." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Hex est ouvert, mais %1$@ n’écrit qu’après une pause, trop tard pour des sous-titres en direct. Les sous-titres utilisent le modèle intégré ci-dessous. Choisissez %2$@ dans Hex pour utiliser Hex." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Hex está abierto, pero %1$@ solo escribe tras una pausa, demasiado tarde para subtítulos en directo. Los subtítulos usan el modelo integrado de abajo. Elige %2$@ en Hex para usar Hex." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "Hex は動いていますが、%1$@ は間が空いてから書き出すため、ライブ字幕には遅すぎます。字幕は下の内蔵モデルを使います。Hex を使うには Hex で %2$@ を選んでください。" } }
+      }
+    },
+    "Hex isn't running. Open Hex to see captions.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Hex läuft nicht. Öffne Hex, um Untertitel zu sehen." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Hex n’est pas ouvert. Ouvrez Hex pour voir les sous-titres." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Hex no está abierto. Abre Hex para ver los subtítulos." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "Hex が動いていません。字幕を表示するには Hex を開いてください。" } }
+      }
+    },
+    "Hex can't be used right now: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Hex ist gerade nicht nutzbar: %@" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Hex n’est pas utilisable pour l’instant : %@" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Ahora no se puede usar Hex: %@" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "今は Hex を使えません：%@" } }
+      }
+    },
+    "Captions wait for Hex.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Die Untertitel warten auf Hex." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Les sous-titres attendent Hex." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Los subtítulos esperan a Hex." } },
+        "ja": { "stringUnit": { "state": "translated", "value": "字幕は Hex を待っています。" } }
+      }
+    },
+    "Hex (local)": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Hex (lokal)" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Hex (local)" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Hex (local)" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "Hex（ローカル）" } }
+      }
+    },
     "Use Hex for speech recognition": {
       "extractionState": "manual",
       "localizations": {

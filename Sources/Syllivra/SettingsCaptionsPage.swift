@@ -49,12 +49,20 @@ struct CaptionsPane: View {
             ForEach(permissions.missingForCaptions()) { permission in
                 PermissionRow(permission: permission, status: permissions.status(permission))
             }
+            // Both are read when a session starts: a change applies to the next one.
             if HexLocalAPI.isAppInstalled() {
-                // Read when the recogniser loads: a change applies once the
-                // warm model is released (next session after a few minutes).
-                ToggleRow(symbol: "waveform", title: String(localized: "Use Hex for speech recognition"),
-                          description: String(localized: "When Hex is running with a model that writes while you talk, captions use it instead of the built-in model"),
-                          isOn: stored.useHexRecognition)
+                SettingRow(symbol: "waveform", title: String(localized: "Speech recognition"),
+                           description: Self.engineDescription(state.preferences.recognitionEngine)) {
+                    KitSelect(label: String(localized: "Speech recognition"), options: engineOptions,
+                              selection: stored.recognitionEngine)
+                }
+            }
+            SettingRow(symbol: "globe", title: String(localized: "Spoken language"),
+                       description: Self.languageDescription(state.preferences.spokenLanguage,
+                                                             engine: state.preferences.recognitionEngine),
+                       descriptionTone: Self.languageWarns(state.preferences.spokenLanguage) ? .warning : .neutral) {
+                KitSelect(label: String(localized: "Spoken language"), options: languageOptions,
+                          selection: spokenLanguage)
             }
             RequiredModelRow(state: state, asset: SpeechModel.asset())
             ToggleRow(symbol: "text.badge.minus", title: String(localized: "Leave out filler words"),
@@ -72,6 +80,60 @@ struct CaptionsPane: View {
                 RequiredModelRow(state: state, asset: CaptionSpeakerTracker.asset)
             }
         }
+    }
+
+    private var engineOptions: [KitOption<RecognitionEngine>] {
+        [KitOption(.auto, String(localized: "Automatic")),
+         KitOption(.builtIn, String(localized: "Built-in model")),
+         KitOption(.hex, String(localized: "Hex"))]
+    }
+
+    static func engineDescription(_ engine: RecognitionEngine) -> String {
+        switch engine {
+        case .auto:
+            String(localized: "Hex when it runs a model that writes while you talk, otherwise the built-in model")
+        case .builtIn:
+            String(localized: "NVIDIA Nemotron on this Mac, 27 languages, writes while you talk")
+        case .hex:
+            String(localized: "Whatever model Hex has loaded. Models that write after a pause show captions later, and speaker labels are less exact")
+        }
+    }
+
+    /// Languages offered: the built-in model's, plus those only Hex models cover.
+    static let spokenLanguages: [String] = Array(Set(BuiltInLanguages.codes
+        + ["el", "he", "th", "id", "ms", "fa", "fil", "yue", "lv", "lt", "sl", "mt", "mk", "no"]))
+
+    private var languageOptions: [KitOption<String>] {
+        [KitOption("", String(localized: "Detect automatically"))]
+            + Self.spokenLanguages
+                .map { (code: $0, name: AppLanguage(code: $0).displayName) }
+                .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+                .map { KitOption($0.code, $0.name) }
+    }
+
+    private var spokenLanguage: Binding<String> {
+        Binding(get: { state.preferences.spokenLanguage ?? "" },
+                set: { state.preferences.spokenLanguage = $0.isEmpty ? nil : $0 })
+    }
+
+    static func languageWarns(_ language: String?) -> Bool {
+        language.map { !BuiltInLanguages.covers($0) } ?? false
+    }
+
+    static func languageDescription(_ language: String?, engine: RecognitionEngine) -> String {
+        guard let language else {
+            return String(localized: "Only for talks in one language: then captions can't slip into another one")
+        }
+        let name = AppLanguage(code: language).displayName
+        let suggested = HexModel.suggestions(for: language).map(\.name)
+        if !BuiltInLanguages.covers(language) {
+            let model = suggested.first ?? "Whisper large-v3-turbo"
+            return String(localized: "The built-in model doesn't know \(name). In Hex, choose \(model) and set Speech recognition to Hex")
+        }
+        if engine == .builtIn {
+            return String(localized: "The built-in model writes only \(name). Speech in other languages gets lost, so leave it on automatic for mixed conversations")
+        }
+        return String(localized: "The built-in model writes only \(name); other languages get lost. Hex uses the language set in Hex; for \(name) choose \(suggested.joined(separator: " or "))")
     }
 
     private var correctionsSummary: String {

@@ -63,35 +63,54 @@ struct ModelsPane: View {
                 }
             } else if let hex {
                 SettingRow(symbol: Self.hexSymbol(hex), title: String(localized: "Hex"),
-                           description: Self.hexDescription(hex),
-                           descriptionTone: Self.hexUsed(hex) ? .neutral : .warning) {
-                    StatusDot(color: Self.hexUsed(hex) ? theme.success.fg : theme.iconFaint, pulsing: false)
+                           description: Self.hexDescription(hex, engine: state.preferences.recognitionEngine,
+                                                            language: state.preferences.spokenLanguage),
+                           descriptionTone: Self.hexUsed(hex, engine: state.preferences.recognitionEngine) ? .neutral : .warning) {
+                    StatusDot(color: Self.hexUsed(hex, engine: state.preferences.recognitionEngine) ? theme.success.fg : theme.iconFaint, pulsing: false)
                 }
             }
         }
     }
 
-    static func hexUsed(_ hex: HexAvailability) -> Bool {
-        if case .ready = hex { return true }
-        return false
+    static func hexUsed(_ hex: HexAvailability, engine: RecognitionEngine = .auto) -> Bool {
+        switch hex {
+        case .ready: return true
+        case .noLiveText: return engine == .hex
+        default: return false
+        }
     }
 
     static func hexSymbol(_ hex: HexAvailability) -> String {
         hexUsed(hex) ? "waveform.badge.checkmark" : "waveform.badge.exclamationmark"
     }
 
-    static func hexDescription(_ hex: HexAvailability) -> String {
+    static func hexDescription(_ hex: HexAvailability, engine: RecognitionEngine = .auto,
+                               language: String? = nil) -> String {
+        let live = HexModel.suggestions(for: language).first(where: \.live)?.name
+        let fallback = engine == .hex
+            ? String(localized: "Captions wait for Hex.")
+            : String(localized: "Captions use the built-in model below.")
         switch hex {
-        case .ready(let model):
-            String(localized: "Captions use Hex with \(model). The built-in model below is only needed when Hex isn't running.")
-        case .noLiveText(let model):
-            String(localized: "Hex is running, but \(model) only writes after a pause, too late for live captions. Captions use the built-in model below. Choose a streaming model in Hex to use Hex instead.")
+        case .ready(let id):
+            let model = HexModel.displayName(for: id)
+            return String(localized: "Captions use Hex with \(model). The built-in model below is only needed when Hex isn't running.")
+        case .noLiveText(let id):
+            let model = HexModel.displayName(for: id)
+            if engine == .hex {
+                return String(localized: "Captions use Hex with \(model). It writes after each pause, so captions come later.")
+            }
+            guard let live else {
+                return String(localized: "Hex is running, but \(model) only writes after a pause, too late for live captions. Captions use the built-in model below. To use it anyway, set Speech recognition to Hex.")
+            }
+            return String(localized: "Hex is running, but \(model) only writes after a pause, too late for live captions. Captions use the built-in model below. Choose \(live) in Hex to use Hex instead.")
         case .notRunning:
-            String(localized: "Hex isn't running. Captions use the built-in model below until you open Hex.")
+            return engine == .hex
+                ? String(localized: "Hex isn't running. Open Hex to see captions.")
+                : String(localized: "Hex isn't running. Captions use the built-in model below until you open Hex.")
         case .notInstalled:
-            String(localized: "Captions use the built-in model below.")
+            return String(localized: "Captions use the built-in model below.")
         case .unavailable(let reason):
-            String(localized: "Hex can't be used right now: \(reason) Captions use the built-in model below.")
+            return String(localized: "Hex can't be used right now: \(reason)") + " " + fallback
         }
     }
 

@@ -190,6 +190,7 @@ extension CaptionPipeline {
         // one-word lines are noise ("Ja." reads as Finnish, "Okay." as English).
         if let changed = detector.add(text) {
             detectedLanguage = changed
+            sentence.plausibility.sessionLanguage = changed
             setListeningStatus()
         } else if detectedLanguage == nil {
             // The text detector needs 60 characters and two agreeing readings.
