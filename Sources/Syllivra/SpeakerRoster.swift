@@ -62,6 +62,30 @@ struct SpeakerRoster: Equatable, Sendable {
     /// The language of the person on diarizer `slot`.
     func language(forSlot slot: Int) -> String? { slotLanguages[slot] }
 
+    /// True once two people are known to speak different languages: a turn
+    /// between them may change the language.
+    var isMultilingual: Bool { Set(languages.values).count >= 2 }
+
+    /// True once at least two people were heard and each is known to speak
+    /// the same one language.
+    var sharesOneLanguage: Bool {
+        guard heard.count >= 2 else { return false }
+        let known = heard.map { languages[$0.number] }
+        return known.allSatisfy { $0 != nil && $0 == known[0] }
+    }
+
+    /// How long a conversation may still turn out to be multilingual.
+    static let undecidedSeconds = 90.0
+
+    /// Whether a turn at `seconds` of the session may change the language:
+    /// always between people known to speak different ones, never between
+    /// people known to share one, and otherwise only early on. Someone whose
+    /// language is never learned (short lines, or a voice the diarizer
+    /// imagined) must not keep the question open for the whole session.
+    func turnMayChangeLanguage(at seconds: Double) -> Bool {
+        isMultilingual || (!sharesOneLanguage && seconds < Self.undecidedSeconds)
+    }
+
     // MARK: Names
 
     /// Name `speaker`; nil or blank goes back to "Speaker N". Returns the

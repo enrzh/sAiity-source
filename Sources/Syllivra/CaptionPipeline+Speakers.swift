@@ -135,7 +135,17 @@ extension CaptionPipeline {
         if let pause = resources.lastSpeechGapEnd, pause >= turn.previousVoiceEnd - 0.1 { return }
         let seconds = turn.at
         let rate = await backend.inputFormat?.sampleRate ?? 16_000
-        await backend.startNewUtterance(atAudioSample: Int(seconds * rate))
+        // A fresh recognizer is for a turn that changes the language. In one
+        // language it costs words (a German call lost 13 % of its text to
+        // turns the diarizer imagined), so it is kept to turns that may, and
+        // never overrides a language the user fixed.
+        if !speakerRoster.turnMayChangeLanguage(at: seconds) || SpeechModel.pinnedLanguage != nil {
+            await backend.drain(toAudioSample: Int(seconds * rate))
+            guard !Task.isCancelled, state == .running, generation == sessionGeneration else { return }
+            await backend.flushPending()
+        } else {
+            await backend.startNewUtterance(atAudioSample: Int(seconds * rate))
+        }
         guard !Task.isCancelled, state == .running, generation == sessionGeneration else { return }
         closeSentence()
     }

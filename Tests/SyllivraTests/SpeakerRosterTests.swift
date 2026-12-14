@@ -9,6 +9,34 @@ struct SpeakerRosterTests {
     static let one = SpeakerID(number: 1)!
     static let two = SpeakerID(number: 2)!
 
+    @Test("a conversation is multilingual once two people are known to speak different languages")
+    func multilingual() {
+        var roster = SpeakerRoster()
+        roster.hear(Self.one); roster.hear(Self.two)
+        roster.learnLanguage("en", text: Self.english, speaker: Self.one, slot: 0)
+        #expect(!roster.isMultilingual, "the second is unknown")
+        roster.learnLanguage("en", text: Self.english, speaker: Self.two, slot: 1)
+        #expect(!roster.isMultilingual)
+        var mixed = roster
+        mixed.learnLanguage("ja", text: Self.japanese, speaker: Self.two, slot: 1)
+        #expect(!mixed.isMultilingual, "one line does not change a known language")
+        mixed.learnLanguage("ja", text: Self.japanese, speaker: Self.two, slot: 1)
+        #expect(mixed.isMultilingual)
+        #expect(mixed.turnMayChangeLanguage(at: 3_600))
+    }
+
+    @Test("an undecided conversation may change language only early on; a shared language never")
+    func undecidedTurns() {
+        var roster = SpeakerRoster()
+        roster.hear(Self.one); roster.hear(Self.two)
+        roster.learnLanguage("en", text: Self.english, speaker: Self.one, slot: 0)
+        #expect(roster.turnMayChangeLanguage(at: 10))
+        #expect(!roster.turnMayChangeLanguage(at: SpeakerRoster.undecidedSeconds))
+        roster.learnLanguage("en", text: Self.english, speaker: Self.two, slot: 1)
+        #expect(roster.sharesOneLanguage)
+        #expect(!roster.turnMayChangeLanguage(at: 10))
+    }
+
     // MARK: Languages
 
     @Test("a long line sets the language; a short one, auto and und do not")
