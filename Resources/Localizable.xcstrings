@@ -1,6 +1,33 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Languages": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Sprachen" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Langues" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Idiomas" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "言語" } }
+      }
+    },
+    "Add language": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "Sprache hinzufügen" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Ajouter une langue" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Añadir idioma" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "言語を追加" } }
+      }
+    },
+    "Remove %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": { "stringUnit": { "state": "translated", "value": "%@ entfernen" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Retirer %@" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Quitar %@" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "%@を削除" } }
+      }
+    },
     "Languages you understand": {
       "extractionState": "manual",
       "localizations": {

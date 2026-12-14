@@ -49,20 +49,13 @@ struct CaptionsPane: View {
             ForEach(permissions.missingForCaptions()) { permission in
                 PermissionRow(permission: permission, status: permissions.status(permission))
             }
-            // Both are read when a session starts: a change applies to the next one.
+            // Read when a session starts: a change applies to the next one.
             if HexLocalAPI.isAppInstalled() {
                 SettingRow(symbol: "waveform", title: String(localized: "Speech recognition"),
                            description: Self.engineDescription(state.preferences.recognitionEngine)) {
                     KitSelect(label: String(localized: "Speech recognition"), options: engineOptions,
                               selection: stored.recognitionEngine)
                 }
-            }
-            SettingRow(symbol: "globe", title: String(localized: "Spoken language"),
-                       description: Self.languageDescription(state.preferences.spokenLanguage,
-                                                             engine: state.preferences.recognitionEngine),
-                       descriptionTone: Self.languageWarns(state.preferences.spokenLanguage) ? .warning : .neutral) {
-                KitSelect(label: String(localized: "Spoken language"), options: languageOptions,
-                          selection: spokenLanguage)
             }
             RequiredModelRow(state: state, asset: SpeechModel.asset())
             ToggleRow(symbol: "text.badge.minus", title: String(localized: "Leave out filler words"),
@@ -102,19 +95,6 @@ struct CaptionsPane: View {
     /// Languages offered: the built-in model's, plus those only Hex models cover.
     static let spokenLanguages: [String] = Array(Set(BuiltInLanguages.codes
         + ["el", "he", "th", "id", "ms", "fa", "fil", "yue", "lv", "lt", "sl", "mt", "mk", "no"]))
-
-    private var languageOptions: [KitOption<String>] {
-        [KitOption("", String(localized: "Detect automatically"))]
-            + Self.spokenLanguages
-                .map { (code: $0, name: AppLanguage(code: $0).displayName) }
-                .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
-                .map { KitOption($0.code, $0.name) }
-    }
-
-    private var spokenLanguage: Binding<String> {
-        Binding(get: { state.preferences.spokenLanguage ?? "" },
-                set: { state.preferences.spokenLanguage = $0.isEmpty ? nil : $0 })
-    }
 
     static func languageWarns(_ language: String?) -> Bool {
         language.map { !BuiltInLanguages.covers($0) } ?? false

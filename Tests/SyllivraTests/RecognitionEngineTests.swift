@@ -73,4 +73,14 @@ struct RecognitionEngineTests {
         #expect(!CaptionsPane.languageWarns("ja"))
         #expect(!CaptionsPane.languageWarns(nil))
     }
+
+    @Test func understoodLanguagesToggleAndOfferOnlyWhatIsLeft() {
+        #expect(TranslationPane.toggled([], "en") == ["en"])
+        #expect(TranslationPane.toggled(["en"], "de") == ["en", "de"])
+        #expect(TranslationPane.toggled(["en", "de"], "en") == ["de"])
+        let offered = TranslationPane.understoodCandidates(target: "de-DE", understood: ["en"])
+        #expect(!offered.contains("en") && !offered.contains("de"))
+        #expect(offered.contains("fr"))
+        #expect(TranslationPane.understoodCandidates(target: nil, understood: []).contains("de"))
+    }
 }
