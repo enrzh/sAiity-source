@@ -105,6 +105,9 @@ protocol TranscriptionBackend: AnyObject, Sendable {
     /// clock watermark. Capture may detect a pause before the recogniser's
     /// bounded queue has reached that same point.
     func drain(toAudioSample sample: Int) async
+    /// A different voice took over at `sample`: commit what came before and
+    /// recognize what follows afresh. See `StreamingASRBackend`.
+    func startNewUtterance(atAudioSample sample: Int) async
 
     /// The language identified from the AUDIO, where the engine can do that.
     /// Better than inferring it from the transcript's spelling for the case that
@@ -117,6 +120,10 @@ extension TranscriptionBackend {
     func setFailureHandler(_ handler: (@Sendable (String) -> Void)?) {}
     func flushPending() async {}
     func drain(toAudioSample sample: Int) async {}
+    func startNewUtterance(atAudioSample sample: Int) async {
+        await drain(toAudioSample: sample)
+        await flushPending()
+    }
     func detectedLanguage() async -> String? { nil }
     func release() async { await stop() }
 }

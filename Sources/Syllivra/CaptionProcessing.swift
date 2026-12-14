@@ -575,6 +575,20 @@ struct CaptionTranscriptReconciler {
                       volatileText: tail.isEmpty ? nil : tail)
     }
 
+    /// The utterance ends with `text` as its whole transcript (nil: with
+    /// nothing beyond what is committed), and the next one starts from
+    /// empty. What `text` adds to the committed prefix is the final; a
+    /// `text` that no longer starts with it adds nothing, since committed
+    /// text is never taken back.
+    mutating func endUtterance(keeping text: String?, now: Date = Date()) -> Output {
+        let committed = committedText
+        defer { reset(now: now) }
+        guard let kept = text?.trimmingCharacters(in: .whitespacesAndNewlines),
+              kept.count > committed.count, kept.hasPrefix(committed) else { return .none }
+        let rest = String(kept.dropFirst(committed.count)).trimmingCharacters(in: .whitespacesAndNewlines)
+        return rest.isEmpty ? .none : Output(finalText: rest, volatileText: nil)
+    }
+
     mutating func flush(cumulativeText: String? = nil) -> Output {
         if let cumulativeText {
             var text = cumulativeText

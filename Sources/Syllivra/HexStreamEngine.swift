@@ -486,6 +486,7 @@ final class PreferredEngine: FluidStreamingEngine, ReloadableEngine, @unchecked 
 
     var sampleRate: Double { primary.sampleRate }
     var isUsingFallback: Bool { lock.withLock { usesFallback } }
+    var restartsMidSession: Bool { active.restartsMidSession }
     private var active: any FluidStreamingEngine { lock.withLock { usesFallback ? fallback : primary } }
 
     func load(progress: @escaping @Sendable (String) -> Void) async throws {

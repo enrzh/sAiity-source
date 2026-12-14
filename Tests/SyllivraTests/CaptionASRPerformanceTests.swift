@@ -260,6 +260,7 @@ struct CaptionASRPerformanceTests {
     /// fixture harness has verified that the requested model is already local.
     private final class InstalledNemotron: FluidStreamingEngine, @unchecked Sendable {
         let sampleRate = 16_000.0
+        let restartsMidSession = true
         let directory: URL
         let manager = StreamingNemotronMultilingualAsrManager()
 
@@ -277,17 +278,49 @@ struct CaptionASRPerformanceTests {
         func reset() async {
             await manager.reset()
             await manager.setLanguage(ProcessInfo.processInfo.environment["SYLLIVRA_CAPTION_BENCHMARK_LANGUAGE"])
+            fed = 0
+            heard = []
+            oracle = Self.oracleSwitches()
+            said.clear()
+        }
+
+        /// Text of the utterances before the last `restart`, so the session's
+        /// cumulative text keeps growing across recognizer resets.
+        private let said = LockedText()
+        final class LockedText: @unchecked Sendable {
+            private let lock = NSLock()
+            private var prefix = "", last = ""
+            private var snapshots: [(fed: Int, text: String)] = []
+            var fed = 0
+            func partial(_ text: String) -> String {
+                lock.withLock { last = text; snapshots.append((fed, text)); return Self.join(prefix, text) }
+            }
+            /// Ends the utterance with what it had written by `sample`.
+            func commit(asOf sample: Int) {
+                lock.withLock {
+                    prefix = Self.join(prefix, snapshots.last { $0.fed <= sample }?.text ?? "")
+                    last = ""; snapshots.removeAll()
+                }
+            }
+            func commit(_ final: String?) { lock.withLock { prefix = Self.join(prefix, final ?? last); last = ""; snapshots.removeAll() } }
+            func clear() { lock.withLock { prefix = ""; last = ""; snapshots.removeAll(); fed = 0 } }
+            func whole(_ final: String?) -> String { lock.withLock { Self.join(prefix, final ?? last) } }
+            static func join(_ a: String, _ b: String) -> String { a.isEmpty ? b : (b.isEmpty ? a : a + " " + b) }
         }
 
         func setPartial(_ callback: @escaping @Sendable (String) -> Void) async {
-            await manager.setPartialCallback(callback)
+            let said = said
+            await manager.setPartialCallback { callback(said.partial($0)) }
         }
 
         /// SYLLIVRA_ORACLE_SWITCHES="0.30:en,3.49:ja": set the language
         /// prompt at those seconds of audio (plus SYLLIVRA_ORACLE_DELAY), to
         /// measure what a per-speaker language could give at best.
         private var fed = 0
-        private var oracle: [(at: Double, language: String)] = {
+        private var heard: [Float] = []
+        private let oracleDelay = ProcessInfo.processInfo.environment["SYLLIVRA_ORACLE_DELAY"].flatMap(Double.init) ?? 0
+        private var oracle = InstalledNemotron.oracleSwitches()
+        private static func oracleSwitches() -> [(at: Double, language: String)] {
             let env = ProcessInfo.processInfo.environment
             let delay = env["SYLLIVRA_ORACLE_DELAY"].flatMap(Double.init) ?? 0
             return (env["SYLLIVRA_ORACLE_SWITCHES"] ?? "").split(separator: ",").compactMap { item in
@@ -295,18 +328,38 @@ struct CaptionASRPerformanceTests {
                 guard f.count == 2, let at = Double(f[0]) else { return nil }
                 return (at + delay, String(f[1]))
             }
-        }()
+        }
 
         func process(_ samples: [Float]) async throws {
             while let next = oracle.first, next.at <= Double(fed) / 16_000 {
                 oracle.removeFirst()
+                if next.language == "reset" || next.language == "refeed" {
+                    // A fresh recognizer state for the next turn. "refeed"
+                    // hears the audio since the true boundary again, as the
+                    // app would after noticing the turn late.
+                    if next.language == "refeed", let keep = ProcessInfo.processInfo.environment["SYLLIVRA_ORACLE_KEEP"].flatMap(Double.init) {
+                        // Keep only what the old state had written `keep`
+                        // seconds past the boundary; the rest is heard again.
+                        said.commit(asOf: Int((next.at - oracleDelay + keep) * 16_000))
+                    } else {
+                        said.commit(try? await manager.finish())
+                    }
+                    await manager.reset()
+                    if next.language == "refeed" {
+                        let from = min(heard.count, max(0, Int((next.at - oracleDelay) * 16_000)))
+                        if from < heard.count { _ = try await manager.process(samples: Array(heard[from...])) }
+                    }
+                    continue
+                }
                 await manager.setLanguage(next.language == "auto" ? nil : BuiltInLanguages.prompt(for: next.language))
             }
             fed += samples.count
+            said.fed = fed
+            heard += samples
             _ = try await manager.process(samples: samples)
         }
 
-        func finishSession() async -> String? { try? await manager.finish() }
+        func finishSession() async -> String? { said.whole(try? await manager.finish()) }
         func teardown() async { await manager.cleanup() }
         func detectedLanguage() async -> String? { await manager.detectedLanguage() }
     }
@@ -1178,6 +1231,7 @@ extension CaptionASRPerformanceTests {
         let window = env["SYLLIVRA_SPEAKER_E2E_SECONDS"].flatMap(Double.init) ?? 300
         if let share = env["SYLLIVRA_SPEAKER_E2E_DOMINANT"].flatMap(Double.init) { CaptionSpeakerTimeline.dominantShare = share }
         if let share = env["SYLLIVRA_SPEAKER_E2E_OVERLAP"].flatMap(Double.init) { CaptionSpeakerTimeline.overlapShare = share }
+        StreamingASRBackend.restartsAtTurns = env["SYLLIVRA_SPEAKER_E2E_RESTART"] != "0"
         let names = try FileManager.default.contentsOfDirectory(atPath: root.path)
             .filter { $0.hasSuffix(".wav") }.map { String($0.dropLast(4)) }.sorted()
             .filter { env["SYLLIVRA_SPEAKER_E2E_ONLY"] == nil || $0.hasPrefix(env["SYLLIVRA_SPEAKER_E2E_ONLY"]!) }
@@ -1321,6 +1375,7 @@ extension CaptionASRPerformanceTests {
                 "speakersNamed": Set(lines.compactMap(\.speaker?.number)).count,
                 "bubbleRowsWithLabel": rows.filter { $0.speaker != nil }.count,
                 "detail": detail,
+                "text": lines.map(\.text).joined(separator: " "),
                 "lineTexts": lines.prefix(40).map { "\($0.speaker.map { "S\($0.number)" } ?? "-") [\($0.loc)] \($0.text)" },
             ]
             let data = try JSONSerialization.data(withJSONObject: fields, options: [.sortedKeys])

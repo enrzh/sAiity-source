@@ -135,9 +135,7 @@ extension CaptionPipeline {
         if let pause = resources.lastSpeechGapEnd, pause >= turn.previousVoiceEnd - 0.1 { return }
         let seconds = turn.at
         let rate = await backend.inputFormat?.sampleRate ?? 16_000
-        await backend.drain(toAudioSample: Int(seconds * rate))
-        guard !Task.isCancelled, state == .running, generation == sessionGeneration else { return }
-        await backend.flushPending()
+        await backend.startNewUtterance(atAudioSample: Int(seconds * rate))
         guard !Task.isCancelled, state == .running, generation == sessionGeneration else { return }
         closeSentence()
     }

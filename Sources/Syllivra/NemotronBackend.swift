@@ -26,6 +26,7 @@ final class NemotronEngine: FluidStreamingEngine, @unchecked Sendable {
     private let manager = StreamingNemotronMultilingualAsrManager()
 
     let sampleRate: Double = 16_000
+    let restartsMidSession = true
     /// The language prompt (`BuiltInLanguages.prompt`); nil lets the model
     /// identify the language itself.
     let language: String?

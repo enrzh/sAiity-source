@@ -19,10 +19,14 @@ protocol FluidStreamingEngine: AnyObject, Sendable {
     func teardown() async
     /// Language identified from audio, when the engine can do that at all.
     func detectedLanguage() async -> String?
+    /// True when `reset()` mid-session gives a clean state that then hears
+    /// audio fed again: see `StreamingASRBackend.startNewUtterance`.
+    var restartsMidSession: Bool { get }
 }
 
 extension FluidStreamingEngine {
     func detectedLanguage() async -> String? { nil }
+    var restartsMidSession: Bool { false }
 }
 
 struct StreamingASRMetrics: Sendable {
@@ -104,6 +108,79 @@ final class StreamingASRBackend: TranscriptionBackend, @unchecked Sendable {
 
     private let commitLock = NSLock()
     private var reconciler = CaptionTranscriptReconciler()
+
+    // MARK: New utterance at a speaker turn
+    //
+    // The recognizer carries its state across everything it hears. When the
+    // next person speaks another language, that state writes the start of
+    // their turn in the old language or not at all. Measured on a synthetic
+    // English/Japanese dialogue of two fixed voices (14 turns, 57 s): one
+    // continuous stream CER 0.238, with two Japanese turns missing entirely;
+    // each turn recognized on its own 0.008. Setting the language prompt at
+    // the boundaries instead made it worse (0.342), even at the exact sample.
+    //
+    // So a turn starts a new utterance: the recognizer is reset and hears the
+    // audio since the boundary again. The turn is noticed late (the diarizer
+    // needs 0.6 s of the new voice), so the old state has already written
+    // into the new turn; only what it had written `utteranceKeepSeconds`
+    // past the boundary is kept, which is about its lag behind the audio.
+    // Measured with the boundary noticed 1.5 s late: reset alone 0.141,
+    // reset + hearing again 0.331 (doubled words), with the keep rule 0.082;
+    // resetting at the exact boundary 0.071.
+
+    /// The recognizer's text lags the audio by about this much, so what it
+    /// had written this long after a boundary is what was said before it.
+    static let utteranceKeepSeconds = 1.0
+    /// Processed audio kept for hearing again, and text snapshots with it.
+    static let recentSeconds = 8.0
+    private var recentAudio: [Float] = []
+    /// Cumulative text of the current utterance by processed sample count.
+    private var textSnapshots: [(sample: Int, text: String)] = []
+    private var restartRequests: [(sample: Int, done: CheckedContinuation<Void, Never>)] = []
+    /// Off only for measurement.
+    nonisolated(unsafe) static var restartsAtTurns = true
+    /// The end of the last utterance's text. The recognizer's lag is not a
+    /// constant, so that text can reach a few words past the boundary, and
+    /// the new utterance hears those words again.
+    private var spill = ""
+
+    /// `text` without a leading repeat of the end of `tail`, compared by
+    /// letters and digits alone: the second hearing punctuates and
+    /// capitalizes its own way. The repeat is the longest end of `tail`,
+    /// from a word start, that `text` begins with; a `text` that is so far
+    /// nothing but the start of one is held back.
+    static func withoutSpill(_ text: String, spill tail: String) -> String {
+        func plain(_ c: Character) -> Bool { c.isLetter || c.isNumber }
+        func spaceless(_ c: Character) -> Bool { c.unicodeScalars.contains { $0.value >= 0x2E80 } }
+        let old = Array(tail.suffix(60))
+        guard old.contains(where: plain) else { return text }
+        let new = Array(text)
+        for start in old.indices {
+            // From a word start; scripts without spaces start anywhere.
+            guard plain(old[start]), start == 0 || !plain(old[start - 1]) || spaceless(old[start]) else { continue }
+            let wanted = old[start...].filter(plain).map { $0.lowercased() }
+            guard wanted.count >= 2 else { break }
+            var matched = 0, cut = 0, index = 0, differs = false
+            while index < new.count, matched < wanted.count {
+                let character = new[index]
+                index += 1
+                guard plain(character) else { continue }
+                if character.lowercased() != wanted[matched] { differs = true; break }
+                matched += 1
+                cut = index
+            }
+            if differs { continue }
+            if matched < wanted.count {
+                // Everything so far is the repeat: wait for more.
+                if index == new.count { return "" }
+                continue
+            }
+            // Mid-word ("Sure" before "Surely") is not a repeat.
+            if cut < new.count, plain(new[cut]), !spaceless(new[cut]) { continue }
+            return String(String(new[cut...]).drop { !plain($0) })
+        }
+        return text
+    }
 
     /// Where to break an unpunctuated run, or nil to keep waiting.
     ///
@@ -241,6 +318,16 @@ final class StreamingASRBackend: TranscriptionBackend, @unchecked Sendable {
             p?.cancel()
             await p?.value
         }
+        releaseRestartWaiters()
+    }
+
+    /// A stopped or failed pump will never serve these.
+    private func releaseRestartWaiters() {
+        let waiting = pendingLock.withLock { () -> [(sample: Int, done: CheckedContinuation<Void, Never>)] in
+            defer { restartRequests.removeAll() }
+            return restartRequests
+        }
+        for request in waiting { request.done.resume() }
     }
 
     private func stopPumpAndClearPending() async {
@@ -297,6 +384,7 @@ final class StreamingASRBackend: TranscriptionBackend, @unchecked Sendable {
     }
 
     private func processingDidFail(_ error: Error) {
+        defer { releaseRestartWaiters() }
         let (handler, waiters) = pendingLock.withLock {
             processingErrorCount += 1
             processingFailed = true
@@ -342,6 +430,8 @@ final class StreamingASRBackend: TranscriptionBackend, @unchecked Sendable {
         commitLock.withLock {
             emit = onChunk
             reconciler.reset(now: Date())
+            textSnapshots.removeAll()
+            spill = ""
         }
         // Same lock as the read-modify-write in `stampedFinal`: a callback from
         // a previous session can still be in flight when a new one starts.
@@ -353,6 +443,7 @@ final class StreamingASRBackend: TranscriptionBackend, @unchecked Sendable {
             pending.removeAll(keepingCapacity: true)
             processing.removeAll(keepingCapacity: true)
             processedAudioSamples = 0
+            recentAudio.removeAll(keepingCapacity: true)
             processingWallSeconds = 0
             processedBatchCount = 0
             peakPendingSamples = 0
@@ -371,7 +462,16 @@ final class StreamingASRBackend: TranscriptionBackend, @unchecked Sendable {
 
         await engine.setPartial { [weak self] text in
             guard let self else { return }
+            let clock = self.pendingLock.withLock { self.audioClockEndSamples }
             let (finalChunk, volatileText) = self.commitLock.withLock { () -> (TranscriptChunk?, String?) in
+                let text = Self.withoutSpill(text, spill: self.spill)
+                self.textSnapshots.append((clock, text))
+                // Only the last few seconds can matter at a turn; without
+                // this one long monologue keeps every revision of itself.
+                let oldest = clock - Int(Self.recentSeconds * self.engine.sampleRate)
+                if self.textSnapshots.count > 64, let first = self.textSnapshots.firstIndex(where: { $0.sample >= oldest }), first > 0 {
+                    self.textSnapshots.removeFirst(first)
+                }
                 let output = self.reconciler.update(cumulativeText: text)
                 return (output.finalText.map(self.stampedFinal), output.volatileText)
             }
@@ -395,6 +495,7 @@ final class StreamingASRBackend: TranscriptionBackend, @unchecked Sendable {
                 for await _ in wakeStream {
                     guard let self else { return }
                     while !Task.isCancelled {
+                        if await self.performRestartIfRequested() == false { return }
                         let (hasBatch, closed) = self.pendingLock.withLock { () -> (Bool, Bool) in
                             // Empty and closed in one step: a feed landing between
                             // two checks would be cleared by stop() unprocessed.
@@ -428,6 +529,11 @@ final class StreamingASRBackend: TranscriptionBackend, @unchecked Sendable {
                             self.processedAudioSamples += batchSamples
                             self.processingWallSeconds += wallSeconds
                             self.processedBatchCount += 1
+                            self.recentAudio.append(contentsOf: self.processing)
+                            let keep = Int(Self.recentSeconds * self.engine.sampleRate)
+                            if self.recentAudio.count > keep * 2 {
+                                self.recentAudio.removeFirst(self.recentAudio.count - keep)
+                            }
                             self.processing.removeAll(keepingCapacity: true)
                         }
                         // A drain waiter is woken by the pump's own progress, not
@@ -541,6 +647,71 @@ final class StreamingASRBackend: TranscriptionBackend, @unchecked Sendable {
         NSLog("Syllivra caption timing: backend=%@ audio=%.3fs compute=%.3fs rtf=%.3f batches=%d peak-backlog=%.3fs dropped=%.3fs errors=%d",
               name, audioSeconds, metrics.1, realTimeFactor, metrics.2,
               peakBacklogSeconds, droppedAudioSeconds, metrics.6)
+    }
+
+    /// A different voice took over at `sample` of the session's audio: end
+    /// the utterance there and recognize what follows from a clean state.
+    /// Engines that cannot restart commit what is pending, as at a pause.
+    func startNewUtterance(atAudioSample sample: Int) async {
+        guard Self.restartsAtTurns, engine.restartsMidSession,
+              pendingLock.withLock({ acceptingAudio && !processingFailed }) else {
+            await drain(toAudioSample: sample)
+            await flushPending()
+            return
+        }
+        await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+            // Checked again under the lock: a pump that stopped in between
+            // would never serve the request.
+            let queued = pendingLock.withLock { () -> Bool in
+                guard acceptingAudio, !processingFailed else { return false }
+                restartRequests.append((max(0, sample), done))
+                return true
+            }
+            guard queued else { done.resume(); return }
+            pumpLock.withLock { wakeContinuation }?.yield(())
+        }
+    }
+
+    /// Runs on the pump, the only owner of recognizer state. False when
+    /// processing failed and the pump must stop.
+    private func performRestartIfRequested() async -> Bool {
+        let requests = pendingLock.withLock { () -> [(sample: Int, done: CheckedContinuation<Void, Never>)] in
+            defer { restartRequests.removeAll() }
+            return restartRequests
+        }
+        guard let boundary = requests.map(\.sample).max() else { return true }
+        defer { for request in requests { request.done.resume() } }
+        let lag = Int(Self.utteranceKeepSeconds * engine.sampleRate)
+        // The session clock: what the pump has taken, heard or dropped.
+        let clock = pendingLock.withLock { processedAudioSamples + droppedPendingSamples }
+        // A boundary in the future has nothing to hear again: a plain commit.
+        let plain = boundary >= clock
+        let (finalChunk, emit, heardFrom) = commitLock.withLock {
+            () -> (TranscriptChunk?, (@Sendable (TranscriptChunk) -> Void)?, Int) in
+            let kept = plain ? textSnapshots.last?.text
+                             : textSnapshots.last { $0.sample <= boundary + lag }?.text
+            // Text already committed is never taken back, so the old
+            // utterance ends with whichever is longer.
+            let committed = reconciler.committedText
+            spill = plain ? "" : (kept.map { $0.count > committed.count ? $0 : committed } ?? committed)
+            textSnapshots.removeAll()
+            return (reconciler.endUtterance(keeping: kept).finalText.map(stampedFinal), self.emit, boundary)
+        }
+        if let finalChunk { emit?(finalChunk) }
+        await engine.reset()
+        let again = plain ? [] : pendingLock.withLock { () -> [Float] in
+            let start = clock - recentAudio.count
+            let from = min(max(heardFrom, start), clock)
+            return Array(recentAudio[(from - start)...])
+        }
+        guard !again.isEmpty else { return true }
+        do {
+            try await engine.process(again)
+        } catch {
+            if !Task.isCancelled { processingDidFail(error) }
+            return false
+        }
+        return true
     }
 
     /// Audio went silent: whatever is still volatile is a finished utterance.
