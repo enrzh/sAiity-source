@@ -117,9 +117,9 @@ final class CaptionPipeline {
     var sentenceVoice: Int?
     /// Bubble rows of closed lines still waiting for their speaker.
     var captionSentenceIDs: [Int: Int] = [:]
-    /// The language each speaker has spoken so far (base code, by speaker
-    /// number), learned from their lines that were long enough to tell.
-    var speakerLanguages: [Int: String] = [:]
+    /// Everything the session knows about its speakers: names, languages,
+    /// slots. The one copy; the recorder and the bubble mirror its names.
+    var speakerRoster = SpeakerRoster()
 
     /// Quiesce runtime-backed models before Settings removes an incomplete
     /// selected asset. The caller has already established that no transfer is
