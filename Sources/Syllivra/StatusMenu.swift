@@ -77,7 +77,7 @@ final class StatusMenu: NSObject {
         alert.messageText = String(localized: "Name \(speaker.label)")
         alert.informativeText = String(localized: "Shown in the captions, the transcript and exports. Leave empty for \(speaker.label).")
         let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
-        field.stringValue = captions.recorder.speakerNames[speaker.number] ?? ""
+        field.stringValue = captions.speakerRoster.name(of: speaker) ?? ""
         field.placeholderString = speaker.label
         alert.accessoryView = field
         alert.addButton(withTitle: String(localized: "Save"))
@@ -124,7 +124,7 @@ final class StatusMenu: NSObject {
     func bubbleMenu() -> NSMenu {
         let menu = Self.fixedMenu()
         var input = menuInput
-        input.speakers = captions.heardSpeakers.map { ($0.number, $0.label(named: captions.recorder.speakerNames[$0.number])) }
+        input.speakers = captions.heardSpeakers.map { ($0.number, captions.speakerRoster.label(of: $0)) }
         for entry in StatusMenuModel.bubbleEntries(input) { menu.addItem(makeItem(entry)) }
         return menu
     }

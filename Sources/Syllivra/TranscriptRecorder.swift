@@ -45,7 +45,9 @@ final class TranscriptRecorder {
     /// of them whose speaker already settled. Both empty out as writes land.
     private var awaitingStore: Set<Int> = []
     private var settledSpeakers: Set<Int> = []
-    /// Names the user gave this session's speakers, by number.
+    /// Mirror of the names in the pipeline's `SpeakerRoster` (the source of
+    /// truth), kept to stamp lines as they settle and to write them to the
+    /// store. Only `CaptionPipeline.nameSpeaker` feeds it.
     private(set) var speakerNames: [Int: String] = [:]
     /// Any recorded line of this session: where a name is written.
     private var anyRecorded: TranscriptStore.RecordedSegment?

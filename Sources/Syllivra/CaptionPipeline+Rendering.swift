@@ -226,7 +226,7 @@ extension CaptionPipeline {
         // who speaks English is English, "はい" from the one who speaks
         // Japanese Japanese. Long lines tell their own.
         var sureOfSource = false
-        if SentenceAssembler.spokenLength(text) < 24, let spoken = currentSpeakerLanguage {
+        if SentenceAssembler.spokenLength(text) < 24, let spoken = speakerLanguage(start: chunk.start, end: chunk.end) {
             srcCode = LanguageDetector.sourceLanguage(in: text, hint: spoken) ?? spoken
             sureOfSource = TranslationLanguage.baseCode(srcCode) == spoken
         }

@@ -37,7 +37,7 @@ extension CaptionPipeline {
         sentenceVoice = nil
         resources.lastSpeechGapEnd = nil
         captionSentenceIDs.removeAll()
-        speakerLanguages.removeAll()
+        speakerRoster.reset()
         resources.speakerSink.reset()
         _ = resources.speakerInbox.take()
         overlay.resetSpeakers()
@@ -163,32 +163,34 @@ extension CaptionPipeline {
     private func learnSpeakerLanguage(_ decision: CaptionSpeakerDecision) {
         guard let speaker = decision.speaker, recorder.lines.indices.contains(decision.line) else { return }
         let line = recorder.lines[decision.line]
-        let base = TranslationLanguage.baseCode(line.loc)
-        guard base != "auto", base != "und", SentenceAssembler.spokenLength(line.text) >= 24 else { return }
-        speakerLanguages[speaker.number] = base
+        speakerRoster.learnLanguage(line.loc, text: line.text, speaker: speaker, slot: decision.slot)
     }
 
-    /// The language of whoever is speaking now, if the session knows it.
-    /// Short lines ("はい", "Okay") can't tell their own language; the
-    /// person saying them can.
-    var currentSpeakerLanguage: String? {
-        speakerAttribution.currentSpeaker.flatMap { speakerLanguages[$0.number] }
+    /// The language of whoever spoke the words of [start, end], if the
+    /// session knows it. Short lines ("はい", "Okay") can't tell their own
+    /// language; the person saying them can. The line is looked up by its
+    /// own audio window, not by who holds the turn now: the newest diarizer
+    /// frames are about a second ahead of the words, so right after a change
+    /// of speaker the current voice is the next person's. No frames for the
+    /// window yet means unknown, never the newest voice.
+    func speakerLanguage(start: Double, end: Double) -> String? {
+        speakerAttribution.voice(start: start, end: end).flatMap { speakerRoster.language(forSlot: $0) }
     }
 
     /// The user named a speaker: the bubble, the transcript and the saved
     /// session all follow.
     func nameSpeaker(_ speaker: SpeakerID, _ name: String) {
-        recorder.nameSpeaker(speaker, name)
-        overlay.speakerNames = recorder.speakerNames
+        let clean = speakerRoster.setName(name, for: speaker)
+        recorder.nameSpeaker(speaker, clean ?? "")
+        overlay.speakerNames = speakerRoster.givenNames
     }
 
     /// Speakers named in this session so far, in order.
-    var heardSpeakers: [SpeakerID] {
-        Set(recorder.lines.compactMap(\.speaker)).sorted()
-    }
+    var heardSpeakers: [SpeakerID] { speakerRoster.heardSpeakers }
 
     func applySpeakerDecisions(_ decisions: [CaptionSpeakerDecision]) {
         for decision in decisions {
+            if let speaker = decision.speaker { speakerRoster.hear(speaker) }
             recorder.setSpeaker(decision)
             learnSpeakerLanguage(decision)
             guard let sentenceID = captionSentenceIDs.removeValue(forKey: decision.line) else { continue }

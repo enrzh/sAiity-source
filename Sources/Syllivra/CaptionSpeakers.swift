@@ -56,6 +56,21 @@ struct CaptionSpeakerDecision: Equatable, Sendable {
     let speaker: SpeakerID?
     /// Two or more voices at once. Flagged, never guessed: `speaker` is nil.
     let overlapping: Bool
+    /// The diarizer slot behind `speaker`, so the session can tie what a line
+    /// shows (its language) to the voice. Not part of equality: `speaker`
+    /// already identifies the voice, the slot only rides along.
+    let slot: Int?
+
+    init(line: Int, speaker: SpeakerID?, overlapping: Bool, slot: Int? = nil) {
+        self.line = line
+        self.speaker = speaker
+        self.overlapping = overlapping
+        self.slot = slot
+    }
+
+    static func == (a: Self, b: Self) -> Bool {
+        a.line == b.line && a.speaker == b.speaker && a.overlapping == b.overlapping
+    }
 
     static func unknown(_ line: Int) -> Self { .init(line: line, speaker: nil, overlapping: false) }
 }
@@ -242,9 +257,6 @@ struct CaptionSpeakerAttribution: Sendable {
         let previousVoiceEnd: Double
     }
 
-    /// Who holds the turn in the latest frames, once a decided line named them.
-    var currentSpeaker: SpeakerID? { turnVoice.flatMap { speakers[$0] } }
-
     mutating func takeTurnBoundaries() -> [TurnBoundary] {
         defer { turnBoundaries.removeAll() }
         return turnBoundaries
@@ -322,7 +334,7 @@ struct CaptionSpeakerAttribution: Sendable {
         case .overlap?:
             return .init(line: line.index, speaker: nil, overlapping: true)
         case .voice(let slot)?:
-            return .init(line: line.index, speaker: speaker(forSlot: slot), overlapping: false)
+            return .init(line: line.index, speaker: speaker(forSlot: slot), overlapping: false, slot: slot)
         case .nobody?, nil:
             return .unknown(line.index)
         }
