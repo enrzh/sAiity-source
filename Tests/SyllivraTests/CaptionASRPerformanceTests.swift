@@ -283,7 +283,26 @@ struct CaptionASRPerformanceTests {
             await manager.setPartialCallback(callback)
         }
 
+        /// SYLLIVRA_ORACLE_SWITCHES="0.30:en,3.49:ja": set the language
+        /// prompt at those seconds of audio (plus SYLLIVRA_ORACLE_DELAY), to
+        /// measure what a per-speaker language could give at best.
+        private var fed = 0
+        private var oracle: [(at: Double, language: String)] = {
+            let env = ProcessInfo.processInfo.environment
+            let delay = env["SYLLIVRA_ORACLE_DELAY"].flatMap(Double.init) ?? 0
+            return (env["SYLLIVRA_ORACLE_SWITCHES"] ?? "").split(separator: ",").compactMap { item in
+                let f = item.split(separator: ":")
+                guard f.count == 2, let at = Double(f[0]) else { return nil }
+                return (at + delay, String(f[1]))
+            }
+        }()
+
         func process(_ samples: [Float]) async throws {
+            while let next = oracle.first, next.at <= Double(fed) / 16_000 {
+                oracle.removeFirst()
+                await manager.setLanguage(next.language == "auto" ? nil : BuiltInLanguages.prompt(for: next.language))
+            }
+            fed += samples.count
             _ = try await manager.process(samples: samples)
         }
 
