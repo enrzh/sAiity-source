@@ -2,22 +2,10 @@ import Foundation
 import Testing
 @testable import Syllivra
 
-@Suite("Recognition engine and spoken language")
-struct RecognitionEngineTests {
+@Suite("Spoken language")
+struct SpokenLanguageTests {
     private func preferences() -> Preferences {
-        Preferences(defaults: UserDefaults(suiteName: "RecognitionEngineTests.\(UUID())")!)
-    }
-
-    @Test func engineDefaultsToAutoAndCarriesTheOldHexSwitchOver() {
-        let fresh = preferences()
-        #expect(fresh.recognitionEngine == .auto)
-        let off = preferences()
-        off.defaults.set(false, forKey: "useHexRecognition")
-        #expect(off.recognitionEngine == .builtIn)
-        #expect(!off.useHexRecognition)
-        off.recognitionEngine = .hex
-        #expect(off.recognitionEngine == .hex)
-        #expect(off.useHexRecognition)
+        Preferences(defaults: UserDefaults(suiteName: "SpokenLanguageTests.\(UUID())")!)
     }
 
     @Test func spokenLanguageIsOptional() {
@@ -25,6 +13,9 @@ struct RecognitionEngineTests {
         #expect(prefs.spokenLanguage == nil)
         prefs.spokenLanguage = "ja"
         #expect(prefs.spokenLanguage == "ja")
+        // Chosen when other recognizers were on offer: back to automatic.
+        prefs.spokenLanguage = "th"
+        #expect(prefs.spokenLanguage == nil)
         prefs.spokenLanguage = nil
         #expect(prefs.spokenLanguage == nil)
     }
@@ -39,21 +30,6 @@ struct RecognitionEngineTests {
         #expect(!BuiltInLanguages.covers("he"))
     }
 
-    @Test func suggestionsPreferALiveModelThenTheBestDelayedOne() {
-        #expect(HexModel.suggestions(for: "en").map(\.name) == ["Parakeet Unified English", "Cohere Transcribe 2"])
-        #expect(HexModel.suggestions(for: "ja").map(\.name) == ["Nemotron 3.5 ASR", "Cohere Transcribe 2"])
-        #expect(HexModel.suggestions(for: "ru").map(\.name) == ["Nemotron 3.5 ASR", "Parakeet v3"])
-        #expect(HexModel.suggestions(for: "th").map(\.name) == ["Qwen3-ASR 1.7B"])
-        #expect(HexModel.suggestions(for: "he").map(\.name) == ["ivrit.ai Whisper large-v3-turbo"])
-        #expect(HexModel.suggestions(for: "sw").map(\.name) == ["Whisper large-v3-turbo"])
-        #expect(HexModel.suggestions(for: nil).map(\.name) == ["Nemotron 3.5 ASR"])
-    }
-
-    @Test func streamModelIdsGetNames() {
-        #expect(HexModel.displayName(for: "nemotron_3_5_asr") == "Nemotron 3.5 ASR")
-        #expect(HexModel.displayName(for: "some_new_model") == "some_new_model")
-    }
-
     @Test func detectorCountsHanAndKanaAsWords() {
         #expect(LanguageDetector.weight(of: "日本語です") == 15)
         #expect(LanguageDetector.weight(of: "abc") == 3)
@@ -64,14 +40,6 @@ struct RecognitionEngineTests {
         _ = detector.add("参加者は熱心に議論しました。")
         let third = detector.add("次回は来週の月曜日です。")
         #expect(third == "ja")
-    }
-
-    @Test func settingsExplainAnUncoveredLanguage() {
-        let text = CaptionsPane.languageDescription("he", engine: .auto)
-        #expect(text.contains("ivrit.ai"))
-        #expect(CaptionsPane.languageWarns("he"))
-        #expect(!CaptionsPane.languageWarns("ja"))
-        #expect(!CaptionsPane.languageWarns(nil))
     }
 
     @Test func understoodLanguagesToggleAndOfferOnlyWhatIsLeft() {

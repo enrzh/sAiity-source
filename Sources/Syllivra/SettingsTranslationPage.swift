@@ -12,9 +12,7 @@ struct TranslationPane: View {
             KitSection(String(localized: "Languages")) {
                 // Read when a session starts: a change applies to the next one.
                 SettingRow(symbol: "globe", title: String(localized: "Spoken language"),
-                           description: CaptionsPane.languageDescription(state.preferences.spokenLanguage,
-                                                                         engine: state.preferences.recognitionEngine),
-                           descriptionTone: CaptionsPane.languageWarns(state.preferences.spokenLanguage) ? .warning : .neutral) {
+                           description: Self.spokenDescription(state.preferences.spokenLanguage)) {
                     KitSelect(label: String(localized: "Spoken language"), options: spokenOptions,
                               selection: spokenSelection)
                 }
@@ -52,9 +50,17 @@ struct TranslationPane: View {
     /// The select's ids: "" is Off, a language code, or `more`.
     static let more = "__more__"
 
+    static func spokenDescription(_ language: String?) -> String {
+        guard let language else {
+            return String(localized: "Only for talks in one language: then captions can't slip into another one")
+        }
+        let name = AppLanguage(code: language).displayName
+        return String(localized: "The built-in model writes only \(name). Speech in other languages gets lost, so leave it on automatic for mixed conversations")
+    }
+
     private var spokenOptions: [KitOption<String>] {
         [KitOption("", String(localized: "Detect automatically"))]
-            + CaptionsPane.spokenLanguages
+            + BuiltInLanguages.codes
                 .map { (code: $0, name: AppLanguage(code: $0).displayName) }
                 .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
                 .map { KitOption($0.code, $0.name) }
@@ -77,7 +83,7 @@ struct TranslationPane: View {
     /// target (it is translated into) and not already chosen, by name.
     static func understoodCandidates(target: String?, understood: [String]) -> [String] {
         let base = target.map(TranslationLanguage.baseCode)
-        return CaptionsPane.spokenLanguages.filter { $0 != base && !understood.contains($0) }
+        return BuiltInLanguages.codes.filter { $0 != base && !understood.contains($0) }
             .sorted { AppLanguage(code: $0).displayName.localizedCaseInsensitiveCompare(AppLanguage(code: $1).displayName) == .orderedAscending }
     }
 

@@ -326,9 +326,7 @@ final class CaptionPipeline {
         // There is one speech engine. Missing bytes before setup is done mean
         // setup explains the download first; after setup, Start downloads
         // them and says so.
-        // Hex needs no download of our own. Auto with Hex running: if Hex
-        // turns out not to serve, the backend falls back and downloads then.
-        let needsDownload = !SpeechModel.isInstalled() && SpeechModel.needsBuiltInModel
+        let needsDownload = !SpeechModel.isInstalled()
         if needsDownload, Onboarding.needsRun {
             OnboardingWindowController.shared.show(state: SettingsWindowController.state)
             return
@@ -374,16 +372,11 @@ final class CaptionPipeline {
         resources.startTask = Task { @MainActor [weak self] in
             guard let self else { return }
             do {
-                // The recogniser choice is made when it loads; reload a warm
-                // one whose choice no longer holds (setting changed, Hex quit
-                // or started).
-                if resources.pool.activeBackend == nil {
-                    let current = resources.pool.currentBackend
-                    var stale = current.name != SpeechModel.backendName
-                    if !stale, resources.pool.isPrepared, let streaming = current as? StreamingASRBackend {
-                        stale = await streaming.wantsReload()
-                    }
-                    if stale { await resources.pool.invalidate() }
+                // The spoken language is fixed when the recogniser loads;
+                // reload a warm one loaded for another.
+                if resources.pool.activeBackend == nil,
+                   resources.pool.currentBackend.name != SpeechModel.backendName {
+                    await resources.pool.invalidate()
                 }
                 let backend = resources.pool.currentBackend
                 NSLog("Syllivra engine: preparing \(backend.name)")
